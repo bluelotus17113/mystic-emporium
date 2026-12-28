@@ -50,6 +50,12 @@ func set_catalog(catalog: Array[BuildableData]) -> void:
 	_catalog = catalog
 
 
+## Qué decorado inicial del patio ya está puesto: 0 = nada, 1 = árboles y props,
+## 2 = además el bosque. Va en el save: lo sembrado se guarda como construido, y
+## volver a sembrarlo duplicaba cada árbol y resucitaba los talados.
+var patio_sembrado: int = 0
+
+
 ## Registra en el grid un objeto ya instanciado (p.ej. faroles por defecto del
 ## bootstrap) para que las herramientas de mover/demoler/copiar lo traten como
 ## cualquier objeto colocado. Devuelve false si la celda ya está ocupada.
@@ -79,8 +85,9 @@ func register_prebuilt(instance: Node2D, world_pos: Vector2, buildable_id: Strin
 ## muertas y cualquier recorrido que las lea puede reventar.
 func _purgar_celdas_muertas() -> void:
 	for gp in _grid_buildable_lookup.keys():
-		var o = GridManager._occupied.get(gp)
-		if o != null and not is_instance_valid(o):
+		# Un objeto liberado compara igual a null: preguntar antes `o != null` hacía
+		# que no se purgara nunca, y lo talado o destruido volvía al recargar.
+		if not is_instance_valid(GridManager._occupied.get(gp)):
 			GridManager._occupied.erase(gp)
 			_grid_buildable_lookup.erase(gp)
 			_grid_cost_lookup.erase(gp)
@@ -505,7 +512,7 @@ func _try_drop_moving() -> void:
 
 ## ¿La celda vale para este buildable? (libre + dentro de zona permitida)
 func _cell_ok_for(b: BuildableData, grid_pos: Vector2i) -> bool:
-	if GridManager.is_cell_occupied(grid_pos):
+	if GridManager.is_cell_occupied(grid_pos) or Estanque.es_agua(GridManager.grid_to_world(grid_pos)):
 		return false
 	var zone: GameEnums.ZoneType = GridManager.get_zone_type(grid_pos)
 	if zone == GameEnums.ZoneType.NONE:
@@ -578,7 +585,7 @@ func _is_valid_placement(grid_pos: Vector2i) -> bool:
 	if _current_buildable.allowed_zone != GameEnums.ZoneType.NONE:
 		if zone != _current_buildable.allowed_zone:
 			return false
-	if not _pared_coherente(grid_pos):
+	if not _pared_coherente(grid_pos) or Estanque.es_agua(GridManager.grid_to_world(grid_pos)):
 		return false
 	return true
 
@@ -610,6 +617,8 @@ func _placement_error(grid_pos: Vector2i) -> String:
 		if _current_buildable.decoration_category == &"wall":
 			return "Esto se cuelga: llevalo a la franja de pared, arriba."
 		return "Ahí está la pared. Solo se cuelgan cuadros y adornos de pared."
+	if Estanque.es_agua(GridManager.grid_to_world(grid_pos)):
+		return "Ahí hay agua."
 	return ""
 
 
@@ -821,6 +830,7 @@ func reset_for_prestige() -> void:
 	_grid_cost_lookup.clear()
 	_grid_rotation_lookup.clear()
 	GridManager._occupied.clear()
+	patio_sembrado = 0   # al volver a entrar, el patio renace
 	# Volver a sólo los buildables default desbloqueados.
 	_unlocked_buildables.clear()
 	unlock_default_buildables(_catalog)
@@ -864,10 +874,14 @@ func get_save_state() -> Dictionary:
 	for b in _unlocked_buildables:
 		if b != null:
 			unlocked_ids.append(String(b.id))
-	return {"placed": placed, "unlocked": unlocked_ids}
+	return {"placed": placed, "unlocked": unlocked_ids, "patio": patio_sembrado}
 
 
 func load_save_state(data: Dictionary) -> void:
+	# Los saves sin la marca ya traían el decorado si hay algún árbol guardado.
+	var con_arboles: bool = data.get("placed", []).any(
+			func(e): return String(e.get("id", "")).begins_with("deco_tree_"))
+	patio_sembrado = int(data.get("patio", 1 if con_arboles else 0))
 	# Reaplicar unlocks.
 	for sid in data.get("unlocked", []):
 		var b := _find_buildable_by_id(StringName(sid))
@@ -904,7 +918,12 @@ func load_save_state(data: Dictionary) -> void:
 			_portal_pair_counter = maxi(_portal_pair_counter, int(entry.get("pair", -1)) + 1)
 			_assign_zone_visual_group(instance, GridManager.get_zone_type(grid_pos))
 		else:
-			_assign_zone_visual_group(instance, b.allowed_zone)
+			# Manda dónde ESTÁ, no la zona de su ficha: la paja y los troncos del
+			# patio son fichas de taller y desaparecían al recargar. Se mira el mapa
+			# entero porque el nivel del patio aún no se ha cargado.
+			var en_patio: bool = ZoneExpansionManager.map_rect().has_point(instance.global_position)
+			_assign_zone_visual_group(instance,
+					GameEnums.ZoneType.NATURE if en_patio else b.allowed_zone)
 			_attach_deco_solid(instance, b)
 		# Restaura el nivel de mejora de defensas del asedio (sin cobrar).
 		var lvl: int = int(entry.get("level", 1))

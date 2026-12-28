@@ -922,7 +922,7 @@ func _move_to_point(pos: Vector2, delta: float) -> void:
 ## de la pared hacia el lado que lo acerca al objetivo (con compromiso temporal
 ## para rodear sin oscilar). Es una evasión ligera, sin navmesh.
 func _drive_to(pos: Vector2, speed: float, delta: float) -> void:
-	var desired: Vector2 = (pos - global_position).normalized()
+	var desired: Vector2 = (Estanque.rodear(global_position, pos) - global_position).normalized()
 	var move_dir: Vector2 = desired
 	if _avoid_time > 0.0:
 		_avoid_time -= delta

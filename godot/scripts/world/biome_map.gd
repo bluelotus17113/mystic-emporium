@@ -1,6 +1,7 @@
 extends Sprite2D
-## Patio Natural: una ISLA. Pradera uniforme (lienzo en blanco para que el jugador
-## cree biomas/decore con tiles decorativos) rodeada de costa y mar abierto.
+## Patio Natural: una ISLA rodeada de costa y mar abierto. El claro del centro es un
+## lienzo en blanco para que el jugador decore; hacia fuera hay sitios con carácter:
+## bosque al noroeste, estanque al nordeste, prado florido al sudeste y sendas entre ellos.
 ##
 ## El mar no es adorno: la vista se sale del mapa por los bordes —en `starter_view()`
 ## la cámara queda pegada al canto derecho y asoma ~150 px— y eso antes era una banda
@@ -30,10 +31,20 @@ const BAJIO: int = 3
 ## último nivel, y el telón de nubes lo abre otro 26%), así que la vista llega
 ## mucho más lejos de lo que parece. Cuesta un quad y una textura de 16×16.
 const MAR_EXTRA: float = 4096.0
+## Zonas con carácter, en celdas. La elipse inscrita es la que cuenta.
+const BOSQUE := Rect2(3, 3, 30, 19)
+const PRADO := Rect2(78, 46, 36, 22)
+## Sendas, en celdas. Empiezan fuera del claro inicial para no pisar lo que decore el jugador.
+const SENDAS: Array = [
+	[Vector2(74, 38), Vector2(83, 36), Vector2(90, 28), Vector2(96, 19)],
+	[Vector2(45, 38), Vector2(33, 40), Vector2(22, 34), Vector2(12, 37), Vector2(-3, 35)],
+	[Vector2(64, 45), Vector2(70, 52), Vector2(80, 53), Vector2(95, 57)],
+]
 const SHADER_BAJIO: String = "res://art/shaders/bajio.gdshader"
 
 ## Marcado durante _compose para el shader: R = celda de bajío, G = sombra de la hierba.
 var _mascara_bajio: Image = null
+var _senda: Dictionary = {}  ## celdas de camino
 
 
 func _ready() -> void:
@@ -45,6 +56,7 @@ func _ready() -> void:
 	# La textura crece por los cuatro lados, así que el sprite arranca antes. Sin
 	# compensarlo, la pradera se desplazaría respecto a la rejilla del juego.
 	position = ZoneExpansionManager.map_rect().position - Vector2(MARGEN, MARGEN) * WCELL
+	_trazar_sendas()
 	texture = _compose()
 	_animar_bajio()
 	_crear_mar()
@@ -66,8 +78,47 @@ func _cells_to_rect(c0: int, r0: int, c1: int, r1: int) -> Rect2:
 	return Rect2(o.x + c0 * WCELL, o.y + r0 * WCELL, (c1 - c0) * WCELL, (r1 - r0) * WCELL)
 
 
+## El rectángulo que cabe dentro del estanque (para nenúfares y brillos).
 func pond_world_rect() -> Rect2:
-	return Rect2()
+	var a := Vector2(93, 12)
+	var b := Vector2(103, 18)
+	return Rect2(_a_mundo(a), (b - a) * WCELL)
+
+
+func _a_mundo(celda: Vector2) -> Vector2:
+	return ZoneExpansionManager.map_rect().position + celda * WCELL
+
+
+func celda_de(pos: Vector2) -> Vector2i:
+	return Vector2i(((pos - ZoneExpansionManager.map_rect().position) / WCELL).floor())
+
+
+func es_senda(pos: Vector2) -> bool:
+	return _senda.has(celda_de(pos))
+
+
+static func _en_elipse(c: Vector2, centro: Vector2, radio: Vector2) -> bool:
+	return ((c - centro) / radio).length_squared() < 1.0
+
+
+func _en_zona(col: int, row: int, zona: Rect2) -> bool:
+	return _en_elipse(Vector2(col, row), zona.get_center(), zona.size * 0.5)
+
+
+## Dos celdas de ancho, y una en las puntas, a lo largo de una curva por los puntos.
+func _trazar_sendas() -> void:
+	for puntos in SENDAS:
+		var curva := Curve2D.new()
+		for i in puntos.size():
+			var tira: Vector2 = (puntos[mini(i + 1, puntos.size() - 1)] - puntos[maxi(i - 1, 0)]) / 6.0
+			curva.add_point(puntos[i], -tira, tira)
+		var largo: float = curva.get_baked_length()
+		for paso in int(largo * 4.0):
+			var p := Vector2i(curva.sample_baked(paso / 4.0).floor())
+			_senda[p] = true
+			if paso > 8 and paso < largo * 4.0 - 8:
+				for d in [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.ONE]:
+					_senda[p + d] = true
 
 
 ## Rect de dispersión: la pradera con margen. Deliberadamente NO incluye la costa:
@@ -79,6 +130,8 @@ func biome_world_rect(_biome: String) -> Rect2:
 ## Cuánta sombra le toca a la hierba de esta celda (0..1), en ondas cruzadas. El shader lo
 ## interpola entre celdas y corta por la mitad: las manchas salen curvas, sin escalones.
 func _umbra(col: int, row: int) -> float:
+	if _en_zona(col, row, BOSQUE):
+		return 0.75
 	var a: float = sin(col / 6.0 + 2.0 * sin(row / 8.0)) + sin(row / 5.0 + 2.0 * sin(col / 9.0 + 1.0))
 	return clampf(0.30 + a * 0.22, 0.0, 1.0)
 
@@ -87,6 +140,11 @@ func _umbra(col: int, row: int) -> float:
 ## y de vez en cuando una mata, flores, tréboles o una piedra.
 func _variante(col: int, row: int) -> int:
 	var v: int = _h(col, row, 11)
+	# Las flores van en corros, no salpicadas: un prado uniforme se lee como ruido.
+	if _en_zona(col, row, PRADO) and sin(col * 0.9 + sin(row * 0.7) * 2.0) + sin(row * 1.1 + col * 0.35) > 0.35 and v < 60:
+		return 8 + v % 4
+	if _en_zona(col, row, BOSQUE) and v < 40:
+		return 3 if v < 16 else 6
 	if v < 52:
 		return 0
 	if v < 70:
@@ -122,7 +180,7 @@ func _es_tierra(cx: int, cy: int) -> bool:
 	var col: int = cx - MARGEN
 	var row: int = cy - MARGEN
 	if col >= 0 and col < COLS and row >= 0 and row < ROWS:
-		return true
+		return not Estanque.es_celda(Vector2i(col, row))
 	var fuera_x: int = maxi(0, maxi(-col, col - (COLS - 1)))
 	var fuera_y: int = maxi(0, maxi(-row, row - (ROWS - 1)))
 	# Ondas de baja frecuencia a lo largo de la costa, distintas en cada lado.
@@ -176,9 +234,13 @@ func _rematar(out: Image, atlas: Image, cx: int, cy: int, dentro: Callable) -> b
 	return tocado
 
 
+func _no_es_senda(cx: int, cy: int) -> bool:
+	return not _senda.has(Vector2i(cx - MARGEN, cy - MARGEN))
+
+
 func _compose() -> ImageTexture:
 	var cache: Dictionary = {}
-	for n in ["pradera", "orilla", "hondo", "water_0", "water_deep"]:
+	for n in ["pradera", "orilla", "hondo", "senda", "path", "water_0", "water_deep"]:
 		var tex: Texture2D = load(DIR + n + ".png")
 		if tex == null:
 			push_error("BiomeMap: falta el tile " + n)
@@ -193,13 +255,18 @@ func _compose() -> ImageTexture:
 	# ocupa unos 14 KB, frente a los ~57 MB de componer el mapa cuatro veces.
 	_mascara_bajio = Image.create(ancho, alto, false, Image.FORMAT_RGBA8)
 	var celda := Rect2i(0, 0, T, T)
-	var es_hondo: Callable = func(x: int, y: int) -> bool: return _dist_a_tierra(x, y) > BAJIO
+	var es_hondo: Callable = func(x: int, y: int) -> bool: return _dist_a_tierra(x, y) > BAJIO and not Estanque.es_celda(Vector2i(x - MARGEN, y - MARGEN))
 	for cy in alto:
 		for cx in ancho:
 			var pos := Vector2i(cx, cy) * T
 			if _es_tierra(cx, cy):
 				var v: int = _variante(cx - MARGEN, cy - MARGEN)
 				out.blit_rect(cache["pradera"], Rect2i(v * T, 0, T, T), pos)
+				if _senda.has(Vector2i(cx - MARGEN, cy - MARGEN)):
+					out.blit_rect(cache["path"], celda, pos)
+					_rematar(out, cache["orilla"], cx, cy, _es_tierra)
+					continue
+				_rematar(out, cache["senda"], cx, cy, _no_es_senda)
 				# La orilla no lleva sombra: oscurecería la arena y la espuma.
 				if not _rematar(out, cache["orilla"], cx, cy, _es_tierra):
 					_mascara_bajio.set_pixel(cx, cy, Color(0.0, _umbra(cx - MARGEN, cy - MARGEN), 0.0))

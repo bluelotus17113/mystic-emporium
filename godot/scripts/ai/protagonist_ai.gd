@@ -824,7 +824,7 @@ func _siege_combat(delta: float) -> bool:
 
 ## Avanza hacia `goal` esquivando obstáculos (mismo steering ligero que workers/ogros).
 func _combat_drive(goal: Vector2, delta: float) -> void:
-	var desired: Vector2 = (goal - global_position).normalized()
+	var desired: Vector2 = (Estanque.rodear(global_position, goal) - global_position).normalized()
 	var move_dir: Vector2 = desired
 	if _pavoid_time > 0.0:
 		_pavoid_time -= delta
@@ -923,7 +923,7 @@ func _complete_delivery_and_return() -> void:
 
 
 func _move_toward(target_pos: Vector2) -> void:
-	velocity = (target_pos - global_position).normalized() * move_speed
+	velocity = (Estanque.rodear(global_position, target_pos) - global_position).normalized() * move_speed
 	move_and_slide()
 
 

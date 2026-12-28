@@ -48,6 +48,8 @@ const WEED_INTERVAL_MAX: float = 42.0
 var _rect: Rect2 = Rect2()
 var _weed_timer: float = 12.0
 var _weeds: Array = []
+var _mapa: Node = null
+var _sembrado: int = 0  ## BuildManager.patio_sembrado al entrar: lo ya puesto no se repite
 
 
 func _ready() -> void:
@@ -56,7 +58,10 @@ func _ready() -> void:
 	if _rect.size == Vector2.ZERO:
 		set_process(false)
 		return
+	_mapa = get_tree().get_first_node_in_group("biome_map")
+	_sembrado = BuildManager.patio_sembrado
 	_scatter_props()
+	BuildManager.patio_sembrado = 2
 
 
 func _nature_rect() -> Rect2:
@@ -87,6 +92,9 @@ func _scatter_props() -> void:
 	_scatter_grass(rng)
 	_scatter_butterflies(rng)
 	_scatter_birds(rng)
+	_vida_del_estanque(rng)
+	if _sembrado < 2:
+		_plantar_bosque(rng)
 
 
 ## Contenedor con y_sort_enabled: los árboles se ordenan por Y con la
@@ -111,7 +119,8 @@ func _scatter_trees(rng: RandomNumberGenerator) -> void:
 		# siguen siendo decorado puro: no tiene sentido "talar" un arbusto.
 		var esp: StringName = ESPECIE_POR_TEXTURA.get(tex.resource_path, &"")
 		if esp != &"":
-			_plantar_arbol(parent, esp, Vector2(x, y + TRUNK_SORT_NUDGE))
+			if _sembrado < 1:
+				_plantar_arbol(parent, esp, Vector2(x, y + TRUNK_SORT_NUDGE))
 			continue
 		var s := TreeWind.new()
 		s.texture = tex
@@ -121,6 +130,9 @@ func _scatter_trees(rng: RandomNumberGenerator) -> void:
 		s.amp = rng.randf_range(0.035, 0.06)  # cada árbol mece un poco distinto
 		var k: float = TREE_TARGET_H / float(tex.get_height())
 		s.scale = Vector2(k, k)
+		if not _hay_sitio(Vector2(x, y)):
+			s.free()
+			continue
 		# Bajamos el punto de orden (global_position.y) y compensamos el offset
 		# para que el árbol se vea idéntico pero se ordene por su base delantera.
 		s.offset = Vector2(0, -tex.get_height() * 0.5 + 4 - TRUNK_SORT_NUDGE / k)
@@ -138,11 +150,65 @@ func _scatter_trees(rng: RandomNumberGenerator) -> void:
 ## hace movible y demolible con las herramientas normales. cost 0: los del patio
 ## son gratis, así que demolerlos no reembolsa nada.
 func _plantar_arbol(parent: Node, especie: StringName, pos: Vector2) -> void:
+	if not _hay_sitio(pos):
+		return
 	var a := TreeNatural.new()
 	a.especie = especie
 	parent.add_child(a)
 	a.global_position = pos
 	BuildManager.register_prebuilt(a, a.global_position, &"deco_tree_%s" % especie, 0)
+
+
+## Celda libre, en tierra y fuera de las sendas.
+func _hay_sitio(pos: Vector2) -> bool:
+	return not GridManager.is_cell_occupied(GridManager.world_to_grid(pos)) \
+			and not (Estanque.es_agua(pos) or _mapa.es_senda(pos))
+
+
+## Nenúfares sobre el agua y libélulas alrededor.
+func _vida_del_estanque(rng: RandomNumberGenerator) -> void:
+	var parent: Node = _visual_parent()
+	var agua: Rect2 = _mapa.pond_world_rect()
+	var hoja: Texture2D = load("res://art/sprites/environment/biome_lilypad.png")
+	for i in 9:
+		var pos: Vector2 = agua.position + agua.size * Vector2((i + rng.randf()) / 9.0, rng.randf())
+		if not Estanque.es_agua(pos):
+			continue
+		var s := Sprite2D.new()
+		s.texture = hoja
+		s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		s.flip_h = i % 2 == 0
+		s.z_index = -1   # flota en el agua: nadie pasa por detrás
+		s.add_to_group("natural_visual")
+		parent.add_child(s)
+		s.global_position = pos
+	for i in 3:
+		var l := Butterfly.new()
+		l.texture = load("res://art/sprites/environment/butterfly.png")
+		l.modulate = Color(0.6, 0.9, 1.1)
+		l.add_to_group("natural_visual")
+		l.setup(agua.grow(20.0))
+		parent.add_child(l)
+		l.global_position = agua.get_center()
+
+
+## Bosque del noroeste. Se siembra una sola vez y con hueco alrededor: hay que
+## poder pasar entre los troncos y no pegarse a lo que ya haya construido.
+func _plantar_bosque(rng: RandomNumberGenerator) -> void:
+	var parent: Node = _visual_parent()
+	var zona: Rect2 = _mapa.BOSQUE
+	var puestos: Array[Vector2] = []
+	for i in 220:
+		if puestos.size() >= 26:
+			break
+		var dir := Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * 0.92
+		var pos: Vector2 = _mapa._a_mundo(zona.get_center() + dir * zona.size * 0.5)
+		var celda: Vector2i = GridManager.world_to_grid(pos)
+		if not _hay_sitio(pos) or not GridManager.is_area_free(celda - Vector2i(2, 2), Vector2i(5, 5)) \
+				or puestos.any(func(q): return q.distance_to(pos) < 84.0):
+			continue
+		puestos.append(pos)
+		_plantar_arbol(parent, [&"pino", &"pino", &"roble", &"abedul"][rng.randi() % 4], pos)
 
 
 ## Maleza/props menores dispersos por debajo de la banda de árboles.
@@ -152,6 +218,8 @@ func _scatter_clutter(rng: RandomNumberGenerator) -> void:
 		var tipo: StringName = CLUTTER[rng.randi() % CLUTTER.size()]
 		var x: float = rng.randf_range(_rect.position.x + 40.0, _rect.end.x - 40.0)
 		var y: float = rng.randf_range(_rect.position.y + 50.0, _rect.end.y - 30.0)
+		if _sembrado >= 1 or not _hay_sitio(Vector2(x, y)):
+			continue
 		var p := PropNatural.new()
 		p.tipo = tipo
 		parent.add_child(p)
@@ -208,9 +276,14 @@ func _scatter_grass(rng: RandomNumberGenerator) -> void:
 
 
 func _random_point(rng: RandomNumberGenerator) -> Vector2:
-	return Vector2(
-		rng.randf_range(_rect.position.x + 40.0, _rect.end.x - 40.0),
-		rng.randf_range(_rect.position.y + 70.0, _rect.end.y - 30.0))
+	var p := Vector2.ZERO
+	for i in 8:
+		p = Vector2(
+			rng.randf_range(_rect.position.x + 40.0, _rect.end.x - 40.0),
+			rng.randf_range(_rect.position.y + 70.0, _rect.end.y - 30.0))
+		if not Estanque.es_agua(p):
+			break
+	return p
 
 
 func _process(delta: float) -> void:

@@ -156,7 +156,7 @@ func _physics_process(delta: float) -> void:
 ## pared hacia el lado que acerca al objetivo (rodea piedras/árboles en vez de
 ## quedarse recto). Mismo steering ligero que los workers.
 func _drive(goal: Vector2, delta: float) -> void:
-	var desired: Vector2 = (goal - global_position).normalized()
+	var desired: Vector2 = (Estanque.rodear(global_position, goal) - global_position).normalized()
 	var move_dir: Vector2 = desired
 	if _avoid_time > 0.0:
 		_avoid_time -= delta

@@ -127,15 +127,15 @@ def tablas(x, y, rampa, junta, alto, largo, s=0, per=None, nudos=.12):
 
 # ── hierba ───────────────────────────────────────────────────────────────
 
-MENTA = dict(b="7cf2b6", d="5ac96b", c="b9f9d6", m="69dfa0")
-UMBRA = dict(b="68cb98", d="4ba859", c="8fdcb4", m="5abb87")
 VERDE = dict(b="63ab3e", d="3b7d4f", c="c8d45d", m="539a42")
 BOSQUE = dict(b="3b7d4f", d="2f5753", c="63ab3e", m="346d4c")
 OTONO = dict(b="d9a03a", d="ab5130", c="f0c060", m="c98c31")
+UMBRA = dict(b="539a42", d="346d4c", c="8fbf4a", m="478a42")
 SECA = dict(b="cbb763", d="9a8440", c="f8e0a0", m="b9a453")
 MATA = ["c...c", "cc.cc", ".dcd.", "..d.."]
 BRIZNA = ["c.c", "dcd"]
 SOMBRA = [".mmm.", "mmmmm", ".mmm."]
+FLORON = [".pp.", "pyyp", "pyyp", ".pp.", ".dd."]
 FLOR = [".p.", "pyp", ".p.", ".d."]
 
 
@@ -157,16 +157,24 @@ def campo(p):
 
 
 def variantes(p):
-    """Ocho celdas de pradera que casan entre sí: ningún dibujo toca el borde."""
+    """Celdas de pradera que casan entre sí: ningún dibujo toca el borde. Las cuatro últimas, macizos."""
     trebol = hierba(p, sombras=[(3, 5), (8, 7)])
     for x, y in ((4, 4), (9, 6), (6, 9)):
         sello(trebol, [".c.", "cdc", ".d."], x, y, c=p["c"], d=p["d"])
     canto = hierba(p, briznas=[(3, 3)])
     sello(canto, [".cb.", "cbbs", "ssss"], 8, 8, c="f5ffe8", b="dfe0e8", s="a3a7c2")
+
+    def macizo(flores, matas):
+        a = hierba(p, matas)
+        for x, y, c in flores:
+            sello(a, FLORON, x, y, p=c, y="f0c060", d=p["d"])
+        return a
     return [liso(p["b"]), hierba(p, briznas=[(4, 6)]), hierba(p, briznas=[(3, 3), (10, 10)]),
             hierba(p, [(6, 6)], [(2, 11)]),
             hierba(p, flores=[(3, 3, "f8a692"), (9, 8, "f8a692")], briznas=[(10, 3)]),
-            hierba(p, flores=[(8, 4, "f5ffe8"), (3, 9, "f5ffe8")]), trebol, canto]
+            hierba(p, flores=[(8, 4, "f5ffe8"), (3, 9, "f5ffe8")]), trebol, canto,
+            macizo([(1, 2, "f8a692"), (9, 8, "f5ffe8")], [(10, 2)]), macizo([(8, 1, "c79bf2"), (3, 9, "ffd196")], [(11, 10)]),
+            macizo([(5, 5, "f5ffe8"), (11, 11, "f8a692")], [(1, 11)]), macizo([(2, 6, "c79bf2")], [(9, 3), (9, 11)])]
 
 
 # ── terrenos sueltos ─────────────────────────────────────────────────────
@@ -285,11 +293,12 @@ def bandas(dentro, fuera, orilla, *cortes):
 
 def transiciones():
     t = lambda *a: transicion(bandas(*a))
-    men, ver = liso(MENTA["b"]), campo(VERDE)
+    pra, ver = liso(VERDE["b"]), campo(VERDE)
     return {
-        "orilla": t(men, liso(AGUA["b"]), -2, (-1, "7fcdff"), (0, "f5ffe8"), (1, "d9a877"),
-                    (3, "f4dfbd"), (4, "e8bb84"), (5, "5ac96b")),
+        "orilla": t(pra, liso(AGUA["b"]), -2, (-1, "7fcdff"), (0, "f5ffe8"), (1, "d9a877"),
+                    (3, "f4dfbd"), (4, "e8bb84"), (5, VERDE["m"])),
         "hondo": t(liso(HONDO["b"]), liso(AGUA["b"]), 0, (2, "469cdf")),
+        "senda": t(pra, TERRENO["path"](), 0, (1, "8f5f43"), (2, VERDE["d"]), (3, VERDE["m"])),
         "grass_dirt": t(ver, TERRENO["dirt"](), 0, (1, "52333f"), (2, "3b7d4f"), (3, "c8d45d")),
         "grass_path": t(ver, TERRENO["path"](), 0, (1, "8f5f43"), (2, "3b7d4f"), (3, "c8d45d")),
     }
@@ -492,15 +501,15 @@ def main():
         guarda(a18(f()), env / f"decoration_suelo_{n}.png")
 
     # patio: atlas de pradera y de transiciones, más los sueltos con su nombre de siempre
-    guarda(np.hstack(variantes(MENTA)), mi / "pradera.png")
+    guarda(np.hstack(variantes(VERDE)), mi / "pradera.png")
     tr = transiciones()
-    for n in ("orilla", "hondo"):
+    for n in ("orilla", "hondo", "senda"):
         guarda(np.vstack([np.hstack([tr[n][d] for d in DIRS[i:i + 4]]) for i in (0, 4, 8)]), mi / f"{n}.png")
     for n, f in TERRENO.items():
         guarda(f(), mi / f"{n}.png")
     for i in range(4):
         guarda(agua(AGUA, i), mi / f"water_{i}.png")
-    v, u = variantes(MENTA), variantes(UMBRA)
+    v, u = variantes(VERDE), variantes(UMBRA)
     acan = aparejo(*malla(), "6b3f4a 8e4d57 a5636a bd6a62", "52333f", 8, 8, per=(2, 2), varia=.9, s=7)
     extra = {"grass": v[1], "grass2": v[3], "grass_flowers": v[4], "grass_dark": u[1], "water_deep": liso(HONDO["b"]),
              "stone": SUELO["piedra"](), "floor_stone": SUELO["marmol"](), "floor_wood": SUELO["madera_clara"](),

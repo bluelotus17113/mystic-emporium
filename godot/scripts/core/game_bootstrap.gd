@@ -580,9 +580,14 @@ func _spawn_position_for_worker() -> Vector2:
 	# dentro del rect de la zona, con margen para no pegarse a los bordes.
 	var rect: Rect2 = GridManager.get_zone_rect(GameEnums.ZoneType.NATURE)
 	if rect.size != Vector2.ZERO:
-		return Vector2(
-			randf_range(rect.position.x + 60.0, rect.end.x - 60.0),
-			randf_range(rect.position.y + 80.0, rect.end.y - 60.0))
+		var p := Vector2.ZERO
+		for i in 8:
+			p = Vector2(
+				randf_range(rect.position.x + 60.0, rect.end.x - 60.0),
+				randf_range(rect.position.y + 80.0, rect.end.y - 60.0))
+			if not Estanque.es_agua(p):
+				break
+		return p
 	# Fallback: cerca del protagonista o el centro del mundo.
 	var proto: Node2D = get_tree().get_first_node_in_group("protagonist")
 	if proto != null:
