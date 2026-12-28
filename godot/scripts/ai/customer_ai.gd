@@ -92,13 +92,11 @@ var _has_expired: bool = false
 var _browse_points: Array = []
 var _browse_pause: float = 0.0
 var _browse_watchdog: float = 0.0
-var skin_name: StringName = &""  ## base_name de la skin, para el álbum de clientes
+var skin_name: StringName = &""  ## quién es (AlbumManager); lo fija OrderManager antes de setup
 var _facing: StringName = &"down"
 var _facing_x: float = 1.0
 var _sits: bool = false        ## su objetivo es una silla (no el mostrador)
 var _is_seated: bool = false   ## ya sentado (mantiene la anim 'sit')
-var is_regular: bool = false   ## cliente habitual (vuelve y te reconoce)
-var forced_skin: StringName = &""  ## si se fija, usa esta skin (habituales)
 var _react_accum: float = 3.0
 const SEAT_OFFSET: Vector2 = Vector2(0, -4)  ## ajuste fino para "posarse" en el asiento
 
@@ -123,7 +121,7 @@ func setup(p_order: OrderData, p_counter: Node2D, p_exit: Node2D) -> void:
 	_patience_remaining = patience_seconds * personality.patience_mult
 	move_speed *= personality.speed_mult
 	modulate = personality.color
-	_apply_random_skin()
+	_apply_skin()
 	_update_label()
 	# 60% de los clientes curiosean 1-2 puntos de la recepción antes de pedir.
 	_browse_points.clear()
@@ -136,23 +134,11 @@ func setup(p_order: OrderData, p_counter: Node2D, p_exit: Node2D) -> void:
 					randf_range(rect.position.y + 70.0, rect.end.y - 30.0)))
 
 
-func _apply_random_skin() -> void:
-	# Elige sprite del pool según tier del pedido (VIP si tier >= 2).
-	var tier: int = 1
-	if order != null and "tier" in order:
-		tier = order.tier
-	var pool: Array[String] = VIP_POOL if tier >= 2 else NPC_POOL
-	if pool.is_empty():
-		return
+func _apply_skin() -> void:
 	var spr: AnimatedSprite2D = get_node_or_null("AnimatedSprite2D")
 	if spr == null:
 		return
-	var path: String = pool[randi() % pool.size()]
-	var base_name: String = path.get_file().get_basename()  # "npc_aldeano"
-	if forced_skin != &"":  # habitual: reusa su skin recordada
-		base_name = String(forced_skin)
-	skin_name = StringName(base_name)
-	var frames: SpriteFrames = _build_sprite_frames(base_name)
+	var frames: SpriteFrames = _build_sprite_frames(String(skin_name))
 	if frames == null:
 		return
 	spr.sprite_frames = frames
@@ -234,6 +220,12 @@ func _update_anim(moving: bool) -> void:
 
 
 func _assign_personality() -> void:
+	# A quien ya conoces le queda su carácter.
+	var suyo := StringName(AlbumManager.fichas.get(skin_name, {}).get("caracter", ""))
+	for p in PERSONALITIES:
+		if p.id == suyo:
+			personality = p
+			return
 	var total: int = 0
 	for p in PERSONALITIES:
 		total += p.weight
@@ -256,6 +248,13 @@ func get_rep_mult() -> float:
 
 func _ready() -> void:
 	add_to_group("customers")
+	if label != null:
+		# Cae sobre el suelo claro de la recepción: sin contorno no se leía.
+		label.add_theme_color_override(&"font_outline_color", UIPalette.INK)
+		label.add_theme_constant_override(&"outline_size", 7)
+		label.add_theme_font_size_override(&"font_size", 20)
+		label.modulate = Color.WHITE
+		label.z_index = 24
 	CharShadow.attach(self)
 	_update_label()
 	_create_patience_bar()
@@ -422,6 +421,46 @@ func _move_toward(target_pos: Vector2) -> void:
 	move_and_slide()
 
 
+## Pedido recibido: un par de saltitos (y lo que traiga de regalo) y se va.
+func celebrar(regalo: ItemData = null) -> void:
+	_has_expired = true   # ya está servido: se acabó la cuenta atrás
+	if label != null:
+		label.hide()
+	if _patience_bar != null:
+		_patience_bar.visible = false
+	var spr: AnimatedSprite2D = get_node_or_null("AnimatedSprite2D")
+	if regalo != null:
+		_ofrecer(regalo)
+	if spr == null:
+		leave()
+		return
+	var y: float = spr.position.y
+	var tw := create_tween()
+	for alto in [12.0, 7.0]:
+		tw.tween_property(spr, "position:y", y - alto, 0.13).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(spr, "position:y", y, 0.13).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_interval(1.0 if regalo != null else 0.15)
+	tw.tween_callback(leave)
+
+
+func _ofrecer(regalo: ItemData) -> void:
+	_bocadillo("¡Esto es para ti!")
+	if regalo.icon == null:
+		return
+	var s := Sprite2D.new()
+	s.texture = regalo.icon
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	s.scale = Vector2.ONE * 30.0 / float(regalo.icon.get_height())
+	s.position = Vector2(0, -30)
+	s.z_index = 26
+	add_child(s)
+	var tw := s.create_tween()
+	tw.tween_property(s, "position:y", -92.0, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(1.0)
+	tw.tween_property(s, "modulate:a", 0.0, 0.3)
+	tw.tween_callback(s.queue_free)
+
+
 func leave() -> void:
 	if _is_seated:
 		_is_seated = false
@@ -436,19 +475,39 @@ func _update_label() -> void:
 	if personality.emoji != "":
 		prefix = "%s " % personality.emoji
 	label.text = "%s%d × %s" % [prefix, order.requested_quantity, order.requested_item.display_name]
+	if AlbumManager.es_conocido(skin_name):
+		label.text = "%s\n%s" % [AlbumManager.nombre(skin_name), label.text]
+		label.position.y = -136.0
 
 
 func _show_greeting() -> void:
 	# ponytail: Label temporal sobre la cabeza. Sin scene file ni tween manager.
 	var lines: Array = personality.get("greetings", [])
-	if is_regular:
-		lines = ["¡Otra vez por aquí!", "¡Qué bueno volver!", "Mi tienda favorita ♥", "¡Hola de nuevo!"]
-	if lines.is_empty():
-		return
+	if AlbumManager.es_conocido(skin_name):
+		lines = _saludos_de_conocido()
+	if not lines.is_empty():
+		_bocadillo(lines.pick_random())
+
+
+func _saludos_de_conocido() -> Array:
+	if AlbumManager.dias_sin_venir(skin_name) >= 3:
+		return ["¡Cuánto tiempo! Te echaba de menos.", "He estado de viaje. ¡Qué ganas de volver!"]
+	if order != null and order.requested_item != null \
+			and order.requested_item.id == AlbumManager.favorito(skin_name):
+		return ["Lo de siempre, por favor.", "Ya sabes lo que me gusta.", "¿Me guardaste lo mío?"]
+	match AlbumManager.trato(skin_name):
+		3: return ["¡Mi tienda favorita!", "Pasaba a verte, y de paso…", "Contigo da gusto."]
+		2: return ["¡Otra vez por aquí!", "Hoy me apetece cambiar."]
+	return ["¡Hola de nuevo!", "Me acuerdo de este sitio."]
+
+
+func _bocadillo(texto: String) -> void:
 	var bubble := Label.new()
-	bubble.text = lines.pick_random()
-	bubble.position = Vector2(-60, -72)
-	bubble.size = Vector2(120, 24)
+	bubble.text = texto
+	bubble.position = Vector2(-160, -168)   # por encima del nombre y el pedido
+	bubble.size = Vector2(320, 28)
+	bubble.add_theme_font_size_override(&"font_size", 20)
+	bubble.z_index = 26
 	bubble.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bubble.add_theme_color_override(&"font_color", Color(1, 1, 1, 1))
 	bubble.add_theme_color_override(&"font_outline_color", Color(0, 0, 0, 1))

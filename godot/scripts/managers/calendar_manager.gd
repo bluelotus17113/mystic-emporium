@@ -65,8 +65,15 @@ func _process(_delta: float) -> void:
 		_check_phase()
 
 
-func _advance_day() -> void:
-	current_day += 1
+## Días que pasaron con el juego cerrado. Sin esto, quien no juega a medianoche se
+## quedaba para siempre en el día 1 de primavera y con la misma misión.
+func ponerse_al_dia(dias: int) -> void:
+	if dias > 0:
+		_advance_day(dias)
+
+
+func _advance_day(dias: int = 1) -> void:
+	current_day += dias
 	var new_season: int = ((current_day - 1) / DAYS_PER_SEASON) % 4
 	if new_season != current_season:
 		current_season = new_season

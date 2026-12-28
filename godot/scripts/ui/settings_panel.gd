@@ -28,9 +28,47 @@ func _ready() -> void:
 	PrestigeManager.stars_changed.connect(func(_n): _refresh_prestige())
 	PrestigeManager.prestige_done.connect(func(_g, _t): _refresh_prestige())
 	InventoryManager.reputation_changed.connect(func(_r): _refresh_prestige())
+	_montar_pantalla()
 	_init_idle_toggles()
 	_refresh_prestige()
 	_sync_volume_sliders()
+
+
+var _completa: CheckBox
+var _tamano: OptionButton
+
+
+## Pantalla, tamaño del texto y teclas, debajo del sonido.
+func _montar_pantalla() -> void:
+	var v: VBoxContainer = $Margin/VBox
+	var sitio: int = $Margin/VBox/SFXRow.get_index() + 1
+	_completa = CheckBox.new()
+	_completa.text = "Pantalla completa (F11)"
+	_completa.toggled.connect(func(si: bool):
+		Preferencias.pantalla_completa = si
+		Preferencias.guardar(get_tree().root))
+	v.add_child(_completa)
+	v.move_child(_completa, sitio)
+	var fila := HBoxContainer.new()
+	var l := Label.new()
+	l.text = "Tamaño del texto"
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fila.add_child(l)
+	_tamano = OptionButton.new()
+	for n in Preferencias.NOMBRES:
+		_tamano.add_item(n)
+	_tamano.item_selected.connect(func(i: int):
+		Preferencias.tamano = i
+		Preferencias.guardar(get_tree().root))
+	fila.add_child(_tamano)
+	v.add_child(fila)
+	v.move_child(fila, sitio + 1)
+	var teclas := Button.new()
+	teclas.text = "Ver las teclas"
+	teclas.pressed.connect(func():
+		UIManager.close_active()
+		get_tree().current_scene.get_node("HotkeyLegend").show())
+	$Margin/VBox/Buttons.add_child(teclas)
 
 
 func _sync_volume_sliders() -> void:
@@ -38,6 +76,8 @@ func _sync_volume_sliders() -> void:
 	music_slider.set_value_no_signal(_db_to_linear(AudioManager.music_master_volume_db))
 	sfx_slider.set_value_no_signal(_db_to_linear(AudioManager.sfx_master_volume_db))
 	music_value.text = "%d%%" % int(music_slider.value * 100)
+	_completa.set_pressed_no_signal(Preferencias.pantalla_completa)
+	_tamano.select(Preferencias.tamano)
 	sfx_value.text = "%d%%" % int(sfx_slider.value * 100)
 
 

@@ -8,7 +8,7 @@ extends CharacterBody2D
 @export var arrival_distance: float = 8.0
 @export var home_position_offset: Vector2 = Vector2.ZERO
 
-enum State { IDLE_HOME, DELIVERING, RETURNING, DRAGGING, WANDERING, CHASING_CAT, THROUGH_DOOR }
+enum State { IDLE_HOME, DELIVERING, RETURNING, DRAGGING, WANDERING, CHASING_CAT, THROUGH_DOOR, PESCANDO }
 
 const DRAG_FOLLOW_SMOOTH: float = 0.35
 const PICK_RADIUS: float = 50.0
@@ -250,7 +250,8 @@ func _physics_process(_delta: float) -> void:
 		_update_anim()
 		return
 	# Cliente toma prioridad. No interrumpe drag ni delivering (a medio teleport).
-	if state != State.DRAGGING and state != State.DELIVERING:
+	# Pescando tampoco: de las entregas automáticas ya se ocupa IdleAutomationManager.
+	if state not in [State.DRAGGING, State.DELIVERING, State.PESCANDO]:
 		_try_pickup_task()
 	match state:
 		State.IDLE_HOME:
@@ -317,6 +318,11 @@ func _physics_process(_delta: float) -> void:
 				if global_position.distance_to(_door_approach) <= arrival_distance + 6.0 \
 						or _door_watchdog > 6.0:
 					_pass_through_door()
+		State.PESCANDO:
+			if en_la_orilla():
+				velocity = Vector2.ZERO
+			else:
+				_move_toward(home_position)
 	_update_anim()
 	_tick_footsteps(_delta)
 
@@ -401,6 +407,61 @@ func _menu_chase_cat() -> void:
 	state = State.CHASING_CAT
 	say(["🐾", "♥", "😸"].pick_random())
 	_add_mood(0.1)
+
+
+## --- Pesca (la lleva scripts/world/pesca.gd) ---------------------------------
+
+func ocupada() -> bool:
+	return state in [State.DRAGGING, State.DELIVERING, State.THROUGH_DOOR]
+
+
+var _casa: Vector2 = Vector2.ZERO   ## a dónde volver al recoger la caña
+
+
+func ir_a_pescar(orilla: Vector2) -> void:
+	_casa = home_position
+	home_position = orilla
+	state = State.PESCANDO
+
+
+func en_la_orilla() -> bool:
+	return global_position.distance_to(home_position) <= arrival_distance
+
+
+func dejar_de_pescar() -> void:
+	# Si la soltaron en otro sitio, ese ya es el suyo.
+	if state == State.PESCANDO:
+		home_position = _casa
+		if global_position.distance_to(_casa) < Pesca.CERCA:
+			state = State.RETURNING
+		else:
+			aparecer_en(_casa)
+			state = State.IDLE_HOME
+		_idle_timer = 0.0
+
+
+func mirar_a(punto: Vector2) -> void:
+	var d: Vector2 = punto - global_position
+	if absf(d.x) > absf(d.y):
+		_facing = &"side"
+		_facing_x = signf(d.x)
+	else:
+		_facing = &"down" if d.y > 0.0 else &"up"
+
+
+func aparecer_en(punto: Vector2) -> void:
+	global_position = punto
+	velocity = Vector2.ZERO
+	_flash_teleport()
+
+
+func _menu_pescar() -> void:
+	var pesca: Node = get_tree().get_first_node_in_group("pesca")
+	if pesca != null and pesca.tocar():
+		var cam: Node = get_tree().get_first_node_in_group("zone_camera")
+		cam.goto_zone(&"natural")
+		if not cam.is_following():
+			cam.follow_node(self)
 
 
 func _menu_goto_zone(zone_name: StringName) -> void:
@@ -488,6 +549,7 @@ func _open_menu() -> void:
 		{"text": "🔨 Ir al Taller", "cb": Callable(self, "_menu_goto_zone").bind(&"taller")},
 		{"text": "🛎 Ir a Recepción", "cb": Callable(self, "_menu_goto_zone").bind(&"recepcion")},
 		{"text": "🌳 Ir al Patio", "cb": Callable(self, "_menu_goto_zone").bind(&"natural")},
+		{"text": "Pescar en el estanque", "cb": Callable(self, "_menu_pescar")},
 		{"text": "🎀 Vestuario", "cb": Callable(self, "_menu_wardrobe")},
 		{"text": "🛎 Auto-pedidos: %s" % ("ON" if auto else "OFF"), "cb": Callable(self, "_menu_toggle_orders")},
 		{"text": "😴 Descansa un poco", "cb": Callable(self, "_menu_rest")},
@@ -518,6 +580,7 @@ func _proto_state_label() -> String:
 		State.WANDERING: return "🚶 Paseando"
 		State.CHASING_CAT: return "🐾 Tras el gato"
 		State.THROUGH_DOOR: return "🌀 Al portal"
+		State.PESCANDO: return "Pescando"
 		_: return "…"
 
 

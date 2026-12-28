@@ -18,6 +18,7 @@ var stats: Dictionary = {
 	"workers_hired": 0,
 	"events_survived": 0,
 	"playtime_seconds": 0,
+	"pescas": 0,
 }
 
 var _unlocked: Array[StringName] = []
@@ -69,6 +70,27 @@ func _connect_signals() -> void:
 	EventManager.event_ended.connect(_on_event_ended)
 
 
+## --- Las cuentas de hoy (fecha real). Se leen en el panel de Pedidos ---
+
+var _hoy: Dictionary = {}   ## {fecha, base: {stat: valor}, mejor: {nombre, item, monedas}}
+
+
+func hoy() -> Dictionary:
+	var fecha: String = Time.get_date_string_from_system()
+	if _hoy.get("fecha", "") != fecha:
+		_hoy = {"fecha": fecha, "base": stats.duplicate(), "mejor": {}}
+	return _hoy
+
+
+func de_hoy(stat_id: String) -> int:
+	return maxi(0, int(stats.get(stat_id, 0)) - int(hoy().base.get(stat_id, 0)))
+
+
+func apuntar_venta(quien: String, que: String, monedas: int) -> void:
+	if monedas > int(hoy().mejor.get("monedas", 0)):
+		_hoy.mejor = {"nombre": quien, "item": que, "monedas": monedas}
+
+
 var _last_coins: int = -1
 
 func _on_coins_changed(amount: int) -> void:
@@ -116,6 +138,7 @@ func _process(delta: float) -> void:
 
 
 func bump(stat_id: String, amount: int = 1) -> void:
+	hoy()   # si ha cambiado el día, las cuentas empiezan antes de sumar esto
 	if not stats.has(stat_id):
 		stats[stat_id] = 0
 	stats[stat_id] += amount
@@ -202,6 +225,7 @@ func get_save_state() -> Dictionary:
 		"unlocked": _unlocked.duplicate(),
 		"week_anchor_unix": week_anchor_unix,
 		"week_anchor_snapshot": week_anchor_snapshot.duplicate(),
+		"hoy": _hoy.duplicate(true),
 	}
 
 
@@ -210,11 +234,13 @@ func load_save_state(data: Dictionary) -> void:
 	_unlocked.assign(data.get("unlocked", []))
 	week_anchor_unix = float(data.get("week_anchor_unix", 0.0))
 	week_anchor_snapshot = data.get("week_anchor_snapshot", {}).duplicate()
+	_hoy = data.get("hoy", {}).duplicate(true)
 
 
 func reset_for_prestige() -> void:
 	# ponytail: mantenemos los achievements y playtime históricos. Solo reseteo
 	# contadores que el jugador acumula "por run".
+	_hoy = {}
 	stats["items_collected_total"] = 0
 	stats["items_crafted_total"] = 0
 	stats["orders_completed"] = 0

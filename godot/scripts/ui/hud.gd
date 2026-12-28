@@ -66,6 +66,7 @@ const SEASON_ICON: Array = [
 
 func _ready() -> void:
 	InventoryManager.coins_changed.connect(_on_coins_changed)
+	OrderManager.venta_cobrada.connect(_monedas_al_contador)
 	InventoryManager.item_changed.connect(_on_item_changed)
 	InventoryManager.reputation_changed.connect(_on_reputation_changed)
 	inventory_button.pressed.connect(_on_inventory_pressed)
@@ -368,8 +369,67 @@ func _refresh_all() -> void:
 			ResearchManager.get_active_progress_percent())
 
 
+var _monedas_vistas: float = -1.0
+var _cuenta: Tween = null
+
+
+## El contador corre hasta la cifra nueva en vez de saltar.
 func _on_coins_changed(amount: int) -> void:
-	coins_label.text = "%s" % NumFormat.short(amount)
+	if _cuenta != null and _cuenta.is_valid():
+		_cuenta.kill()
+	if _monedas_vistas < 0.0:
+		_pintar_monedas(amount)
+		return
+	_cuenta = create_tween()
+	_cuenta.tween_method(_pintar_monedas, _monedas_vistas, float(amount), 0.6) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
+func _pintar_monedas(n: float) -> void:
+	_monedas_vistas = n
+	coins_label.text = NumFormat.short(roundi(n))
+
+
+const _MONEDA: Texture2D = preload("res://art/sprites/ui/res_coin.png")
+const _MONEDAS_MAX: int = 24   ## en vuelo a la vez, por si se entregan muchos de golpe
+var _en_vuelo: int = 0
+
+
+## Monedas que saltan del cliente al contador. Solo si se le está viendo.
+func _monedas_al_contador(cliente: Node2D, monedas: int) -> void:
+	if not visible or not cliente.is_visible_in_tree():
+		return
+	var de: Vector2 = cliente.get_global_transform_with_canvas().origin + Vector2(0, -50)
+	if not get_viewport().get_visible_rect().has_point(de):
+		return
+	var icono: Control = coins_label.get_parent().get_child(0)
+	for i in mini(clampi(3 + monedas / 40, 3, 8), _MONEDAS_MAX - _en_vuelo):
+		var m := TextureRect.new()
+		m.texture = _MONEDA
+		m.size = Vector2(36, 36)
+		m.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		m.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		m.position = de
+		$Root.add_child(m)
+		_en_vuelo += 1
+		var a: Vector2 = icono.global_position + icono.size * 0.5 - m.size * 0.5
+		var codo: Vector2 = de + Vector2(randf_range(-150, 150), randf_range(-60, 90))
+		var tw := m.create_tween()
+		tw.tween_interval(i * 0.06)
+		tw.tween_method(func(t: float):
+			m.position = de.lerp(codo, t).lerp(codo.lerp(a, t), t), 0.0, 1.0, 0.65) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+		tw.tween_callback(func():
+			_en_vuelo -= 1
+			m.queue_free()
+			_latido(icono))
+
+
+func _latido(c: Control) -> void:
+	c.pivot_offset = c.size * 0.5
+	c.scale = Vector2(1.3, 1.3)
+	create_tween().tween_property(c, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _on_item_changed(_item: ItemData, _qty: int) -> void:

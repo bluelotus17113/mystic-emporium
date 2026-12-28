@@ -46,6 +46,14 @@ func _ready() -> void:
 	if zone_type == GameEnums.ZoneType.NATURE:
 		ZoneExpansionManager.natural_level_changed.connect(_on_natural_level_changed)
 		_apply_natural_level(ZoneExpansionManager.natural_level)
+		# El límite edificable solo interesa con una herramienta en la mano.
+		_ver_limite(&"")
+		BuildManager.tool_mode_changed.connect(_ver_limite)
+
+
+func _ver_limite(herramienta: StringName) -> void:
+	for p in [_fill, _border_top, _border_bottom, _border_left, _border_right]:
+		p.visible = herramienta != &""
 
 
 func _on_natural_level_changed(new_level: int) -> void:

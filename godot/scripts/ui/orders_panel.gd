@@ -205,7 +205,33 @@ func _build_diario_row(e: Dictionary) -> Control:
 
 # ---------- Stats globales (chips) ----------
 
+var _hoy: Label = null
+
+
+## Las cuentas del día, arriba del panel. Antes esto era un resumen que saltaba
+## solo y molestaba: aquí se lee cuando apetece.
+func _rebuild_hoy() -> void:
+	if _hoy == null:
+		_hoy = Label.new()
+		_hoy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_hoy.add_theme_font_size_override(&"font_size", 15)
+		_hoy.add_theme_color_override(&"font_color", UIPalette.GOLD)
+		var caja: Node = $Margin/VBox/StatsBox
+		caja.get_parent().add_child(_hoy)
+		caja.get_parent().move_child(_hoy, caja.get_index())
+	var ventas: int = StatsManager.de_hoy("orders_completed")
+	if ventas == 0:
+		_hoy.text = "Hoy: aún sin ventas. El día es joven."
+		return
+	_hoy.text = "Hoy: %d venta%s y %s monedas ganadas." % [ventas, "" if ventas == 1 else "s",
+		NumFormat.short(StatsManager.de_hoy("coins_earned_total"))]
+	var m: Dictionary = StatsManager.hoy().mejor
+	if not m.is_empty():
+		_hoy.text += " La mejor, de %s: %s por %s." % [m.nombre, m.item, NumFormat.short(int(m.monedas))]
+
+
 func _rebuild_stats() -> void:
+	_rebuild_hoy()
 	for c in stats_bar.get_children():
 		c.queue_free()
 	var hist: Array = OrderManager.get_history()

@@ -145,8 +145,8 @@ func _process(delta: float) -> void:
 ## Si a quien seguimos cruza entre el edificio y el patio, la cámara cambia de
 ## zona con él. Si no, se queda mirando un sitio con todo oculto.
 func _seguir_de_zona() -> void:
-	var fuera: bool = GridManager.get_zone_type(
-			GridManager.world_to_grid(follow_target.global_position)) == GameEnums.ZoneType.NATURE
+	# El mapa entero, no la parte edificable: el estanque queda fuera de ella.
+	var fuera: bool = ZoneExpansionManager.map_rect().has_point(follow_target.global_position)
 	if fuera == (get_current_zone().name == &"natural"):
 		return
 	_saltar_a(0 if fuera else 1, true)

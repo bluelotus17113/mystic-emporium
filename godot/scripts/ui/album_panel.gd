@@ -3,7 +3,7 @@ extends PanelContainer
 ## + nombre + nº de pedidos; sin descubrir = silueta y "???".
 
 const PANEL_NAME: StringName = &"album"
-const COLS: int = 8
+const COLS: int = 6
 
 @onready var _title: Label = $Margin/VBox/Header/Title
 @onready var _close: Button = $Margin/VBox/Header/CloseButton
@@ -41,7 +41,7 @@ func _rebuild() -> void:
 func _build_entry(skin: StringName) -> Control:
 	var discovered: bool = AlbumManager.is_discovered(skin)
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(96, 108)
+	card.custom_minimum_size = Vector2(148, 160)
 	# Las fichas eran de papel crema y su texto no llevaba color propio: heredaba
 	# el del tema, que ahora es casi blanco. Sobre crema no se veía nada.
 	var sb := StyleBoxFlat.new()
@@ -61,7 +61,7 @@ func _build_entry(skin: StringName) -> Control:
 	card.add_child(vb)
 
 	var icon := TextureRect.new()
-	icon.custom_minimum_size = Vector2(56, 56)
+	icon.custom_minimum_size = Vector2(80, 80)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -73,24 +73,39 @@ func _build_entry(skin: StringName) -> Control:
 
 	var name_lbl := Label.new()
 	name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_lbl.add_theme_font_size_override(&"font_size", 10)
+	name_lbl.add_theme_font_size_override(&"font_size", 20)
 	name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if discovered:
-		name_lbl.text = _pretty(skin)
-		card.tooltip_text = "%s — %d pedido(s) atendidos" % [_pretty(skin), AlbumManager.get_count(skin)]
+		var conocido: bool = AlbumManager.es_conocido(skin)
+		name_lbl.text = AlbumManager.nombre(skin) if conocido else _pretty(skin)
+		card.tooltip_text = "%s\n%s · %d pedidos" % [_pretty(skin),
+				AlbumManager.NOMBRE_TRATO[AlbumManager.trato(skin)], AlbumManager.get_count(skin)]
+		var fav: ItemData = OrderManager._find_item_by_id(AlbumManager.favorito(skin))
+		if fav != null:
+			card.tooltip_text += "\nLo de siempre: %s" % fav.display_name
 	else:
 		name_lbl.text = "???"
 		card.tooltip_text = "Cliente sin descubrir: complétale un pedido."
 	vb.add_child(name_lbl)
 
 	if discovered:
-		var count_lbl := Label.new()
-		count_lbl.text = "×%d" % AlbumManager.get_count(skin)
-		count_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		count_lbl.add_theme_font_size_override(&"font_size", 10)
-		count_lbl.modulate = Color(0.55, 0.40, 0.08, 1)
-		vb.add_child(count_lbl)
+		vb.add_child(_corazones(AlbumManager.trato(skin)))
 	return card
+
+
+func _corazones(n: int) -> Control:
+	var fila := HBoxContainer.new()
+	fila.alignment = BoxContainer.ALIGNMENT_CENTER
+	fila.add_theme_constant_override(&"separation", 1)
+	for i in AlbumManager.TRATO.size():
+		var c := TextureRect.new()
+		c.texture = preload("res://art/sprites/ui/glyph/rel_amigo.png")
+		c.custom_minimum_size = Vector2(18, 18)
+		c.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		c.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		c.modulate = Color.WHITE if i < n else Color(0.2, 0.17, 0.28, 0.8)
+		fila.add_child(c)
+	return fila
 
 
 func _portrait(skin: StringName) -> Texture2D:

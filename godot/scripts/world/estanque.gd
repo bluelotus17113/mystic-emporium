@@ -37,3 +37,24 @@ static func rodear(desde: Vector2, hacia: Vector2) -> Vector2:
 		return hacia
 	var lado: float = 1.0 if p.cross(q) >= 0.0 else -1.0
 	return centro + Vector2.from_angle(p.angle() + lado * 0.35) * 1.2 * radio
+
+
+static func centro() -> Vector2:
+	return ZoneExpansionManager.map_rect().position + CENTRO * CELDA
+
+
+## Tierra firme junto al agua, en la dirección de quien pregunta: así llega recto.
+static func orilla(desde: Vector2) -> Vector2:
+	var dir: Vector2 = (desde - centro()).normalized()
+	if dir == Vector2.ZERO:
+		dir = Vector2.DOWN
+	# De fuera adentro, porque la forma no es convexa.
+	var p: Vector2 = centro() + dir * RADIO.x * CELDA * 1.3
+	while not es_agua(p - dir * CELDA) and p.distance_to(centro()) > CELDA:
+		p -= dir * 8.0
+	return p
+
+
+## Punto de agua frente a esa orilla.
+static func dentro(tierra: Vector2) -> Vector2:
+	return tierra.move_toward(centro(), 86.0)

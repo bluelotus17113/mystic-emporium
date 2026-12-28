@@ -1,0 +1,141 @@
+extends Node
+## Comprueba clientela, ausencia, cuentas del día y pesca (solo con `-- --testvida`).
+## Arranque de diagnóstico: SaveManager no escribe nada.
+
+var _fallos: int = 0
+
+
+func _ready() -> void:
+	if not OS.get_cmdline_user_args().has("--testvida"):
+		queue_free()
+		return
+	await get_tree().create_timer(2.0).timeout
+	OrderManager.auto_generate = false
+	IdleAutomationManager.auto_orders = false
+	_clientela()
+	_ausencia()
+	_calendario()
+	await _venta()
+	await _pesca()
+	print("\n[test] %s (%d fallos)\n" % ["TODO OK" if _fallos == 0 else "CON FALLOS", _fallos])
+	get_tree().quit(0 if _fallos == 0 else 1)
+
+
+func _ok(que: String, bien: bool, detalle = "") -> void:
+	print("[test] %s %s %s" % ["ok   " if bien else "FALLO", que, detalle])
+	if not bien:
+		_fallos += 1
+
+
+func _clientela() -> void:
+	var guardado: Dictionary = AlbumManager.get_save_state()
+	var hierba: ItemData = load("res://data/items/hierba_lunar.tres")
+	AlbumManager.load_save_state({})
+	var regalos: Array = []
+	for i in 30:
+		if AlbumManager.record(&"npc_bardo", hierba, &"generous"):
+			regalos.append(i + 1)
+	_ok("regalo cada 10 visitas", regalos == [10, 20, 30], regalos)
+	_ok("trato máximo y favorito", AlbumManager.trato(&"npc_bardo") == 3
+			and AlbumManager.favorito(&"npc_bardo") == &"hierba_lunar")
+	# Ida y vuelta por JSON, que es como llega del disco.
+	var ida: Dictionary = JSON.parse_string(JSON.stringify(AlbumManager.get_save_state()))
+	AlbumManager.load_save_state(ida)
+	_ok("la ficha sobrevive al guardado", AlbumManager.get_count(&"npc_bardo") == 30
+			and AlbumManager.fichas[&"npc_bardo"].caracter == "generous")
+	# Una partida de antes, sin fichas: un solo regalo atrasado, no los tres.
+	AlbumManager.load_save_state({"served": {"npc_rey": 34}})
+	var atrasados: int = 0
+	for i in 5:
+		atrasados += int(AlbumManager.record(&"npc_rey", hierba, &"normal"))
+	_ok("partida antigua: un regalo atrasado", atrasados == 1, atrasados)
+	var sin_nombre: Array = (CustomerAI.NPC_POOL + CustomerAI.VIP_POOL).filter(
+		func(p): return not AlbumManager.NOMBRES.has(StringName(p.get_file().get_basename())))
+	_ok("todos tienen nombre", sin_nombre.is_empty(), sin_nombre)
+	AlbumManager.load_save_state(guardado)
+
+
+func _ausencia() -> void:
+	_ok("cinco minutos no cuentan", Ausencia.aplicar(get_tree(), 300.0).is_empty())
+	var hueco: int = InventoryManager.max_capacity - InventoryManager.get_total_count()
+	var monedas: int = InventoryManager.arcane_coins
+	var lineas: Array = Ausencia.aplicar(get_tree(), 90.0 * 3600.0)
+	var metido: int = hueco - (InventoryManager.max_capacity - InventoryManager.get_total_count())
+	print("[test]       ", lineas, " monedas +", InventoryManager.arcane_coins - monedas)
+	_ok("nunca más de medio hueco", metido >= 0 and metido <= hueco / 2 + 1, "%d de %d" % [metido, hueco])
+	_ok("hay resumen", not lineas.is_empty())
+	var dia: float = Time.get_unix_time_from_system()
+	_ok("días entre fechas", Ausencia.dias_entre(dia, dia) == 0
+			and Ausencia.dias_entre(dia - 3.0 * 86400.0, dia) == 3 and Ausencia.dias_entre(dia + 90000.0, dia) == 0)
+
+
+func _calendario() -> void:
+	var d: int = CalendarManager.current_day
+	CalendarManager.ponerse_al_dia(CalendarManager.DAYS_PER_SEASON)
+	_ok("ocho días cambian la estación", CalendarManager.current_day == d + 8
+			and CalendarManager.current_season == ((d + 7) / 8) % 4)
+
+
+func _venta() -> void:
+	OrderManager.reset_for_prestige()
+	var hierba: ItemData = load("res://data/items/hierba_lunar.tres")
+	InventoryManager.add_item(hierba, 5)
+	AlbumManager.load_save_state({"served": {"npc_bardo": 9},
+		"fichas": {"npc_bardo": {"favorito": "hierba_lunar", "caracter": "generous", "regalos": 0}}})
+	var intentos: int = 0
+	# También puede entrar por azar a por otra cosa: esperamos a «lo de siempre».
+	while OrderManager.get_active_count() == 0 \
+			or not OrderManager.get_active_orders()[0].data.display_name.begins_with("Lo de siempre"):
+		OrderManager.reset_for_prestige()
+		OrderManager.generate_new_order()
+		intentos += 1
+		if intentos > 200:
+			break
+	var e = OrderManager.get_active_orders()[0]
+	_ok("el habitual vuelve a por lo suyo", e.data.requested_item.id == &"hierba_lunar"
+			and e.customer.personality.id == &"generous", "tras %d clientes" % intentos)
+	var estado: Dictionary = JSON.parse_string(JSON.stringify(OrderManager.get_save_state()))
+	OrderManager.load_save_state(estado)
+	e = OrderManager.get_active_orders()[0]
+	_ok("al recargar vuelve la misma persona", e.skin == &"npc_bardo" and e.customer.skin_name == &"npc_bardo")
+	var c: Node = e.customer
+	var ventas: int = StatsManager.de_hoy("orders_completed")
+	_ok("se entrega", OrderManager.try_complete_at(0))
+	_ok("cuenta en el día", StatsManager.de_hoy("orders_completed") == ventas + 1
+			and StatsManager.hoy().mejor.get("monedas", 0) > 0, StatsManager.hoy().mejor)
+	_ok("trajo su regalo", int(AlbumManager.fichas[&"npc_bardo"].regalos) == 1)
+	await get_tree().create_timer(2.5).timeout
+	_ok("celebra y se va", not is_instance_valid(c) or c.state == GameEnums.WorkerState.LEAVING)
+
+
+func _pesca() -> void:
+	var maga: ProtagonistAI = get_tree().get_first_node_in_group("protagonist")
+	var pesca: Pesca = get_tree().get_first_node_in_group("pesca")
+	var mal: int = 0
+	for i in 72:
+		var o: Vector2 = Estanque.orilla(Estanque.centro() + Vector2.from_angle(i * TAU / 72.0) * 900.0)
+		if Estanque.es_agua(o) or not Estanque.es_agua(Estanque.dentro(o)):
+			mal += 1
+	_ok("orilla seca y corcho en el agua", mal == 0, "%d de 72 mal" % mal)
+	_ok("empieza a pescar", pesca.tocar() and maga.state == ProtagonistAI.State.PESCANDO)
+	var t: float = 0.0
+	while pesca.fase == Pesca.Fase.YENDO and t < 12.0:
+		await get_tree().create_timer(0.25).timeout
+		t += 0.25
+	_ok("llega y lanza", pesca.fase == Pesca.Fase.ESPERA, "%.1f s" % t)
+	var antes: int = InventoryManager.get_total_count() + InventoryManager.arcane_coins
+	pesca._reloj = 0.0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_ok("pica", pesca.fase == Pesca.Fase.PICA)
+	pesca.tocar()
+	_ok("saca algo", InventoryManager.get_total_count() + InventoryManager.arcane_coins > antes)
+	for i in Pesca.DESPISTES_MAX:
+		pesca._reloj = 0.0
+		await get_tree().process_frame
+		await get_tree().process_frame
+		pesca._reloj = 0.0
+		await get_tree().process_frame
+		await get_tree().process_frame
+	_ok("tras varios despistes recoge", pesca.fase == Pesca.Fase.NADA
+			and maga.state != ProtagonistAI.State.PESCANDO)

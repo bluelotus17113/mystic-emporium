@@ -1,18 +1,82 @@
 extends Node
-## Álbum de clientes: registra qué skins de NPC han sido atendidas (pedido
-## completado) y cuántas veces. Los no descubiertos se muestran como silueta.
+## Álbum de clientes: qué vecinos han venido (pedido completado) y cuántas veces.
+## La skin ES la persona: tiene nombre propio y, cuando ha venido bastante, su
+## carácter y su pedido de siempre se quedan fijos y vuelve a por él.
 
 signal album_updated(skin: StringName)
 
+const NOMBRES: Dictionary = {
+	&"npc_aldeano": "Tomás", &"npc_aventurero_novato": "Iker", &"npc_aventurero_veterano": "Brunilda",
+	&"npc_comerciante": "Zoraida", &"npc_anciano_sabio": "Don Anselmo", &"npc_nino_curioso": "Lucio",
+	&"npc_cocinero": "Paprika", &"npc_doctor": "Galeno", &"npc_caballero": "Sir Alarico",
+	&"npc_mago_iniciado": "Merlín Jr.", &"npc_druida": "Salvia", &"npc_bardo": "Laúdez",
+	&"npc_sacerdote": "Prudencio", &"npc_ladron": "Dedos", &"npc_pirata": "Malamar",
+	&"npc_elfo_bosque": "Faelar", &"npc_elfo_oscuro": "Nyx", &"npc_enano_forjador": "Yunque",
+	&"npc_orco_mercenario": "Grumo", &"npc_halfling": "Migas", &"npc_hada_visitante": "Pizca",
+	&"npc_vampiro": "Vladimiro", &"npc_hombre_lobo": "Aullón", &"npc_fantasma": "Bú",
+	&"npc_angel": "Serafina", &"npc_esqueleto": "Huesitos", &"npc_genio": "Frasquito",
+	&"npc_bandido": "Pañuelo", &"npc_periodista": "Tinta", &"npc_misterioso": "Quién Sabe",
+	&"npc_paladin": "Aurelia", &"npc_archimago": "Cósimo", &"npc_caballero_negro": "Azabache",
+	&"npc_brujo_oscuro": "Malaquías", &"npc_demonio_menor": "Chispas", &"npc_princesa": "Violeta",
+	&"npc_principe": "Florián", &"npc_rey": "Rey Baldo", &"npc_reina": "Reina Isaura",
+	&"npc_emperador": "Emperador Máximo", &"npc_inspector": "Lupa", &"npc_inspector_calidad": "Sello",
+	&"npc_critico_gastronomico": "Paladar", &"npc_celebrities": "Estrella",
+}
+## Visitas para que te conozca, para ser habitual y para ser amigo.
+const TRATO: Array[int] = [3, 8, 15]
+const NOMBRE_TRATO: Array[String] = ["De paso", "Te conoce", "Habitual", "Amigo de la casa"]
+const VISITAS_POR_REGALO: int = 10
+
 ## skin base_name ("npc_aldeano") -> nº de pedidos completados a ese cliente
 var served: Dictionary = {}
+## skin -> {favorito: id del item, caracter: id de personalidad, regalos: int, ultima: unix}
+var fichas: Dictionary = {}
 
 
-func record(skin: StringName) -> void:
+## Apunta una visita. Devuelve true si toca que traiga un regalo.
+func record(skin: StringName, item: ItemData = null, caracter: StringName = &"") -> bool:
 	if skin == &"":
-		return
-	served[skin] = int(served.get(skin, 0)) + 1
+		return false
+	served[skin] = get_count(skin) + 1
+	var regala: bool = false
+	if es_conocido(skin):
+		if not fichas.has(skin):
+			fichas[skin] = {
+				"favorito": String(item.id) if item != null else "",
+				"caracter": String(caracter),
+				# Quien ya venía de antes trae un regalo, no todos los atrasados.
+				"regalos": maxi(0, get_count(skin) / VISITAS_POR_REGALO - 1),
+			}
+		var f: Dictionary = fichas[skin]
+		f["ultima"] = Time.get_unix_time_from_system()
+		if get_count(skin) / VISITAS_POR_REGALO > int(f.regalos):
+			f["regalos"] = int(f.regalos) + 1
+			regala = true
 	album_updated.emit(skin)
+	return regala
+
+
+func nombre(skin: StringName) -> String:
+	return NOMBRES.get(skin, String(skin).trim_prefix("npc_").replace("_", " ").capitalize())
+
+
+func es_conocido(skin: StringName) -> bool:
+	return get_count(skin) >= TRATO[0]
+
+
+## 0 (de paso) a 3 (amigo): cuántos corazones tiene.
+func trato(skin: StringName) -> int:
+	return TRATO.filter(func(n: int) -> bool: return get_count(skin) >= n).size()
+
+
+func favorito(skin: StringName) -> StringName:
+	return StringName(fichas.get(skin, {}).get("favorito", ""))
+
+
+## Días reales desde su última visita (0 si no se sabe).
+func dias_sin_venir(skin: StringName) -> int:
+	var ultima: float = float(fichas.get(skin, {}).get("ultima", 0.0))
+	return 0 if ultima <= 0.0 else maxi(0, int((Time.get_unix_time_from_system() - ultima) / 86400.0))
 
 
 func is_discovered(skin: StringName) -> bool:
@@ -31,7 +95,10 @@ func get_save_state() -> Dictionary:
 	var out: Dictionary = {}
 	for k in served:
 		out[String(k)] = served[k]
-	return {"served": out}
+	var fs: Dictionary = {}
+	for k in fichas:
+		fs[String(k)] = fichas[k].duplicate()
+	return {"served": out, "fichas": fs}
 
 
 func load_save_state(state: Dictionary) -> void:
@@ -39,3 +106,7 @@ func load_save_state(state: Dictionary) -> void:
 	var s: Dictionary = state.get("served", {})
 	for k in s:
 		served[StringName(k)] = int(s[k])
+	fichas.clear()
+	var fs: Dictionary = state.get("fichas", {})
+	for k in fs:
+		fichas[StringName(k)] = fs[k].duplicate()

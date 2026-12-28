@@ -17,12 +17,14 @@ const SECTIONS: Array = [
 		["1 / 2 / 3", "Saltar a Natural / Taller / Recepción"],
 		["Q / A", "Zona anterior"],
 		["E / D", "Zona siguiente"],
-		["Rueda ratón", "Pan horizontal en Patio Natural"],
-		["Click derecho", "Arrastrar lateral en Patio"],
-		["Borde de pantalla", "Pan automático lateral en Patio"],
+		["Rueda ratón", "Acercar y alejar en el Patio"],
+		["Click derecho", "Arrastrar la vista en el Patio"],
+		["Borde de pantalla", "Mover la vista en el Patio"],
+		["Click en el estanque", "Pescar; otro clic cuando pique"],
 	]],
-	["Modo Compañero", [
-		["F12", "Activar / desactivar modo compañero"],
+	["Ventana", [
+		["F1", "Activar / desactivar modo compañero"],
+		["F11", "Pantalla completa"],
 	]],
 ]
 

@@ -6,6 +6,8 @@ shader_type canvas_item;
 // y el shader sustituye SOLO las celdas marcadas en la máscara, sacando el píxel
 // de un atlas con los cuatro fotogramas. Máscara + atlas suman ~18 KB.
 
+#include "res://art/shaders/estacion.gdshaderinc"
+
 // 1 texel por celda del mapa. R > 0.5 = esa celda es bajío.
 uniform sampler2D mascara : filter_nearest, repeat_disable;
 // La misma, suavizada: su canal G es la sombra de la hierba.
@@ -45,6 +47,7 @@ void fragment() {
 	} else {
 		// Muestreada en el centro de cada píxel de arte, para que el canto sea pixel art.
 		vec2 px = (floor(UV / TEXTURE_PIXEL_SIZE) + 0.5) * TEXTURE_PIXEL_SIZE;
+		COLOR.rgb = suelo_estacion(COLOR.rgb / max(tinte.rgb, vec3(0.001)), floor(UV / TEXTURE_PIXEL_SIZE)) * tinte.rgb;
 		float s = texture(sombra, px).g;
 		COLOR.rgb *= s > 0.5 ? 0.86 : (s > 0.475 ? 0.94 : 1.0);
 	}

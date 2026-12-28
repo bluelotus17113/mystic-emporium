@@ -19,6 +19,7 @@ var pending_load_slot: int = -1
 
 const AUTOSAVE_INTERVAL: float = 120.0  ## autosave cada 2 min + al cambiar de día
 var _autosave_accum: float = 0.0
+var guardado_en: float = 0.0  ## cuándo se guardó la partida que se ha cargado (0 = ninguna)
 var _world_ready: bool = false  ## no autosavear en el menú principal
 ## Modo SOLO LECTURA para los arranques de diagnóstico (--testnotif, --spikes,
 ## --captura, --escaparate...). Sin esto, un arranque de herramienta escribe en
@@ -30,7 +31,7 @@ const BANDERAS_DIAGNOSTICO: Array[String] = [
 	"--testnotif", "--testarboles", "--spikes", "--perfprobe", "--escaparate",
 	"--sinsombras", "--hora", "--captura", "--mueveprop",
 	"--diaghud", "--capturapaneles", "--capturaviaje", "--sintelon",
-	"--caprecolectable", "--diagencuentros", "--diagrina",
+	"--caprecolectable", "--diagencuentros", "--diagrina", "--ausencia", "--testvida",
 ]
 
 
@@ -48,6 +49,10 @@ func _ready() -> void:
 	CalendarManager.day_changed.connect(func(_d, _s):
 		if _world_ready:
 			save_game())
+
+
+func es_diagnostico() -> bool:
+	return _solo_lectura
 
 
 func mark_world_ready(ready: bool = true) -> void:
@@ -246,6 +251,7 @@ func load_game(slot: int = -1) -> bool:
 	if parsed.has("contratos"):
 		Contratos.load_save_state(parsed.contratos)
 	current_slot = slot
+	guardado_en = float(parsed.get("timestamp", 0.0))
 	print("[Save] Loaded slot %d" % slot)
 	game_loaded.emit(slot)
 	return true

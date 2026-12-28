@@ -40,6 +40,7 @@
 [ext_resource type="Script" path="res://scripts/world/biome_map.gd" id="41_natbg"]
 [ext_resource type="Texture2D" path="res://art/sprites/fx/vignette.png" id="50_vig"]
 [ext_resource type="Texture2D" path="res://art/sprites/tiles/city_plot.png" id="51_city"]
+[ext_resource type="Shader" path="res://art/shaders/villa.gdshader" id="60_villa"]
 [ext_resource type="Script" path="res://scripts/ui/perf_overlay.gd" id="52_perf"]
 [ext_resource type="PackedScene" uid="uid://b5j8r7oam1p01" path="res://scenes/world/ambient_particles.tscn" id="42_amb"]
 [ext_resource type="PackedScene" uid="uid://cppurrkl810vu" path="res://scenes/ui/ending_overlay.tscn" id="43_end"]
@@ -53,6 +54,9 @@
 [ext_resource type="PackedScene" uid="uid://b5j8r7n9m1em5" path="res://scenes/ui/entity_menu.tscn" id="52_em"]
 [ext_resource type="Script" path="res://scripts/ui/save_indicator.gd" id="53_saveind"]
 [ext_resource type="Script" path="res://scripts/ui/daily_summary_panel.gd" id="54_summary"]
+
+[sub_resource type="ShaderMaterial" id="mat_villa"]
+shader = ExtResource("60_villa")
 
 [node name="MainGame" type="Node2D" unique_id=881335330]
 script = ExtResource("1_boot")
@@ -127,7 +131,8 @@ script = ExtResource("52_perf")
 [node name="World" type="Node2D" parent="." unique_id=1569569277 groups=["world_container"]]
 y_sort_enabled = true
 
-[node name="CityPlot" type="Sprite2D" parent="World"]
+[node name="CityPlot" type="Sprite2D" parent="World" groups=["fondo_villa"]]
+material = SubResource("mat_villa")
 z_index = -20
 texture_filter = 1
 centered = false

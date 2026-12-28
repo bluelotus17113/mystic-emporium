@@ -47,6 +47,7 @@ func _ready() -> void:
 	_copa = TreeWind.new()
 	_copa.texture = tex
 	_copa.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_copa.material = SeasonFX.material_follaje(especie == &"pino")
 	_copa.scale = Vector2(k, k)
 	_copa.phase = global_position.x * 0.008
 	_copa.amp = randf_range(0.035, 0.06)

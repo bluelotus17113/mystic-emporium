@@ -39,6 +39,9 @@ const STEP_DATA: Array = [
 var current_step: int = -1
 var active: bool = false
 var tutorial_done: bool = false
+## Los consejos de la primera vez (scripts/ui/consejos.gd) se guardan aquí.
+var consejos_vistos: Array = []
+var sin_consejos: bool = false
 
 
 func start() -> void:
@@ -63,11 +66,17 @@ func skip() -> void:
 
 
 func get_save_state() -> Dictionary:
-	return {"tutorial_done": tutorial_done}
+	return {
+		"tutorial_done": tutorial_done,
+		"consejos": consejos_vistos.duplicate(),
+		"sin_consejos": sin_consejos,
+	}
 
 
 func load_save_state(data: Dictionary) -> void:
 	tutorial_done = bool(data.get("tutorial_done", false))
+	consejos_vistos = data.get("consejos", []).duplicate()
+	sin_consejos = bool(data.get("sin_consejos", false))
 
 
 func _ready() -> void:

@@ -78,14 +78,29 @@ func animate_open(target: Control) -> void:
 	_kill_tween(target)
 	target.show()
 	target.modulate = Color(1, 1, 1, 0)
+	# Un instante después, cuando el panel ya se ha rellenado y se sabe cuánto mide.
+	var espera := create_tween()
+	espera.tween_interval(0.02)
+	espera.tween_callback(_entrar.bind(target))
+	_tweens[target] = espera
+
+
+func _entrar(target: Control) -> void:
 	target.pivot_offset = target.size * 0.5
-	target.scale = Vector2(0.85, 0.85)
+	# Con el texto grande hay paneles más altos que la ventana: se encogen lo justo.
+	var hueco: Vector2 = target.get_viewport_rect().size - Vector2(40, 84)   # arriba van las pestañas
+	var k: float = minf(1.0, minf(hueco.x / target.size.x, hueco.y / target.size.y))
+	var medio: Vector2 = target.size * k * 0.5
+	var centro: Vector2 = target.position + target.pivot_offset
+	centro = centro.clamp(Vector2(20, 64) + medio, Vector2(20, 64) + hueco - medio)
+	target.position = centro - target.pivot_offset
+	target.scale = Vector2(0.85, 0.85) * k
 	# Capturamos la posición original y arrancamos 8 px más arriba para "caer".
 	var orig_pos: Vector2 = target.position
 	target.position = orig_pos + Vector2(0, -8)
 	var tw := create_tween().set_parallel(true)
 	# Scale con BACK out (rebote suave al 100%)
-	tw.tween_property(target, "scale", Vector2.ONE, ANIM_OPEN_DURATION) \
+	tw.tween_property(target, "scale", Vector2(k, k), ANIM_OPEN_DURATION) \
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	# Fade rápido y elegante
 	tw.tween_property(target, "modulate:a", 1.0, ANIM_FADE_DURATION) \

@@ -24,6 +24,7 @@ const PRETTY_NAMES: Dictionary = {
 	"workers_hired": "Ayudantes contratados",
 	"events_survived": "Eventos sobrevividos",
 	"playtime_seconds": "Tiempo jugado",
+	"pescas": "Pescas en el estanque",
 }
 
 

@@ -36,6 +36,33 @@ func _find_zone_regions(root: Node) -> Array:
 func _apply_season(season: int) -> void:
 	_rebuild_emitter(season)
 	_tint_foliage(season)
+	_adornar(season)
+
+
+## Adornos de la villa: dos por estación (tools/objetos/patio.py), alternados por la
+## acera del emporio. Los pies van en `y`.
+const ADORNOS: Array = [
+	Vector2(-1690, -232), Vector2(-1180, -232), Vector2(-395, -232), Vector2(20, -232),
+	Vector2(-1640, 286), Vector2(-1290, 286), Vector2(-960, 286), Vector2(-440, 286),
+	Vector2(-120, 286), Vector2(222, -60), Vector2(222, 190),
+]
+const NOMBRE: Array[String] = ["primavera", "verano", "otono", "invierno"]
+var _puestos: Array[Sprite2D] = []
+
+
+func _adornar(season: int) -> void:
+	for s in _puestos:
+		s.queue_free()
+	_puestos.clear()
+	for i in ADORNOS.size():
+		var s := Sprite2D.new()
+		s.texture = load("res://art/sprites/environment/temporada_%s_%s.png" % [NOMBRE[season], "ab"[i % 2]])
+		s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		s.offset.y = -s.texture.get_height() * 0.5
+		s.position = ADORNOS[i]
+		s.z_index = -15   # sobre la villa (-20) y bajo el edificio (-10)
+		add_child(s)
+		_puestos.append(s)
 
 
 func _rebuild_emitter(season: int) -> void:
@@ -88,14 +115,36 @@ func _season_particle(season: int) -> Dictionary:
 			return {}  # verano: despejado
 
 
+## Material del follaje, compartido por todo el patio (uno para lo que amarillea y
+## otro para lo que no). Lo pide también un árbol recién plantado.
+static var _follaje: Dictionary = {}
+
+
+static func material_follaje(perenne: bool) -> ShaderMaterial:
+	if not _follaje.has(perenne):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://art/shaders/follaje.gdshader")
+		m.set_shader_parameter("perenne", perenne)
+		m.set_shader_parameter("estacion", CalendarManager.current_season)
+		_follaje[perenne] = m
+	return _follaje[perenne]
+
+
+## Otoño e invierno los pinta el sombreador; primavera y verano son solo un tinte.
 func _tint_foliage(season: int) -> void:
-	var tint: Color
+	var mats: Array = [material_follaje(false), material_follaje(true)]
+	for g in ["biome_map", "fondo_villa"]:
+		var n := get_tree().get_first_node_in_group(g) as CanvasItem
+		if n != null and n.material is ShaderMaterial:
+			mats.append(n.material)
+	for m in mats:
+		m.set_shader_parameter("estacion", season)
+	var tint: Color = Color.WHITE
 	match season:
 		CalendarManager.Season.SPRING: tint = Color(0.96, 1.05, 0.92)
 		CalendarManager.Season.SUMMER: tint = Color(1.06, 1.0, 0.85)
-		CalendarManager.Season.AUTUMN: tint = Color(1.18, 0.86, 0.55)
-		CalendarManager.Season.WINTER: tint = Color(0.86, 0.92, 1.08)
-		_: tint = Color.WHITE
 	for n in get_tree().get_nodes_in_group("foliage"):
+		if n is Sprite2D:   # los TreeNatural ponen el suyo a su copa
+			(n as Sprite2D).material = material_follaje(false)
 		if n is CanvasItem:
 			(n as CanvasItem).modulate = tint

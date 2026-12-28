@@ -278,3 +278,80 @@ def pajaro(f):
         b = a - k * .3 * (1 if a > 0 else -1)
         o.L((-.5 - k, 1.6, 4), (-2.5 - k * 2.2 - l * cos(b) * .5, 1.6 + l * sin(b), 5), 1.9, "agua" if k < 2 else "azul", 1)
     return o.D(7.6, 4.6, 4, ["k", "k"], k="2b1b35")
+
+
+# ── adornos de temporada para la villa (los coloca season_fx.gd) ─────────
+
+@pieza("temporada_primavera_a", 40, 40, 36, 32, 32)
+def tulipanes():
+    o = Obj().B(0, 0, 0, 26, 8, 9, "madera", tex="tv").B(0, 7, 0, 28, 2, 11, "clara")
+    for i, m in enumerate(("rosa", "oro", "amatista", "rojo", "rosa")):
+        o.L((-10 + i * 5, 8, 0), (-10 + i * 5, 15 + i % 2 * 4, 0), .8, "hoja")
+        o.E(-10 + i * 5, 18 + i % 2 * 4, 0, 2.4, 3.4, 2.4, m)
+    return o
+
+
+@pieza("temporada_primavera_b", 40, 48, 44, 32, 40)
+def cesta():
+    o = Obj().C(0, 0, 0, 8, 9, "paja", r2=11, tex="paja").T(0, 10, 0, 11, 1.4, "clara").T(0, 12, 0, 11, 1.1, "clara", eje="z")
+    for i, m in enumerate(("rosa", "blanco", "amatista", "oro", "rosa", "rojo")):
+        a = i * pi / 3
+        o.E(7 * cos(a), 11.5, 6 * sin(a), 3.4, 3, 3.4, m)
+    return o.E(0, 12.5, 0, 5, 4, 5, "hoja")
+
+
+@pieza("temporada_verano_a", 40, 56, 52, 32, 48)
+def girasoles():
+    o = Obj().C(0, 0, 0, 6, 8, "ladrillo", r2=8).T(0, 8, 0, 8, 1.2, "ladrillo")
+    for x, h in ((-8, 22), (0, 31), (8, 25)):
+        o.L((x * .4, 7, 0), (x, h, 0), 1, "hoja").E(x * .7, h * .6, 2, 3.4, 1, 1.6, "hoja", rz=25)
+        o.C(x, h, 1, 6, 1.6, "oro", eje="z").C(x, h, 2.4, 3, 2, "madera", eje="z")
+    return o
+
+
+@pieza("temporada_verano_b", 48, 40, 36, 40, 30)
+def sandias():
+    o = Obj().B(0, 0, 0, 32, 9, 13, "madera", tex="th")
+    for x in (-10, 0, 10):
+        o.E(x, 12, 0, 6, 5.6, 6, "hoja", tex=lambda x, y, z: -1.6 * (np.sin(np.arctan2(z, x) * 5) > .35))
+    return o.C(5, 10, 8, 6, 3, "rojo", eje="z").C(5, 10, 7, 7, 3, "hoja", eje="z")
+
+
+@pieza("temporada_otono_a", 48, 40, 36, 40, 30)
+def calabazas():
+    o = Obj()
+    for x, z, r in ((-9, 0, 9), (9, 1, 7), (1, 8, 5)):
+        for i in range(7):
+            a = i * 2 * pi / 7
+            o.E(x + r * .5 * cos(a), r * .72, z + r * .5 * sin(a), r * .56, r * .72, r * .56, "naranja")
+        o.L((x, r * 1.3, z), (x + 1.4, r * 1.8, z), 1.2, "hoja", .8)
+    return o.D(-9, 6, 9, ["k.....k", "kk...kk", ".......", "k.k.k.k", ".kkkkk."], k="3a1c30")
+
+
+@pieza("temporada_otono_b", 40, 48, 44, 32, 40)
+def gavilla():
+    o = Obj().C(0, 0, 0, 9, 14, "paja", r2=4, tex="paja").C(0, 14, 0, 4, 12, "paja", r2=10, tex="paja").T(0, 14, 0, 4.4, 1.6, "rojo")
+    return o.E(-11, 4, 5, 4.5, 4, 4.5, "naranja").L((-11, 8, 5), (-10, 10, 5), .9, "hoja")
+
+
+@pieza("temporada_invierno_a", 40, 56, 52, 32, 46)
+def muneco():
+    o = Obj().E(0, 8, 0, 10, 9, 10, "blanco").E(0, 20, 0, 7.4, 7, 7.4, "blanco").E(0, 30, 0, 5.6, 5.4, 5.6, "blanco")
+    o.T(0, 25.4, 0, 5, 1.8, "rojo").B(4, 19, 6, 3, 7, 1.6, "rojo")
+    o.C(0, 34, 0, 7, 1.4, "negro").C(0, 35, 0, 4.6, 7, "negro").T(0, 36.4, 0, 4.7, .8, "amatista")
+    o.L((-6, 21, 0), (-15, 27, 1), .9, "madera").L((6, 21, 0), (15, 26, 1), .9, "madera")
+    o.L((0, 30, 5), (0, 29.4, 10), 1.2, "naranja", .4)
+    for x in (-2.2, 2.2):
+        o.E(x, 31.6, 4.9, .9, mat="negro")
+    return o.E(0, 21, 7, .9, mat="negro").E(0, 17, 7.4, .9, mat="negro")
+
+
+@pieza("temporada_invierno_b", 48, 64, 60, 40, 56)
+def abeto():
+    o = Obj().B(0, 0, 0, 11, 6, 11, "ladrillo", tex="ladrillo").C(0, 5, 0, 2.4, 6, "madera")
+    for y, r, h in ((9, 15, 15), (18, 12, 14), (27, 8.6, 13)):
+        o.C(0, y, 0, r, h, "pino", r2=1)
+    for i in range(15):
+        t = i / 15; a = i * 2.4; r = 13.6 * (1 - t * .8)
+        o.E(r * cos(a), 11 + 25 * t, r * sin(a), 1.7, mat=("oro", "rojo", "agua", "amatista")[i % 4])
+    return o.E(0, 41, 0, 3, mat="fuego").L((-4.6, 41, 0), (4.6, 41, 0), .9, "fuego").L((0, 37, 0), (0, 46, 0), .9, "fuego")

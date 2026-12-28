@@ -91,11 +91,14 @@ func _ready() -> void:
 		var tabs: Control = preload("res://scripts/ui/panel_tabs.gd").new()
 		tabs.name = "PanelTabs"
 		ui_canvas.add_child(tabs)
+		if not SaveManager.es_diagnostico():
+			ui_canvas.add_child(Consejos.new())
 	call_deferred("_spawn_cat")
 	# Vida del patio natural: scatter de props + maleza que crece sola.
 	var nlife := NaturalLife.new()
 	nlife.name = "NaturalLife"
 	add_child(nlife)
+	add_child(Pesca.new())
 	# Directo, no diferido: el save reinstancia lo construido al final de este
 	# mismo _ready(), y si las sombras aún no existen esas torretas y estaciones
 	# nacen sin sombra hasta reiniciar.
@@ -111,6 +114,9 @@ func _ready() -> void:
 	var ta := preload("res://scripts/tools/test_arboles.gd").new()
 	ta.name = "TestArboles"
 	add_child(ta)
+	var tv := preload("res://scripts/tools/test_vida.gd").new()
+	tv.name = "TestVida"
+	add_child(tv)
 	var cap := preload("res://scripts/tools/captura_zona.gd").new()
 	cap.name = "CapturaZona"
 	add_child(cap)
@@ -162,6 +168,25 @@ func _ready() -> void:
 		SaveManager.load_game(slot)
 	elif SaveManager.has_save():
 		SaveManager.load_game(SaveManager.current_slot)
+	_resumen_de_ausencia()
+
+
+## «Mientras no estabas». Espera a que la carga asiente: hasta entonces siguen en
+## sus grupos los ayudantes de la escena base que el save acaba de sustituir.
+func _resumen_de_ausencia() -> void:
+	var ahora: float = Time.get_unix_time_from_system()
+	var antes: float = SaveManager.guardado_en
+	SaveManager.guardado_en = 0.0
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--ausencia="):
+			antes = ahora - a.get_slice("=", 1).to_float() * 3600.0
+			SaveManager.guardado_en = -1.0
+	if antes <= 0.0 or (SaveManager.es_diagnostico() and SaveManager.guardado_en == 0.0):
+		return
+	await get_tree().create_timer(1.5).timeout
+	var lineas: Array[String] = Ausencia.aplicar(get_tree(), ahora - antes)
+	CalendarManager.ponerse_al_dia(Ausencia.dias_entre(antes, ahora))
+	Tarjeta.mostrar(get_node_or_null("UICanvas"), "Mientras no estabas", lineas)
 
 
 ## Faroles por defecto: dos por zona (se encienden solos de noche).

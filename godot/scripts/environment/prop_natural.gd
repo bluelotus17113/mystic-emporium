@@ -44,6 +44,8 @@ func _ready() -> void:
 	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	s.scale = Vector2(k, k)
 	s.offset = Vector2(0, -tex.get_height() * 0.5 + 4)
+	if tipo == &"arbusto":
+		s.material = SeasonFX.material_follaje(false)
 	add_child(s)
 	add_to_group("natural_visual")
 	add_to_group(SunShadows.GRUPO)

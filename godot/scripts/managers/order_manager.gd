@@ -7,6 +7,7 @@ signal order_completed(order: OrderData)
 signal order_expired(order: OrderData)
 signal customer_arrived(customer)
 signal queue_changed
+signal venta_cobrada(cliente: Node2D, monedas: int)
 
 const BASE_CAPACITY: int = 1
 ## ponytail: capacidad = base + sillas colocadas. Mantengo `MAX_ACTIVE_ORDERS` como compat
@@ -18,15 +19,14 @@ class ActiveOrder:
 	var customer: Node = null
 	var counter_slot: int = -1
 	var chair: Node = null  ## CustomerChair asignada (null = espera en counter slot)
+	var skin: StringName = &""   ## quién viene (se decide al llegar y se guarda)
 	var completed: bool = false  ## guard contra doble entrega mientras el cliente camina al exit
 
 
 var _possible_orders: Array[OrderData] = []
 var _active: Array[ActiveOrder] = []
-## Clientes satisfechos → algunos vuelven como habituales.
-var _regulars: Array = []
-const REGULAR_CHANCE: float = 0.28
-const REGULARS_MAX: int = 8
+## Probabilidad de que el siguiente sea un conocido que viene a por lo de siempre.
+const HABITUAL_CHANCE: float = 0.28
 
 # Wired by game_bootstrap at scene load.
 var customer_scene: PackedScene = null
@@ -81,9 +81,13 @@ func generate_new_order() -> OrderData:
 	if _active.size() >= get_capacity():
 		return null
 	var order_data: OrderData = null
+	var skin: StringName = _habitual_libre() if randf() < HABITUAL_CHANCE else &""
+	if skin != &"":
+		order_data = _pedido_de(_find_item_by_id(AlbumManager.favorito(skin)))
+		order_data.display_name = "Lo de siempre, para %s" % AlbumManager.nombre(skin)
 	# ponytail: 40% procedurales si hay recetas unlocked, 60% catálogo fijo.
 	# Si no hay catálogo Y no hay recetas, no spawnea nada.
-	if randf() < PROCEDURAL_CHANCE:
+	if order_data == null and randf() < PROCEDURAL_CHANCE:
 		order_data = _make_procedural_order()
 	if order_data == null:
 		# Filtrar catálogo por reputación Y por items que el jugador puede obtener.
@@ -103,6 +107,7 @@ func generate_new_order() -> OrderData:
 		return null
 	var entry := ActiveOrder.new()
 	entry.data = order_data
+	entry.skin = skin
 	entry.counter_slot = _next_free_slot()
 	_active.append(entry)
 	_spawn_customer_for(entry)
@@ -180,10 +185,9 @@ func _spawn_customer_for(entry: ActiveOrder) -> void:
 		target_point = chair
 	else:
 		counter_offset = Vector2(0, (entry.counter_slot - 1) * 28.0)
-	# Habitual: a veces vuelve un cliente satisfecho, con su skin recordada.
-	if not _regulars.is_empty() and randf() < REGULAR_CHANCE:
-		c.set("is_regular", true)
-		c.set("forced_skin", _regulars.pick_random())
+	if entry.skin == &"":
+		entry.skin = _alguien(entry.data.tier)
+	c.set("skin_name", entry.skin)
 	c.setup(entry.data, target_point, exit_point)
 	c.set("counter_offset", counter_offset)
 	c.arrived_at_counter.connect(_on_customer_arrived)
@@ -244,13 +248,6 @@ func get_history() -> Array:
 func _on_customer_left(_customer, entry: ActiveOrder) -> void:
 	# El cliente llegó al exit point. Si la orden ya fue marcada como completed,
 	# la entry ya fue removida en try_complete_at — esto es un no-op.
-	# Cliente satisfecho → recordarlo como posible habitual.
-	if entry.completed and _customer != null and is_instance_valid(_customer):
-		var skin: StringName = _customer.get("skin_name")
-		if skin != &"" and not _regulars.has(skin):
-			_regulars.append(skin)
-			if _regulars.size() > REGULARS_MAX:
-				_regulars.pop_front()
 	if entry.chair != null and is_instance_valid(entry.chair):
 		entry.chair.release()
 		entry.chair = null
@@ -327,13 +324,16 @@ func try_complete_at(index: int) -> bool:
 	if entry.customer != null and is_instance_valid(entry.customer) and entry.customer.has_method("get_coin_mult"):
 		pers_coin = entry.customer.get_coin_mult()
 		pers_rep = entry.customer.get_rep_mult()
+	var antes: int = InventoryManager.arcane_coins
 	InventoryManager.add_coins(int(order.coin_reward * coin_mult * pers_coin * EmporiumUpgradeManager.sale_multiplier()))
 	InventoryManager.add_reputation(int((order.reputation_reward + rep_bonus) * pers_rep * EmporiumUpgradeManager.rep_multiplier()))
 	if entry.customer != null and is_instance_valid(entry.customer):
 		_spawn_reaction_emoji(entry.customer.global_position, "♥", Color(1.0, 0.45, 0.55))
-		if "skin_name" in entry.customer:
-			AlbumManager.record(entry.customer.skin_name)
-		entry.customer.leave()
+		var cobrado: int = InventoryManager.arcane_coins - antes
+		venta_cobrada.emit(entry.customer, cobrado)
+		StatsManager.apuntar_venta(AlbumManager.nombre(entry.skin), order.requested_item.display_name, cobrado)
+		var regala: bool = AlbumManager.record(entry.skin, order.requested_item, entry.customer.personality.id)
+		entry.customer.celebrar(_regalo_de(entry.skin) if regala else null)
 	if counter_point != null:
 		VFXManager.play(VFXManager.FX.COINS, counter_point.global_position)
 	AudioManager.play_named(&"order_complete")
@@ -410,6 +410,38 @@ func _can_craft_now(item: ItemData, depth: int = 0) -> bool:
 	return false
 
 
+## Un conocido que no esté ya en la cola y cuyo pedido de siempre se pueda hacer.
+func _habitual_libre() -> StringName:
+	var dentro: Array = _active.map(func(a): return a.skin)
+	var libres: Array = AlbumManager.fichas.keys().filter(func(s):
+		return s not in dentro and _is_orderable(_find_item_by_id(AlbumManager.favorito(s))))
+	return &"" if libres.is_empty() else libres.pick_random()
+
+
+## Quién viene a por un pedido cualquiera: alguien que no esté ya dentro.
+func _alguien(tier: int) -> StringName:
+	var dentro: Array = _active.map(func(a): return a.skin)
+	var grupo: Array = (CustomerAI.VIP_POOL if tier >= 2 else CustomerAI.NPC_POOL).map(
+		func(p: String) -> StringName: return StringName(p.get_file().get_basename()))
+	var libres: Array = grupo.filter(func(s): return s not in dentro)
+	return (grupo if libres.is_empty() else libres).pick_random()
+
+
+## Regalo de un amigo: unas unidades de algún material. Devuelve qué trajo.
+func _regalo_de(skin: StringName) -> ItemData:
+	var opciones: Array = GameEnums.ResourceType.values().map(
+		func(t: int) -> ItemData: return ResourceManager.get_item_for_type(t)).filter(
+		func(i: ItemData) -> bool: return i != null)
+	if opciones.is_empty():
+		return null
+	var item: ItemData = opciones.pick_random()
+	if not InventoryManager.add_item(item, 3):
+		return null   # almacén lleno: se queda en el abrazo
+	NotificationManager.post("%s te trajo un regalo: 3 × %s" % [AlbumManager.nombre(skin), item.display_name],
+			NotificationManager.Kind.REWARD)
+	return item
+
+
 func _make_procedural_order() -> OrderData:
 	# ponytail: construye OrderData al vuelo desde una receta unlocked.
 	# qty 1-3 (los tiers altos pesan menos para no romper economía).
@@ -424,7 +456,10 @@ func _make_procedural_order() -> OrderData:
 		pool.append(r.output_item)
 	if pool.is_empty():
 		return null
-	var item: ItemData = pool.pick_random()
+	return _pedido_de(pool.pick_random())
+
+
+func _pedido_de(item: ItemData) -> OrderData:
 	var tier: int = max(1, item.tier)
 	var max_qty: int = max(1, 4 - tier)
 	var qty: int = randi() % max_qty + 1
@@ -458,6 +493,7 @@ func get_save_state() -> Dictionary:
 			"slot": a.counter_slot,
 			"completed": a.completed,
 			"is_procedural": is_proc,
+			"skin": String(a.skin),
 		}
 		if is_proc:
 			entry["item_id"] = item_id
@@ -498,6 +534,7 @@ func load_save_state(data: Dictionary) -> void:
 		ao.data = order_data
 		ao.counter_slot = int(entry.get("slot", _next_free_slot()))
 		ao.completed = bool(entry.get("completed", false))
+		ao.skin = StringName(entry.get("skin", ""))
 		_active.append(ao)
 		# Respawnear cliente solo si la pipeline ya fue cableada y no estaba completed.
 		if not ao.completed and customer_scene != null and spawn_point != null:

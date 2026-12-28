@@ -38,6 +38,7 @@ func _toggle_main_ui(show: bool) -> void:
 
 
 func _ready() -> void:
+	Preferencias.cargar(get_tree().root)
 	# Cache the initial windowed state so we can restore it.
 	_previous_position = DisplayServer.window_get_position()
 	_previous_size = DisplayServer.window_get_size()
@@ -53,6 +54,9 @@ func toggle_compact_mode() -> void:
 func enter_compact_mode() -> void:
 	if _is_compact:
 		return
+	# A pantalla completa no hay ventana que acoplar abajo; al salir se restaura.
+	get_tree().root.mode = Window.MODE_WINDOWED
+	get_tree().root.content_scale_factor = 1.0
 	_previous_position = DisplayServer.window_get_position()
 	_previous_size = DisplayServer.window_get_size()
 
@@ -97,6 +101,7 @@ func exit_compact_mode() -> void:
 	DisplayServer.window_set_size(_previous_size)
 	DisplayServer.window_set_position(_previous_position)
 	get_tree().root.content_scale_aspect = _previous_aspect
+	Preferencias.aplicar(get_tree().root)
 
 	_is_compact = false
 	_toggle_main_ui(true)
@@ -110,5 +115,8 @@ func is_compact() -> bool:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F11 and not _is_compact:
+		Preferencias.pantalla_completa = not Preferencias.pantalla_completa
+		Preferencias.guardar(get_tree().root)
 	if event.is_action_pressed("ui_toggle_companion"):
 		toggle_compact_mode()
