@@ -65,7 +65,27 @@ func register_prebuilt(instance: Node2D, world_pos: Vector2, buildable_id: Strin
 	_grid_cost_lookup[gp] = cost
 	_grid_buildable_lookup[gp] = buildable_id
 	_grid_rotation_lookup[gp] = rot
+	# La otra puerta de entrada: faroles y props del patio no pasan por
+	# _assign_zone_visual_group, así que se enganchan aquí.
+	if GridManager.get_zone_type(gp) == GameEnums.ZoneType.NATURE:
+		var sombras: Node = get_tree().get_first_node_in_group("sun_shadows")
+		if sombras != null and sombras.has_method("registrar"):
+			sombras.registrar(instance)
 	return true
+
+
+## Quita del grid las celdas cuyo objeto ya no existe (demolido por el jugador o
+## destruido por un ogro). Sin esto los diccionarios acumulan referencias
+## muertas y cualquier recorrido que las lea puede reventar.
+func _purgar_celdas_muertas() -> void:
+	for gp in _grid_buildable_lookup.keys():
+		var o = GridManager._occupied.get(gp)
+		if o != null and not is_instance_valid(o):
+			GridManager._occupied.erase(gp)
+			_grid_buildable_lookup.erase(gp)
+			_grid_cost_lookup.erase(gp)
+			_grid_rotation_lookup.erase(gp)
+			_grid_portal_pair.erase(gp)
 
 
 ## Registra un buildable creado en runtime (Abracadabra) y lo desbloquea.
@@ -492,6 +512,10 @@ func _cell_ok_for(b: BuildableData, grid_pos: Vector2i) -> bool:
 		return false
 	if b != null and b.allowed_zone != GameEnums.ZoneType.NONE and zone != b.allowed_zone:
 		return false
+	# Misma regla de pared que al construir: mover no puede colar un barril
+	# sobre el muro ni descolgar un cuadro al suelo.
+	if b != null and GridManager.is_wall_cell(grid_pos) != (b.decoration_category == &"wall"):
+		return false
 	return true
 
 
@@ -554,7 +578,17 @@ func _is_valid_placement(grid_pos: Vector2i) -> bool:
 	if _current_buildable.allowed_zone != GameEnums.ZoneType.NONE:
 		if zone != _current_buildable.allowed_zone:
 			return false
+	if not _pared_coherente(grid_pos):
+		return false
 	return true
+
+
+## La franja de ladrillo es pared, no suelo: un cuadro colgado en mitad de la
+## sala y un barril flotando sobre el muro son el mismo error al revés.
+func _pared_coherente(grid_pos: Vector2i) -> bool:
+	var en_pared: bool = GridManager.is_wall_cell(grid_pos)
+	var es_de_pared: bool = _current_buildable.decoration_category == &"wall"
+	return en_pared == es_de_pared
 
 
 func _placement_error(grid_pos: Vector2i) -> String:
@@ -572,6 +606,10 @@ func _placement_error(grid_pos: Vector2i) -> String:
 	if _current_buildable.allowed_zone != GameEnums.ZoneType.NONE:
 		if zone != _current_buildable.allowed_zone:
 			return "Este edificio solo va en la zona %s." % _zone_name(_current_buildable.allowed_zone)
+	if not _pared_coherente(grid_pos):
+		if _current_buildable.decoration_category == &"wall":
+			return "Esto se cuelga: llevalo a la franja de pared, arriba."
+		return "Ahí está la pared. Solo se cuelgan cuadros y adornos de pared."
 	return ""
 
 
@@ -753,6 +791,14 @@ func _assign_zone_visual_group(node: Node, zone: int) -> void:
 	if grp == &"":
 		return
 	node.add_to_group(grp)
+	# Todo lo que se planta en el Patio proyecta sombra con el sol. Se engancha
+	# aquí porque es el único punto por el que pasan TODAS las colocaciones
+	# (menú, copia, portal); antes solo tenían sombra los props del scatter
+	# inicial, así que una torreta recién puesta se veía flotando.
+	if zone == GameEnums.ZoneType.NATURE and node is Node2D:
+		var sombras: Node = get_tree().get_first_node_in_group("sun_shadows")
+		if sombras != null and sombras.has_method("registrar"):
+			sombras.registrar(node as Node2D)
 	var cam = get_tree().get_first_node_in_group("zone_camera")
 	if cam != null and cam.has_method("get_current_zone"):
 		node.visible = cam.get_current_zone().name == zone_name
@@ -782,7 +828,17 @@ func reset_for_prestige() -> void:
 	exit_demolish_mode()
 
 
+## OJO al orden de las comprobaciones aquí dentro. Asignar una instancia ya
+## liberada a una variable TIPADA lanza "Trying to assign invalid previously
+## freed instance", y como esto corre dentro de save_game(), la excepción
+## abortaba la función y el juego guardaba `build: {}` — es decir, PERDÍA las
+## 341 construcciones del jugador. Pasa en cuanto un ogro del Asedio destruye
+## una torreta: el nodo se libera pero su celda sigue en los diccionarios.
+##
+## Por eso se purgan las celdas muertas antes de recorrerlas, y el nodo se lee
+## sin tipar hasta comprobar que sigue vivo.
 func get_save_state() -> Dictionary:
+	_purgar_celdas_muertas()
 	var placed: Array = []
 	for grid_pos in _grid_buildable_lookup.keys():
 		var entry: Dictionary = {
@@ -794,12 +850,13 @@ func get_save_state() -> Dictionary:
 			"pair": _grid_portal_pair.get(grid_pos, -1),
 		}
 		# Nivel de mejora de defensas del asedio (torretas/trampas).
-		var node: Node = GridManager._occupied.get(grid_pos)
-		if node != null and is_instance_valid(node) and node.has_method("get_upgrade_level"):
+		var crudo = GridManager._occupied.get(grid_pos)   # SIN tipar: puede estar liberado
+		var node: Node = crudo if is_instance_valid(crudo) else null
+		if node != null and node.has_method("get_upgrade_level"):
 			entry["level"] = node.get_upgrade_level()
 		# Estado de parcelas/generadores (nivel de mejora y efectos). Las estaciones
 		# NO se tocan aquí: las restaura WorkstationManager por grid_pos.
-		if node != null and is_instance_valid(node) and node.is_in_group("generators") \
+		if node != null and node.is_in_group("generators") \
 				and node.has_method("get_state_dict"):
 			entry["gen_state"] = node.get_state_dict()
 		placed.append(entry)
@@ -856,3 +913,90 @@ func load_save_state(data: Dictionary) -> void:
 		# Restaura el estado de las parcelas/generadores (nivel de mejora y efectos).
 		if entry.has("gen_state") and instance.has_method("apply_state_dict"):
 			instance.apply_state_dict(entry["gen_state"])
+	_subir_adornos_a_la_pared()
+
+
+## Los adornos de pared de las partidas anteriores a la franja de muro están
+## clavados en mitad del suelo: cuando se colocaron no había otro sitio. Al
+## cargar los subimos al muro de SU zona, a la columna libre más cercana, para
+## que el cuadro suba en vertical en vez de cruzar la sala.
+##
+## Es idempotente y por eso no lleva bandera de "ya migrado": lo que ya cuelga
+## del muro cumple `is_wall_cell` y la primera comprobación lo salta. Lo que se
+## quede en el suelo (patio Natural, que no tiene muro, o muro lleno) se avisa,
+## nunca se borra ni se teletransporta a otra zona.
+func _subir_adornos_a_la_pared() -> void:
+	var subidos: int = 0
+	var sin_sitio: int = 0
+	for grid_pos in _grid_buildable_lookup.keys():
+		var b := _find_buildable_by_id(_grid_buildable_lookup[grid_pos])
+		if b == null or b.decoration_category != &"wall":
+			continue
+		if GridManager.is_wall_cell(grid_pos):
+			continue
+		var hueco: Array = _hueco_en_la_pared(grid_pos, b)
+		if hueco.is_empty():
+			sin_sitio += 1
+			continue
+		if _reubicar(grid_pos, hueco[0], b):
+			subidos += 1
+		else:
+			sin_sitio += 1
+	if subidos > 0:
+		print("[Build] %d adornos de pared subidos al muro." % subidos)
+		NotificationManager.post(
+			"Colgué %d adornos que estaban en el suelo." % subidos,
+			NotificationManager.Kind.INFO)
+	if sin_sitio > 0:
+		print("[Build] %d adornos de pared se quedan en el suelo (sin muro o sin hueco)." % sin_sitio)
+
+
+## Celda libre del muro más cercana a `desde`, o [] si no hay sitio. Devuelve
+## un array porque Vector2i no tiene valor nulo y cualquier centinela numérico
+## sería una celda válida del grid.
+func _hueco_en_la_pared(desde: Vector2i, b: BuildableData) -> Array:
+	# La zona donde está ahora manda: un cuadro del taller sube al muro del
+	# taller. Si cayó fuera de toda zona, se usa la que su ficha le asigna.
+	var rect: Rect2 = GridManager.get_wall_rect(GridManager.get_zone_type(desde))
+	if rect.size == Vector2.ZERO:
+		rect = GridManager.get_wall_rect(b.allowed_zone)
+	if rect.size == Vector2.ZERO:
+		return []
+	var fila: int = GridManager.world_to_grid(rect.position + rect.size * 0.5).y
+	var izq: int = GridManager.world_to_grid(rect.position).x
+	var der: int = GridManager.world_to_grid(rect.end - Vector2.ONE).x
+	var centro: int = clampi(desde.x, izq, der)
+	# Búsqueda en abanico desde su columna actual: primero justo encima, luego
+	# alternando a un lado y al otro.
+	for d in range(0, der - izq + 1):
+		for col in ([centro] if d == 0 else [centro - d, centro + d]):
+			if col < izq or col > der:
+				continue
+			var destino := Vector2i(col, fila)
+			var ancla: Vector2i = _footprint_anchor(destino, b.size)
+			if ancla.x < izq or ancla.x + b.size.x - 1 > der:
+				continue
+			if GridManager.is_area_free(ancla, b.size):
+				return [destino]
+	return []
+
+
+## Mueve una construcción ya colocada de una celda a otra, con sus tres
+## diccionarios y su ocupación en el grid. No cobra ni reembolsa nada.
+func _reubicar(desde: Vector2i, hasta: Vector2i, b: BuildableData) -> bool:
+	var crudo = GridManager._occupied.get(desde)   # SIN tipar: puede estar liberado
+	if not is_instance_valid(crudo):
+		return false
+	var nodo: Node2D = crudo
+	GridManager.remove_area(nodo)
+	GridManager.place_area(_footprint_anchor(hasta, b.size), b.size, nodo)
+	nodo.global_position = GridManager.grid_to_world(hasta)
+	_grid_buildable_lookup[hasta] = _grid_buildable_lookup[desde]
+	_grid_cost_lookup[hasta] = _grid_cost_lookup.get(desde, b.cost)
+	_grid_rotation_lookup[hasta] = _grid_rotation_lookup.get(desde, 0.0)
+	_grid_buildable_lookup.erase(desde)
+	_grid_cost_lookup.erase(desde)
+	_grid_rotation_lookup.erase(desde)
+	if _center_of.has(nodo):
+		_center_of[nodo] = hasta
+	return true

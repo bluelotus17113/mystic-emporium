@@ -20,6 +20,12 @@ func _ready() -> void:
 
 
 func _on_zone_changed(_zone_name: StringName) -> void:
+	# En los viajes al Patio Natural manda el telón de nubes, que ya tapa el
+	# corte entero. Este velo se sumaría por debajo y saldría oscureciendo la
+	# zona nueva justo mientras las nubes se abren.
+	var telon: Node = get_tree().get_first_node_in_group("zone_curtain")
+	if telon != null and telon.has_method("esta_ocupado") and telon.esta_ocupado():
+		return
 	_rect.modulate.a = 0.5
 	var tw := create_tween()
 	tw.tween_property(_rect, "modulate:a", 0.0, 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)

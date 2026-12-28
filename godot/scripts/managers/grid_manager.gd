@@ -9,6 +9,10 @@ const CELL_SIZE: int = 32
 var _occupied: Dictionary = {}  # Vector2i -> Node2D
 var _zone_layers: Dictionary = {}  # ZoneType -> TileMapLayer
 var _zone_rects: Dictionary = {}  # ZoneType -> Array[Rect2]
+## Franja de PARED de cada zona: la banda de ladrillo pintada justo encima del
+## suelo. No es suelo jugable —nadie camina ahí— pero sí admite lo que va
+## colgado: cuadros, tapices, relojes, ventanas.
+var _wall_rects: Dictionary = {}  # ZoneType -> Rect2
 
 
 func register_zone_layer(zone: GameEnums.ZoneType, layer: TileMapLayer) -> void:
@@ -24,9 +28,27 @@ func register_zone_rect(zone: GameEnums.ZoneType, rect: Rect2) -> void:
 	_zone_rects[zone] = [rect]
 
 
+func register_wall_rect(zone: GameEnums.ZoneType, rect: Rect2) -> void:
+	_wall_rects[zone] = rect
+
+
+func get_wall_rect(zone: GameEnums.ZoneType) -> Rect2:
+	return _wall_rects.get(zone, Rect2())
+
+
+## True si la celda cae en la franja de pared de alguna zona.
+func is_wall_cell(grid_pos: Vector2i) -> bool:
+	var p: Vector2 = grid_to_world(grid_pos)
+	for r in _wall_rects.values():
+		if (r as Rect2).has_point(p):
+			return true
+	return false
+
+
 func clear_zone_layers() -> void:
 	_zone_layers.clear()
 	_zone_rects.clear()
+	_wall_rects.clear()
 
 
 func get_playable_rect() -> Rect2:
@@ -127,6 +149,11 @@ func get_zone_type(grid_pos: Vector2i) -> GameEnums.ZoneType:
 		for rect in rects:
 			if rect.has_point(world_point):
 				return zone
+	# La franja de pared pertenece a su zona aunque no sea suelo jugable: si no,
+	# `_is_valid_placement` la vería como ZoneType.NONE y no dejaría colgar nada.
+	for zone in _wall_rects:
+		if (_wall_rects[zone] as Rect2).has_point(world_point):
+			return zone
 	return GameEnums.ZoneType.NONE
 
 

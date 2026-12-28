@@ -47,7 +47,10 @@ const EVENT_DEFINITIONS: Dictionary = {
 	},
 }
 
-@export var auto_run: bool = true
+## APAGADO a propósito: los eventos ya no salen y su barra no está en el HUD.
+## Para revivirlos basta ponerlo en true y volver a añadir el EventIndicator al
+## UICanvas de main_game.tscn; el sistema entero sigue aquí intacto.
+@export var auto_run: bool = false
 ## Tiempo mínimo entre evento y el siguiente intento.
 @export var event_interval_seconds: float = 90.0
 ## Probabilidad por intento de que arranque un evento (0-1).
@@ -188,6 +191,14 @@ func load_save_state(data: Dictionary) -> void:
 	_active_event_id = int(data.get("active_id", EventID.NONE))
 	_active_remaining = float(data.get("remaining", 0.0))
 	_interval_timer = float(data.get("interval_timer", 0.0))
+	# Con `auto_run` en false nadie hace correr el reloj en _process, así que un
+	# evento que venga activo en la partida se quedaría ACTIVO PARA SIEMPRE —y su
+	# bonus con él— sin nada en pantalla que lo dijera. Se corta aquí.
+	if not auto_run:
+		_active_event_id = EventID.NONE
+		_active_remaining = 0.0
+		_interval_timer = 0.0
+		return
 	if _active_event_id != EventID.NONE and EVENT_DEFINITIONS.has(_active_event_id):
 		# Re-emitimos event_started para que el HUD/notificaciones reflejen el estado.
 		var def: Dictionary = EVENT_DEFINITIONS[_active_event_id]

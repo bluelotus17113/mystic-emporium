@@ -61,14 +61,6 @@ blend_mode = 0
 script = ExtResource("10_flick")
 base_energy = 1.5
 
-[node name="Label" type="Label" parent="."]
-offset_left = -34.0
-offset_top = -30.0
-offset_right = 34.0
-offset_bottom = -16.0
-text = "Forge"
-horizontal_alignment = 1
-
 [node name="Area2D" type="Area2D" parent="."]
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Area2D"]

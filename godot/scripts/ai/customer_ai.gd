@@ -81,6 +81,12 @@ var state: GameEnums.WorkerState = GameEnums.WorkerState.ARRIVING
 var counter_offset: Vector2 = Vector2.ZERO
 
 var _patience_remaining: float = 0.0
+
+
+## Paciencia que le queda, de 1 (recién llegado) a 0 (se marcha). La usa la fila
+## de tickets del HUD para la barrita de tiempo de cada pedido.
+func get_patience_fraction() -> float:
+	return clampf(_patience_remaining / maxf(1.0, patience_seconds), 0.0, 1.0)
 var _has_expired: bool = false
 ## Curioseo: puntos que el cliente visita mirando la tienda antes del mostrador.
 var _browse_points: Array = []

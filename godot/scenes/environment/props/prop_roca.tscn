@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3 uid="uid://c55934617b5bd0"]
+
+[ext_resource type="Script" path="res://scripts/environment/prop_natural.gd" id="1_p"]
+
+[node name="PropRoca" type="Node2D"]
+y_sort_enabled = true
+script = ExtResource("1_p")
+tipo = &"roca"

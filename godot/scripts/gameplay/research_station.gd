@@ -30,5 +30,12 @@ func is_ready_to_work() -> bool:
 
 
 func _on_area_input_event(_viewport: Node, event: InputEvent, _shape_idx: int) -> void:
+	# En modo obra (colocar/mover/rotar/demoler/copiar) la estación es un objeto
+	# más: no abrir su panel; el clic lo gestiona BuildManager. Mismo guardia que
+	# Workstation — sin él, arrastrar la biblioteca abría su panel de golpe.
+	if BuildManager.is_active() or BuildManager.is_move_active() \
+			or BuildManager.is_rotate_active() or BuildManager.is_demolish_active() \
+			or BuildManager.is_copy_active():
+		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		ResearchManager.station_clicked.emit(self)

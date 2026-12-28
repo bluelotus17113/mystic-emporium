@@ -8,6 +8,10 @@ extends Node2D
 @export var respawn_time: float = 0.0
 @export var free_on_collect: bool = false  ## maleza: desaparece del árbol al cortarla
 @export var solid_size: Vector2 = Vector2.ZERO  ## si no es ZERO, colisión de pies (árboles)
+## Si es false el nodo existe pero los workers NO lo ven hasta que algo llame a
+## `abrir_a_workers()`. Lo usan los árboles del patio: son decorado hasta que el
+## jugador da la orden de talar, para que el leñador no arrase el bosque solo.
+@export var auto_register: bool = true
 
 var _is_collected: bool = false
 var growing: bool = false  ## maleza en crecimiento: aún no cosechable
@@ -30,8 +34,16 @@ func _ready() -> void:
 
 
 func _deferred_register() -> void:
-	if is_inside_tree():
+	if is_inside_tree() and auto_register:
 		ResourceManager.register_node(self)
+
+
+## Hace visible el nodo para los workers. Idempotente.
+func abrir_a_workers() -> void:
+	if auto_register or not is_inside_tree():
+		return
+	auto_register = true
+	ResourceManager.register_node(self)
 
 
 func _exit_tree() -> void:

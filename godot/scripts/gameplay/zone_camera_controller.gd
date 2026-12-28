@@ -27,6 +27,11 @@ var follow_protagonist: bool = false
 var follow_target: Node2D = null  ## nodo a seguir (protagonista o worker)
 var _zone_center: Vector2 = Vector2.ZERO
 var _zone_half_size: Vector2 = Vector2.ZERO
+## El paneo del Patio Natural va con el ratón en el borde de la pantalla. En una
+## grabación automática no hay nadie moviendo el ratón, el puntero se queda en un
+## borde y la cámara se va sola del mapa: lo que se captura ya no es lo que ve
+## quien juega. Las herramientas de diagnóstico lo apagan.
+var pan_por_borde: bool = true
 
 
 func _ready() -> void:
@@ -110,7 +115,7 @@ func _process(delta: float) -> void:
 			return
 		position = position.lerp(follow_target.global_position + Vector2(0, -16), 0.12)
 		return
-	if get_current_zone().name != &"natural":
+	if get_current_zone().name != &"natural" or not pan_por_borde:
 		return
 	# Mapa de biomas: pan en las 4 direcciones con el borde del ratón.
 	var mp: Vector2 = get_viewport().get_mouse_position()
@@ -149,16 +154,61 @@ func prev_zone() -> void:
 	_goto_index((_current_index - 1 + ZONES.size()) % ZONES.size())
 
 
+## Cuánto se aleja la cámara antes de que entren las nubes. Menor que 1 = se ve
+## más campo, que es la sensación de despegar.
+const VIAJE_ALEJAR: float = 0.74
+const VIAJE_ALEJAR_DUR: float = 0.5
+const VIAJE_ACERCAR_DUR: float = 0.75
+
+
 func _goto_index(i: int) -> void:
 	if i == _current_index:
 		return
+	var telon: Node = get_tree().get_first_node_in_group("zone_curtain")
+	var hay_telon: bool = telon != null and telon.has_method("viajar")
+	if hay_telon and telon.esta_ocupado():
+		# Viaje en marcha: ignorar. Si no, encadenar dos saltos deja la cámara en
+		# una zona y la visibilidad en otra.
+		return
+	# El Patio Natural es exterior y está lejos; Taller y Recepción son dos
+	# secciones del mismo edificio, y para eso el paneo de siempre ya vale.
+	var lejos: bool = ZONES[i].name == &"natural" or ZONES[_current_index].name == &"natural"
+	# `--sintelon` salta el telón sin tocar nada más: sirve para comparar el
+	# resultado con y sin nubes y saber si un fallo lo trae la transición o ya
+	# estaba en el juego.
+	if lejos and hay_telon and not OS.get_cmdline_user_args().has("--sintelon"):
+		_viaje_largo(i, telon)
+		return
+	_saltar_a(i, false)
+
+
+## Alejar → nubes → saltar tapado → nubes fuera → acercar.
+func _viaje_largo(i: int, telon: Node) -> void:
+	if _tween != null and _tween.is_valid():
+		_tween.kill()
+	_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(self, "zoom", zoom * VIAJE_ALEJAR, VIAJE_ALEJAR_DUR)
+	AudioManager.play_named(&"cloud_travel", 0.04)
+	telon.viajar(func(): _saltar_a(i, true))
+
+
+func _saltar_a(i: int, instantaneo: bool) -> void:
 	_current_index = i
 	var z: Dictionary = ZONES[i]
 	if _tween != null and _tween.is_valid():
 		_tween.kill()
-	_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_tween.tween_property(self, "position", z.pos, TWEEN_DURATION)
-	_tween.tween_property(self, "zoom", Vector2(z.zoom, z.zoom), TWEEN_DURATION)
+	if instantaneo:
+		# Tapados por las nubes: el sitio se pone de golpe. El zoom llega alejado
+		# y se acerca mientras el telón se abre, que es lo que se lee como
+		# "aterrizar" en la zona nueva.
+		position = z.pos
+		zoom = Vector2(z.zoom, z.zoom) * VIAJE_ALEJAR
+		_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_tween.tween_property(self, "zoom", Vector2(z.zoom, z.zoom), VIAJE_ACERCAR_DUR)
+	else:
+		_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_tween.tween_property(self, "position", z.pos, TWEEN_DURATION)
+		_tween.tween_property(self, "zoom", Vector2(z.zoom, z.zoom), TWEEN_DURATION)
 	# Cargar bounds del rect de la zona para constraint de paneo (solo Natural lo usa).
 	_apply_bounds(z.name)
 	# ponytail: visibility-toggle por grupos, mutuamente exclusivos. Cada zona muestra

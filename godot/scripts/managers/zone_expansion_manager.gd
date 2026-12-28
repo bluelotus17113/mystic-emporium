@@ -4,12 +4,12 @@ extends Node
 
 signal natural_level_changed(new_level: int)
 
-# El Patio Natural es un mapa 2D grande (map_rect) que se ve entero (pradera).
-# Comprar "expansión" agranda la porción USABLE (donde se camina/construye), que
-# crece DENTRO de la pradera visible: anclada al borde derecho (la pradera de
-# inicio) y centrada en vertical, se agranda hacia la izquierda/arriba/abajo
-# hasta cubrir todo el mapa. Así el terreno comprado siempre cae sobre pradera
-# iluminada (nunca en la zona oscura fuera del mapa).
+# El Patio Natural es una ISLA (map_rect) que se ve entera. Comprar "expansión"
+# agranda la porción USABLE (donde se camina/construye), que crece DENTRO de la
+# isla: parte de un claro en el CENTRO y se agranda por los cuatro lados a la vez,
+# hasta que el último nivel toca la orilla. Así el patio se lee como un claro que
+# se abre, la simetría hace legible cuánto queda por comprar, y el terreno siempre
+# cae sobre pradera (nunca en el mar).
 const NATURAL_LEFT_X: float = -6400.0  # (legado; ya no ancla la zona usable)
 const NATURAL_HEIGHT: float = 400.0    # (legado)
 const MAP_MARGIN: float = 40.0         # margen interno respecto al borde del mapa
@@ -26,9 +26,10 @@ const NATURAL_LEVELS: Array = [
 
 
 ## --- Mapa de biomas 2D (Fase 2) ---------------------------------------------
-## El patio deja de ser una franja: ahora es un mapa grande explorable en las 4
-## direcciones. Borde derecho (inicio, tras la tienda pero muy a su izquierda) y
-## crece hacia izquierda/arriba/abajo. NO se solapa con el edificio (x≈-1843..0).
+## El patio deja de ser una franja: ahora es una isla explorable en las 4
+## direcciones, muy a la izquierda de la tienda. NO se solapa con el edificio
+## (x≈-1843..0). Es el LÍMITE FÍSICO; lo que se compra por niveles es el claro
+## usable de dentro (`natural_rect`), no esto.
 const MAP_RIGHT_X: float = -5600.0
 const MAP_W: float = 3840.0   # 120 cols × 16px × 2
 const MAP_H: float = 2304.0   # 72 rows × 16px × 2
@@ -39,22 +40,25 @@ func map_rect() -> Rect2:
 func map_center() -> Vector2:
 	return map_rect().get_center()
 
-## Vista inicial: centro de la porción usable inicial (pradera de inicio).
+## Vista inicial: el claro de partida, que ahora está en mitad de la isla. Coincide
+## con `map_center()` a propósito — todos los niveles comparten centro.
 func starter_view() -> Vector2:
 	return natural_rect(0).get_center()
 
 
-## Porción USABLE del patio para un nivel: sub-rect de la pradera visible,
-## anclado al borde derecho y centrado en vertical, que crece hacia la
-## izquierda/arriba/abajo. Se recorta al mapa (con margen) para no salirse.
+## Porción USABLE del patio para un nivel: sub-rect CENTRADO en la isla que crece
+## por los cuatro lados. Se recorta al mapa (con margen) para no salirse: el
+## último nivel pide más de lo que hay, y ese recorte es lo que hace que acabe
+## justo en la orilla.
+## Como todos los niveles comparten centro, cada rect contiene al anterior — no
+## hay nivel que "mueva" el patio, solo que lo ensancha.
 func natural_rect(level: int) -> Rect2:
 	var m: Rect2 = map_rect()
 	var d: Dictionary = NATURAL_LEVELS[clamp(level, 0, NATURAL_LEVELS.size() - 1)]
 	var w: float = minf(float(d.width), m.size.x - 2.0 * MAP_MARGIN)
 	var h: float = minf(float(d.height), m.size.y - 2.0 * MAP_MARGIN)
-	var right: float = m.end.x - MAP_MARGIN
-	var cy: float = m.get_center().y
-	return Rect2(Vector2(right - w, cy - h * 0.5), Vector2(w, h))
+	var c: Vector2 = m.get_center()
+	return Rect2(c - Vector2(w, h) * 0.5, Vector2(w, h))
 
 
 func get_size_for(level: int) -> Vector2:

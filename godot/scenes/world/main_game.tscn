@@ -30,10 +30,8 @@
 [ext_resource type="PackedScene" uid="uid://b5j8r7oam1f15" path="res://scenes/window/ambient_mixer.tscn" id="28_am"]
 [ext_resource type="PackedScene" uid="uid://b5j8r7oam1f16" path="res://scenes/ui/toast_overlay.tscn" id="29_toast"]
 [ext_resource type="PackedScene" uid="uid://b5j8r7oam1f17" path="res://scenes/ui/stats_panel.tscn" id="30_stats"]
-[ext_resource type="PackedScene" uid="uid://b5j8r7oam1f18" path="res://scenes/ui/event_indicator.tscn" id="31_evt"]
 [ext_resource type="Script" uid="uid://cupog7aksocou" path="res://scripts/gameplay/world_modulate.gd" id="32_wmod"]
 [ext_resource type="PackedScene" uid="uid://b5j8r7oam1f2a" path="res://scenes/ui/pause_menu.tscn" id="33_pause"]
-[ext_resource type="PackedScene" uid="uid://cppurrj8a80vs" path="res://scenes/ui/achievements_panel.tscn" id="34_ach"]
 [ext_resource type="Script" uid="uid://cmmky2x24hdv5" path="res://scripts/gameplay/zone_camera_controller.gd" id="35_zcam"]
 [ext_resource type="Script" uid="uid://cil3vugn12qwc" path="res://scripts/ui/hotkey_legend.gd" id="36_hotkey"]
 [ext_resource type="Texture2D" uid="uid://6hs1bakgg0uc" path="res://art/sprites/tiles/taller_background.png" id="38_wood"]
@@ -41,12 +39,13 @@
 [ext_resource type="Texture2D" uid="uid://d3nguo3gl6pol" path="res://art/sprites/tiles/natural_background.png" id="40_natgrass"]
 [ext_resource type="Script" path="res://scripts/world/biome_map.gd" id="41_natbg"]
 [ext_resource type="Texture2D" path="res://art/sprites/fx/vignette.png" id="50_vig"]
+[ext_resource type="Texture2D" path="res://art/sprites/tiles/city_plot.png" id="51_city"]
+[ext_resource type="Script" path="res://scripts/ui/perf_overlay.gd" id="52_perf"]
 [ext_resource type="PackedScene" uid="uid://b5j8r7oam1p01" path="res://scenes/world/ambient_particles.tscn" id="42_amb"]
 [ext_resource type="PackedScene" uid="uid://cppurrkl810vu" path="res://scenes/ui/ending_overlay.tscn" id="43_end"]
 [ext_resource type="AudioStream" uid="uid://olv7u3ep034i" path="res://audio/sfx/ambient_birds.wav" id="44_amb_birds"]
 [ext_resource type="AudioStream" uid="uid://cqnqsl02llgi4" path="res://audio/sfx/ambient_wind.wav" id="45_amb_wind"]
 [ext_resource type="PackedScene" uid="uid://b5j8r7oam1f3a" path="res://scenes/ui/recipe_book_panel.tscn" id="46_rbook"]
-[ext_resource type="PackedScene" uid="uid://b5j8r7oamq01" path="res://scenes/ui/customer_queue_panel.tscn" id="47_cq"]
 [ext_resource type="PackedScene" uid="uid://b5j8r7n9m1f77" path="res://scenes/ui/album_panel.tscn" id="48_album"]
 [ext_resource type="PackedScene" uid="uid://b5j8r7n9m1w88" path="res://scenes/ui/wardrobe_panel.tscn" id="49_wardrobe"]
 [ext_resource type="PackedScene" uid="uid://b5j8r7n9m1t99" path="res://scenes/ui/build_toolbar.tscn" id="50_toolbar"]
@@ -107,6 +106,8 @@ size = Vector2(1056, 324)
 fill_color = Color(0.55, 0.4, 0.2, 0.04)
 border_color = Color(0.9, 0.65, 0.35, 0.55)
 label_text = "Zona Taller"
+wall_height = 32.0
+wall_gap = 32.0
 
 [node name="ZoneReception" type="Node2D" parent="Zones" unique_id=909242934 groups=["recepcion_visual"]]
 visible = false
@@ -117,9 +118,21 @@ size = Vector2(904, 324)
 fill_color = Color(0.45, 0.3, 0.55, 0.04)
 border_color = Color(0.8, 0.55, 0.95, 0.55)
 label_text = "Recepción"
+wall_height = 32.0
+wall_gap = 32.0
+
+[node name="PerfOverlay" type="CanvasLayer" parent="."]
+script = ExtResource("52_perf")
 
 [node name="World" type="Node2D" parent="." unique_id=1569569277 groups=["world_container"]]
 y_sort_enabled = true
+
+[node name="CityPlot" type="Sprite2D" parent="World"]
+z_index = -20
+texture_filter = 1
+centered = false
+position = Vector2(-2600, -820)
+texture = ExtResource("51_city")
 
 [node name="BuildingBackground" type="Sprite2D" parent="World" unique_id=731287798 groups=["taller_visual"]]
 z_index = -10
@@ -206,8 +219,6 @@ layer = 5
 
 [node name="RecipeBookPanel" parent="UICanvas" unique_id=843988213 instance=ExtResource("46_rbook")]
 
-[node name="CustomerQueuePanel" parent="UICanvas" unique_id=234628675 instance=ExtResource("47_cq")]
-
 [node name="AlbumPanel" parent="UICanvas" instance=ExtResource("48_album")]
 visible = false
 
@@ -240,10 +251,6 @@ script = ExtResource("54_summary")
 [node name="AmbientMixer" parent="UICanvas" unique_id=1861394591 instance=ExtResource("28_am")]
 
 [node name="StatsPanel" parent="UICanvas" unique_id=1400221443 instance=ExtResource("30_stats")]
-
-[node name="AchievementsPanel" parent="UICanvas" unique_id=879639038 instance=ExtResource("34_ach")]
-
-[node name="EventIndicator" parent="UICanvas" unique_id=431657684 instance=ExtResource("31_evt")]
 
 [node name="TutorialOverlay" parent="." unique_id=1091500234 instance=ExtResource("21_to")]
 

@@ -1,7 +1,7 @@
 [gd_scene load_steps=12 format=3 uid="uid://b5j8r7n9m1a02"]
 
 [ext_resource type="Script" path="res://scripts/gameplay/resource_generator.gd" id="1_rg"]
-[ext_resource type="PackedScene" uid="uid://b5j8r7n9m1a01" path="res://scenes/environment/resource_node_herbs.tscn" id="2_node"]
+[ext_resource type="PackedScene" uid="uid://cc40u7fpbjhyd" path="res://scenes/environment/resource_node_herbs.tscn" id="2_node"]
 [ext_resource type="Texture2D" path="res://art/sprites/environment/plot_herbs_anim.png" id="3_tex"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_1"]
@@ -52,15 +52,6 @@ texture_filter = 1
 sprite_frames = SubResource("SF_herbs")
 animation = &"idle"
 autoplay = "idle"
-
-[node name="Label" type="Label" parent="."]
-offset_left = -34.0
-offset_top = -40.0
-offset_right = 34.0
-offset_bottom = -24.0
-text = "Herbs"
-horizontal_alignment = 1
-modulate = Color(0.8, 1, 0.8, 1)
 
 [node name="SpawnPoint" type="Marker2D" parent="."]
 

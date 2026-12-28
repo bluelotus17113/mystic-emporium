@@ -22,6 +22,11 @@ extends Node2D
 		label_text = value
 		if is_inside_tree() and _label != null:
 			_label.text = label_text
+## Franja de PARED: banda de N px justo encima del suelo jugable, separada por
+## `wall_gap`. Ahí solo se cuelgan decoraciones de categoría "wall". A 0 la zona
+## no tiene pared (el patio Natural es a cielo abierto).
+@export var wall_height: float = 0.0
+@export var wall_gap: float = 0.0
 
 var _fill: Polygon2D
 var _border_top: Polygon2D
@@ -36,6 +41,7 @@ func _ready() -> void:
 	if Engine.is_editor_hint():
 		return
 	GridManager.register_zone_rect(zone_type, Rect2(global_position - size * 0.5, size))
+	_registrar_pared()
 	# ponytail: solo Natural se redimensiona dinámicamente; las otras quedan fijas.
 	if zone_type == GameEnums.ZoneType.NATURE:
 		ZoneExpansionManager.natural_level_changed.connect(_on_natural_level_changed)
@@ -50,6 +56,15 @@ func _apply_natural_level(level: int) -> void:
 	size = ZoneExpansionManager.get_size_for(level)
 	position = ZoneExpansionManager.get_center_for(level)
 	GridManager.register_zone_rect(zone_type, Rect2(global_position - size * 0.5, size))
+
+
+func _registrar_pared() -> void:
+	if wall_height <= 0.0:
+		return
+	var techo: float = global_position.y - size.y * 0.5 - wall_gap
+	GridManager.register_wall_rect(zone_type, Rect2(
+		Vector2(global_position.x - size.x * 0.5, techo - wall_height),
+		Vector2(size.x, wall_height)))
 
 
 func _build_visual() -> void:

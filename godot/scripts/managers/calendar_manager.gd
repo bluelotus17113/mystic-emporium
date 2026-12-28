@@ -29,6 +29,18 @@ var current_season: int = Season.SPRING
 # acumulador `time_of_day += delta / DAY_SECONDS`.
 var _last_system_date: int = -1  ## día del mes (1-31) visto en el último frame
 var _sync_accum: float = 999.0  ## fuerza primer fetch en el frame 1
+## Hora fijada a mano para revisar el ciclo sin esperar al reloj real:
+## `godot -- --hora=7.5` congela las 07:30. -1 = usar el reloj del PC.
+var _hora_forzada: float = -1.0
+
+
+func _ready() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--hora="):
+			var h: float = arg.split("=")[1].to_float()
+			_hora_forzada = clampf(h / 24.0, 0.0, 0.9999)
+			time_of_day = _hora_forzada
+			print("[Calendar] hora forzada a %s" % get_clock_string())
 
 
 func _process(_delta: float) -> void:
@@ -38,6 +50,10 @@ func _process(_delta: float) -> void:
 	_sync_accum += _delta
 	if _sync_accum >= 1.0:
 		_sync_accum = 0.0
+		if _hora_forzada >= 0.0:
+			time_of_day = _hora_forzada   # `-- --hora=18.5`, solo para revisar
+			_check_phase()
+			return
 		var t: Dictionary = Time.get_time_dict_from_system()
 		time_of_day = float(t.hour * 60 + t.minute) / 1440.0
 		var d: Dictionary = Time.get_date_dict_from_system()
@@ -118,6 +134,48 @@ func get_darkness() -> float:
 	elif t < 0.78:
 		return (t - 0.66) / 0.12
 	return 1.0
+
+
+## Sol para las sombras proyectadas: hacia dónde caen, cuánto se estiran y con
+## qué fuerza. Fuente única, igual que get_darkness(), para que nada calcule la
+## hora por su cuenta.
+##
+##   dir    unitario en pantalla. La sombra cae SIEMPRE algo hacia abajo (+Y)
+##          para que se lea como sombra de suelo; lo que barre es la X: el sol
+##          sale por el este (derecha de pantalla) y la sombra apunta al oeste,
+##          y al atardecer al revés.
+##   largo  multiplicador: rasante al amanecer/atardecer, corta a mediodía.
+##   fuerza 0..1 de opacidad. A mediodía marca; de noche se apaga y solo queda
+##          la sombra de contacto que dibuja SunShadows.
+const SOL_SALIDA: float = 0.25   # 06:00
+const SOL_PUESTA: float = 0.79   # ~19:00
+
+
+func get_sun() -> Dictionary:
+	var u: float = clampf(
+		(time_of_day - SOL_SALIDA) / (SOL_PUESTA - SOL_SALIDA), 0.0, 1.0)
+	var elevacion: float = sin(u * PI)          # 0 en el horizonte, 1 a mediodía
+	var dir := Vector2(lerpf(-1.0, 1.0, u), 0.5).normalized()
+	return {
+		"dir": dir,
+		# Cuánto se ALARGA la sombra respecto a su ancho. A mediodía casi nada
+		# (0.15): con el sol encima la sombra es un óvalo bajo el objeto, no una
+		# punta. Con 0.8 se veía como una cuña incluso al mediodía.
+		"largo": lerpf(2.4, 0.15, elevacion),
+		# NO usar get_darkness() aqui: esa curva es la de los faroles, y a las
+		# 18:00 ya marca 75% de oscuridad aunque el patio se siga viendo de dia,
+		# asi que borraba la sombra del atardecer justo cuando deberia ser larga.
+		# El sol ya se apaga solo: fuera de [salida, puesta] `u` satura y la
+		# puerta de abajo cae a cero.
+		"fuerza": (0.40 + 0.60 * elevacion) * _sol_arriba(u),
+		"elevacion": elevacion,
+	}
+
+
+## 1 con el sol sobre el horizonte, 0 fuera, con un fundido corto en los bordes
+## para que la sombra no aparezca ni se corte de golpe.
+func _sol_arriba(u: float) -> float:
+	return smoothstep(0.0, 0.06, u) * smoothstep(0.0, 0.06, 1.0 - u)
 
 
 func get_ambient_modulate() -> Color:

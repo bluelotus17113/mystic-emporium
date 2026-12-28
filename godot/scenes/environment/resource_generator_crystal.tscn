@@ -53,15 +53,6 @@ sprite_frames = SubResource("SF_crystal")
 animation = &"idle"
 autoplay = "idle"
 
-[node name="Label" type="Label" parent="."]
-offset_left = -32.0
-offset_top = -38.0
-offset_right = 32.0
-offset_bottom = -22.0
-text = "Crystal"
-horizontal_alignment = 1
-modulate = Color(0.8, 0.9, 1, 1)
-
 [node name="SpawnPoint" type="Marker2D" parent="."]
 
 [node name="Area2D" type="Area2D" parent="."]

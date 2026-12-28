@@ -1,4 +1,4 @@
-[gd_scene load_steps=3 format=3 uid="uid://b5j8r7n9m1a01"]
+[gd_scene load_steps=3 format=3 uid="uid://w4ev23t0f4j8"]
 
 [ext_resource type="Script" path="res://scripts/gameplay/resource_node.gd" id="1_rn"]
 [ext_resource type="Texture2D" path="res://art/sprites/environment/herb_node.png" id="2_tex"]

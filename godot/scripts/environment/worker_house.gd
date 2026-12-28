@@ -1,6 +1,10 @@
 extends Node2D
-## Casa de Duendes (3×3): hasta CAP workers entran a descansar. Al ocupar, sale
+## Casa de Duendes (4×3): hasta CAP workers entran a descansar. Al ocupar, sale
 ## humo y de noche brilla la ventana. Expone puerta y aforo para worker_base.
+##
+## Las posiciones de humo/brillo/badge NO son libres: están calzadas contra el
+## dibujo de `tools/casa_duende.py` (128×96, Sprite2D centrado con offset (0,-8),
+## así que y_nodo = y_imagen - 56).
 
 const CAP: int = 5
 const GLOW_TEX: String = "res://art/sprites/fx/lantern_glow.png"
@@ -18,15 +22,17 @@ func _ready() -> void:
 	add_to_group("worker_house")
 	add_to_group("warm_spot")   # también sirve como refugio cálido
 	# Colisión: bloquea el cuerpo de la casa (deja libre la fila de la puerta).
-	SolidBase.attach(self, Vector2(84.0, 34.0), Vector2(0, 6))
+	SolidBase.attach(self, Vector2(100.0, 34.0), Vector2(0, 6))
 	_setup_fx()
 
 
 func _setup_fx() -> void:
-	# Humo por la parte alta (sombrero) cuando hay alguien dentro.
+	# Humo saliendo de la CHIMENEA cuando hay alguien dentro. La chimenea está en
+	# x_imagen 86..104 → x_nodo +22..+40, no en el centro: emitir en x=0 dejaba el
+	# humo brotando del caballete del tejado.
 	_smoke = GPUParticles2D.new()
 	_smoke.texture = CharShadow._tex()
-	_smoke.position = Vector2(0, -74)
+	_smoke.position = Vector2(31, -60)
 	_smoke.amount = 8
 	_smoke.lifetime = 2.2
 	_smoke.emitting = false
@@ -61,7 +67,7 @@ func _setup_fx() -> void:
 	add_child(_glow)
 	# Badge de aforo (visible solo cuando hay ocupantes).
 	_badge = Label.new()
-	_badge.position = Vector2(-16, -104)
+	_badge.position = Vector2(-16, -78)
 	_badge.add_theme_font_size_override(&"font_size", 13)
 	_badge.add_theme_color_override(&"font_color", Color(1, 1, 0.85))
 	_badge.add_theme_color_override(&"font_outline_color", Color(0, 0, 0, 0.85))

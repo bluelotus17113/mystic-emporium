@@ -22,13 +22,13 @@ func _ready() -> void:
 	lamp.texture = load(LAMP_TEX)
 	lamp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	lamp.scale = Vector2(2, 2)
-	lamp.offset = Vector2(0, -17)  # pivote en la base (para y-sort por pies)
+	lamp.offset = Vector2(0, -16)  # pivote en la base (media altura de 32)
 	add_child(lamp)
 
 	_glow = Sprite2D.new()
 	_glow.texture = load(GLOW_TEX)
 	_glow.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_glow.position = Vector2(0, -52)  # centro de la cabeza del farol
+	_glow.position = Vector2(0, -27)  # centro del cuerpo rojo (filas 13-24 de 32)
 	_glow.scale = Vector2(1.6, 1.6)
 	_glow.z_index = 2
 	var mat := CanvasItemMaterial.new()

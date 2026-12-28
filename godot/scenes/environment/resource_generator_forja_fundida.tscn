@@ -49,15 +49,6 @@ sprite_frames = SubResource("SF_for")
 animation = &"idle"
 autoplay = "idle"
 
-[node name="Label" type="Label" parent="."]
-offset_left = -34.0
-offset_top = -40.0
-offset_right = 34.0
-offset_bottom = -24.0
-text = "Lingote"
-horizontal_alignment = 1
-modulate = Color(1.0, 0.75, 0.45, 1)
-
 [node name="SpawnPoint" type="Marker2D" parent="."]
 
 [node name="Area2D" type="Area2D" parent="."]
