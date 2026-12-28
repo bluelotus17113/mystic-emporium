@@ -1,0 +1,82 @@
+<title>Decoraciones — qué se salva y qué no</title>
+<style>
+  :root{
+    --fondo:#f7f3ec; --papel:#fffefa; --tinta:#2b1b35; --suave:#6d5f7e; --linea:#e2d9cc;
+    --acento:#7b3fd4; --bien:#2f7d4f; --mal:#b23b3b; --tablero:#e9e1d3;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{--fondo:#16101e; --papel:#1e1727; --tinta:#efe8f5; --suave:#9b8bb0; --linea:#332a44;
+          --acento:#b391ff; --bien:#6fd39a; --mal:#ff8b8b; --tablero:#291f36;}
+  }
+  :root[data-theme="dark"]{--fondo:#16101e; --papel:#1e1727; --tinta:#efe8f5; --suave:#9b8bb0;
+    --linea:#332a44; --acento:#b391ff; --bien:#6fd39a; --mal:#ff8b8b; --tablero:#291f36;}
+  :root[data-theme="light"]{--fondo:#f7f3ec; --papel:#fffefa; --tinta:#2b1b35; --suave:#6d5f7e;
+    --linea:#e2d9cc; --acento:#7b3fd4; --bien:#2f7d4f; --mal:#b23b3b; --tablero:#e9e1d3;}
+
+  body{margin:0;padding:0 clamp(16px,4vw,56px) 80px;background:var(--fondo);color:var(--tinta);
+       font-family:ui-sans-serif,system-ui,-apple-system,sans-serif;line-height:1.62;}
+  header{max-width:64ch;padding:56px 0 4px;}
+  .eyebrow{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:.72rem;letter-spacing:.18em;
+           text-transform:uppercase;color:var(--acento);margin:0 0 12px;}
+  h1{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-weight:700;
+     font-size:clamp(1.45rem,4vw,2.2rem);letter-spacing:-.02em;line-height:1.15;margin:0 0 14px;
+     text-wrap:balance;}
+  header p{margin:0 0 12px;color:var(--suave);}
+  header strong{color:var(--tinta);}
+  h2{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:.8rem;letter-spacing:.16em;
+     text-transform:uppercase;color:var(--suave);margin:56px 0 2px;padding-bottom:10px;
+     border-bottom:1px solid var(--linea);}
+  h2 small{text-transform:none;letter-spacing:0;font-weight:400;}
+  .rejilla{display:grid;gap:18px;margin-top:20px;
+           grid-template-columns:repeat(auto-fill,minmax(310px,1fr));}
+  .ancha{grid-template-columns:1fr;}
+  .carta{background:var(--papel);border:1px solid var(--linea);border-radius:3px;padding:13px 13px 11px;}
+  .carta.bien{border-left:3px solid var(--bien);}
+  .carta.fallo{border-left:3px solid var(--mal);}
+  .carta.prueba{border-left:3px solid var(--acento);}
+  .carta h3{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 11px;
+            font-size:.9rem;font-weight:600;}
+  .sello{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:.63rem;letter-spacing:.07em;
+         text-transform:uppercase;padding:2px 7px;border-radius:2px;font-weight:700;white-space:nowrap;}
+  .bien .sello{background:color-mix(in srgb,var(--bien) 17%,transparent);color:var(--bien);}
+  .fallo .sello{background:color-mix(in srgb,var(--mal) 17%,transparent);color:var(--mal);}
+  .prueba .sello{background:color-mix(in srgb,var(--acento) 17%,transparent);color:var(--acento);}
+  .par{display:flex;flex-wrap:wrap;gap:9px;}
+  .pane{margin:0;display:flex;flex-direction:column;gap:5px;flex:1 1 130px;min-width:130px;}
+  .lz{display:flex;align-items:flex-end;justify-content:center;min-height:180px;padding:7px;
+      border:1px solid var(--linea);border-radius:2px;background-color:var(--tablero);
+      background-image:
+        linear-gradient(45deg,transparent 75%,color-mix(in srgb,var(--tinta) 7%,transparent) 75%),
+        linear-gradient(-45deg,transparent 75%,color-mix(in srgb,var(--tinta) 7%,transparent) 75%),
+        linear-gradient(45deg,color-mix(in srgb,var(--tinta) 7%,transparent) 25%,transparent 25%),
+        linear-gradient(-45deg,color-mix(in srgb,var(--tinta) 7%,transparent) 25%,transparent 25%);
+      background-size:13px 13px;background-position:0 0,0 6.5px,6.5px -6.5px,-6.5px 0;overflow:auto;}
+  .lz img{image-rendering:pixelated;max-width:100%;}
+  figcaption{display:flex;justify-content:space-between;gap:5px;font-family:ui-monospace,"SF Mono",Menlo,monospace;
+             font-size:.65rem;letter-spacing:.09em;text-transform:uppercase;color:var(--suave);}
+  .pane.ok figcaption{color:var(--bien);font-weight:700;}
+  .pane.mal figcaption{color:var(--mal);font-weight:700;}
+  .dim{font-variant-numeric:tabular-nums;letter-spacing:0;opacity:.72;}
+  .nota{max-width:64ch;color:var(--suave);margin:14px 0 0;}
+</style>
+
+<header>
+  <p class="eyebrow">Mystic Emporium &middot; decoraciones de naturaleza</p>
+  <h1>Qu&eacute; salva PixelLab y qu&eacute; no</h1>
+  <p>La <em>Gu&iacute;a de Estilo</em> proh&iacute;be mostrar dos caras de un mismo volumen.
+  PixelLab clava los objetos con <strong>eje vertical</strong> y falla en los que tienen
+  <strong>superficie superior horizontal</strong>: ah&iacute; dibuja el plano de arriba y ya van dos caras.</p>
+  <p>Todo est&aacute; al mismo zoom. Nada se ha copiado a&uacute;n al juego.</p>
+</header>
+
+<h2>Se quedan <small>&mdash; eje vertical, perspectiva correcta</small></h2>
+<div class="rejilla">{{BUENOS}}</div>
+
+<h2>Rompen el contrato <small>&mdash; superficie superior visible</small></h2>
+<div class="rejilla">{{MALOS}}</div>
+
+<h2>Las recetas probadas <small>&mdash; por qu&eacute; ninguna arregla el 3/4</small></h2>
+<div class="rejilla ancha">{{PRUEBAS}}</div>
+<p class="nota">El <code>init_image</code> hereda la perspectiva de la imagen de partida.
+Con el pozo eso no ayuda: el sprite viejo <em>ya era</em> 3/4, as&iacute; que el ancla propaga el
+defecto en vez de corregirlo.</p>

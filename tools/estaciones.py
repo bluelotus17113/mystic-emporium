@@ -843,7 +843,7 @@ def dibujar_forge_48() -> Lienzo:
         return 0
 
     # ── 1. Estructura de piedra ──
-    for y in range(2, 48):
+    for y in range(2, 47):
         hw = _hw(y)
         x0, x1 = cx - hw, cx + hw
         for x in range(x0, x1 + 1):
@@ -858,7 +858,7 @@ def dibujar_forge_48() -> Lienzo:
                 L.set(x, y, PIEDRA["B"])
 
     # ── 2. Juntas — finas en el horno, más bastas en la base ──
-    for y in range(2, 48):
+    for y in range(2, 47):
         hw = _hw(y)
         x0, x1 = cx - hw, cx + hw
         if y <= 29:
