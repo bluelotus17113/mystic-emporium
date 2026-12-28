@@ -21,7 +21,7 @@ const WCELL: float = 32.0  # px de mundo por celda (16 arte × 2 escala)
 const MARGEN: int = 10
 ## Cuánto se sale la tierra del rect original, para que la costa no sea un
 ## rectángulo perfecto. SIEMPRE hacia fuera: hacia dentro se comería patio jugable.
-const BULTO_MAX: int = 4
+const BULTO_MAX: int = 6
 ## Celdas de agua clara antes de pasar a la profunda.
 const BAJIO: int = 3
 ## Cuánto se extiende el mar de fondo más allá del mapa. Múltiplo de WCELL para
@@ -32,7 +32,7 @@ const BAJIO: int = 3
 const MAR_EXTRA: float = 4096.0
 const SHADER_BAJIO: String = "res://art/shaders/bajio.gdshader"
 
-## Celdas de bajío marcadas durante _compose, para que el shader sepa cuáles animar.
+## Marcado durante _compose para el shader: R = celda de bajío, G = sombra de la hierba.
 var _mascara_bajio: Image = null
 
 
@@ -50,10 +50,10 @@ func _ready() -> void:
 	_crear_mar()
 
 
+## Azar determinista 0..99 por celda. Con el hash de Godot: el casero de antes
+## alineaba las flores en columnas.
 func _h(x: int, y: int, s: int) -> int:
-	var n: int = (x * 73856093) ^ (y * 19349663) ^ (s * 83492791)
-	n = ((n ^ (n >> 13)) * 1274126177) & 0x7FFFFFFF
-	return (n ^ (n >> 16)) % 100
+	return posmod(hash(Vector3i(x, y, s)), 100)
 
 
 ## Todo el patio es una pradera; devolvemos "meadow" en cualquier punto.
@@ -76,17 +76,44 @@ func biome_world_rect(_biome: String) -> Rect2:
 	return _cells_to_rect(4, 4, COLS - 4, ROWS - 4)
 
 
-## Tile de cada celda: pradera con variación natural suave.
-func _tile_at(col: int, row: int) -> String:
-	# Parches de hierba más oscura (ruido de baja frecuencia, suaves).
-	if _h(col / 6, row / 6, 21) < 18 and _h(col, row, 22) < 62:
-		return "grass_dark"
+## Cuánta sombra le toca a la hierba de esta celda (0..1), en ondas cruzadas. El shader lo
+## interpola entre celdas y corta por la mitad: las manchas salen curvas, sin escalones.
+func _umbra(col: int, row: int) -> float:
+	var a: float = sin(col / 6.0 + 2.0 * sin(row / 8.0)) + sin(row / 5.0 + 2.0 * sin(col / 9.0 + 1.0))
+	return clampf(0.30 + a * 0.22, 0.0, 1.0)
+
+
+## Columna del atlas `pradera` para una celda: casi todo hierba lisa o con briznas,
+## y de vez en cuando una mata, flores, tréboles o una piedra.
+func _variante(col: int, row: int) -> int:
 	var v: int = _h(col, row, 11)
-	if v < 2:
-		return "grass_flowers"  # florecitas muy dispersas
-	if v < 40:
-		return "grass2"
-	return "grass"
+	if v < 52:
+		return 0
+	if v < 70:
+		return 1
+	if v < 80:
+		return 2
+	if v < 88:
+		return 3
+	if v < 91:
+		return 4
+	if v < 94:
+		return 5
+	if v < 98:
+		return 6
+	return 7
+
+
+## Cuánto sobresale la tierra en el punto `i` de una costa (1..BULTO_MAX), en ondas.
+func _onda_costa(i: int, semilla: int) -> int:
+	var k: float = (sin(i * 0.27 + semilla) + sin(i * 0.47 + semilla * 2.0) + 2.0) / 4.0
+	return 1 + int(k * (BULTO_MAX - 0.01))
+
+
+## La onda sin púas: ningún saliente de una sola celda.
+func _bulto(i: int, semilla: int) -> int:
+	return mini(_onda_costa(i, semilla),
+			maxi(_onda_costa(i - 1, semilla), _onda_costa(i + 1, semilla)))
 
 
 ## ¿Hay tierra en esta celda del lienzo ampliado? Las coordenadas llevan el margen
@@ -98,9 +125,9 @@ func _es_tierra(cx: int, cy: int) -> bool:
 		return true
 	var fuera_x: int = maxi(0, maxi(-col, col - (COLS - 1)))
 	var fuera_y: int = maxi(0, maxi(-row, row - (ROWS - 1)))
-	# Ondas de baja frecuencia a lo largo de la costa, distintas en cada eje.
-	var bx: int = 1 + _h(col / 5, 0, 31) * BULTO_MAX / 100
-	var by: int = 1 + _h(0, row / 5, 37) * BULTO_MAX / 100
+	# Ondas de baja frecuencia a lo largo de la costa, distintas en cada lado.
+	var bx: int = _bulto(row, 31 if col < 0 else 32)
+	var by: int = _bulto(col, 37 if row < 0 else 38)
 	if fuera_x > 0 and fuera_y > 0:
 		# Esquina redondeada: es lo que evita que la isla parezca una caja.
 		return fuera_x + fuera_y <= mini(bx, by)
@@ -121,56 +148,68 @@ func _dist_a_tierra(cx: int, cy: int) -> int:
 	return BAJIO + 2
 
 
-## Tile de orilla para una celda de TIERRA que da al mar, según por dónde le da.
-## Los tiles están nombrados por dónde queda el agua: shore_S es hierba arriba y
-## agua abajo, así que va en el canto sur de la isla.
-func _orilla(cx: int, cy: int) -> String:
-	if not _es_tierra(cx, cy + 1):
-		return "shore_S"
-	if not _es_tierra(cx, cy - 1):
-		return "shore_N"
-	if not _es_tierra(cx + 1, cy):
-		return "shore_E"
-	if not _es_tierra(cx - 1, cy):
-		return "shore_W"
-	return ""
+## Remata una celda contra otra zona. El atlas trae 4 cantos (N S E W), 4 esquinas
+## (NE NW SE SW) y 4 rincones; cada cuarto de celda (8 px) elige el suyo según qué
+## vecinos queden fuera, así que cualquier forma de costa o de mancha encaja.
+## `dentro` recibe (cx, cy). Devuelve false si la celda no toca ningún borde.
+func _rematar(out: Image, atlas: Image, cx: int, cy: int, dentro: Callable) -> bool:
+	var m: int = T / 2
+	var tocado: bool = false
+	for qy in 2:
+		for qx in 2:
+			var fuera_v: bool = not dentro.call(cx, cy + qy * 2 - 1)
+			var fuera_h: bool = not dentro.call(cx + qx * 2 - 1, cy)
+			var pieza := Vector2i(-1, -1)
+			if fuera_v and fuera_h:
+				pieza = Vector2i(qy * 2 + (1 - qx), 1)
+			elif fuera_v:
+				pieza = Vector2i(qy, 0)
+			elif fuera_h:
+				pieza = Vector2i(3 - qx, 0)
+			elif not dentro.call(cx + qx * 2 - 1, cy + qy * 2 - 1):
+				pieza = Vector2i(qy * 2 + (1 - qx), 2)
+			if pieza.x < 0:
+				continue
+			tocado = true
+			var cuarto := Vector2i(qx, qy) * m
+			out.blit_rect(atlas, Rect2i(pieza * T + cuarto, Vector2i(m, m)), Vector2i(cx, cy) * T + cuarto)
+	return tocado
 
 
 func _compose() -> ImageTexture:
 	var cache: Dictionary = {}
-	for n in ["grass", "grass2", "grass_flowers", "grass_dark", "dirt",
-			"shore_N", "shore_S", "shore_E", "shore_W",
-			"water_0", "water_1", "water_deep"]:
+	for n in ["pradera", "orilla", "hondo", "water_0", "water_deep"]:
 		var tex: Texture2D = load(DIR + n + ".png")
 		if tex == null:
-			continue
+			push_error("BiomeMap: falta el tile " + n)
+			return null
 		var img: Image = tex.get_image()
 		img.convert(Image.FORMAT_RGBA8)
 		cache[n] = img
-	var fallback: Image = cache.get("grass")
 	var ancho: int = COLS + 2 * MARGEN
 	var alto: int = ROWS + 2 * MARGEN
 	var out := Image.create(ancho * T, alto * T, false, Image.FORMAT_RGBA8)
 	# Un texel por celda: le dice al shader qué celdas son bajío. A esta resolución
 	# ocupa unos 14 KB, frente a los ~57 MB de componer el mapa cuatro veces.
 	_mascara_bajio = Image.create(ancho, alto, false, Image.FORMAT_RGBA8)
+	var celda := Rect2i(0, 0, T, T)
+	var es_hondo: Callable = func(x: int, y: int) -> bool: return _dist_a_tierra(x, y) > BAJIO
 	for cy in alto:
 		for cx in ancho:
-			var nombre: String
+			var pos := Vector2i(cx, cy) * T
 			if _es_tierra(cx, cy):
-				nombre = _orilla(cx, cy)
-				if nombre == "":
-					nombre = _tile_at(cx - MARGEN, cy - MARGEN)
-			elif _dist_a_tierra(cx, cy) <= BAJIO:
-				# Bajío: dos tonos claros mezclados, para que no sea una plancha lisa.
-				# Es lo que anima el shader; esto queda de reserva si no compila.
-				nombre = "water_1" if _h(cx, cy, 41) < 45 else "water_0"
-				_mascara_bajio.set_pixel(cx, cy, Color.WHITE)
+				var v: int = _variante(cx - MARGEN, cy - MARGEN)
+				out.blit_rect(cache["pradera"], Rect2i(v * T, 0, T, T), pos)
+				# La orilla no lleva sombra: oscurecería la arena y la espuma.
+				if not _rematar(out, cache["orilla"], cx, cy, _es_tierra):
+					_mascara_bajio.set_pixel(cx, cy, Color(0.0, _umbra(cx - MARGEN, cy - MARGEN), 0.0))
+			elif es_hondo.call(cx, cy):
+				out.blit_rect(cache["water_deep"], celda, pos)
+				_rematar(out, cache["hondo"], cx, cy, es_hondo)
 			else:
-				nombre = "water_deep"
-			var img: Image = cache.get(nombre, fallback)
-			if img != null:
-				out.blit_rect(img, Rect2i(0, 0, T, T), Vector2i(cx * T, cy * T))
+				# Bajío: aquí va la calma; el oleaje lo pone el shader.
+				out.blit_rect(cache["water_0"], celda, pos)
+				_mascara_bajio.set_pixel(cx, cy, Color.RED)
 	return ImageTexture.create_from_image(out)
 
 
@@ -179,7 +218,7 @@ func _compose() -> ImageTexture:
 ## cuatro fotogramas de agua. El mar profundo se queda quieto a propósito: rompe
 ## en la orilla y se calma al fondo, que es como se ve el agua de verdad.
 func _animar_bajio() -> void:
-	if _mascara_bajio == null:
+	if _mascara_bajio == null or texture == null:
 		return
 	var sh: Shader = load(SHADER_BAJIO)
 	if sh == null:
@@ -195,7 +234,9 @@ func _animar_bajio() -> void:
 		atlas.blit_rect(img, Rect2i(0, 0, T, T), Vector2i(i * T, 0))
 	var mat := ShaderMaterial.new()
 	mat.shader = sh
-	mat.set_shader_parameter("mascara", ImageTexture.create_from_image(_mascara_bajio))
+	var marcas := ImageTexture.create_from_image(_mascara_bajio)
+	mat.set_shader_parameter("mascara", marcas)
+	mat.set_shader_parameter("sombra", marcas)
 	mat.set_shader_parameter("fotogramas", ImageTexture.create_from_image(atlas))
 	mat.set_shader_parameter("celdas", Vector2(COLS + 2 * MARGEN, ROWS + 2 * MARGEN))
 	material = mat
