@@ -82,10 +82,13 @@ func open_for(node: Node2D, title: String, actions: Array = [], stats_getter: Ca
 	_panel.reset_size()
 	await get_tree().process_frame
 	_update_stats()  # ahora que las barras tienen tamaño real
-	var mp: Vector2 = get_viewport().get_mouse_position()
-	var vp: Vector2 = get_viewport_rect().size
-	var sz: Vector2 = _panel.size
-	_panel.position = Vector2(min(mp.x, vp.x - sz.x - 8), min(mp.y, vp.y - sz.y - 8))
+	_colocar(get_viewport().get_mouse_position())
+
+
+## Pone el panel en `pos` sin que se salga de la pantalla.
+func _colocar(pos: Vector2) -> void:
+	var tope: Vector2 = get_viewport_rect().size - _panel.size - Vector2(8, 8)
+	_panel.position = pos.min(tope).max(Vector2.ZERO)
 
 
 ## Refresca las barras mientras el menú esté abierto (la energía cambia sola).
@@ -106,6 +109,9 @@ const _BAR_H: float = 9.0
 
 func _build_stats() -> void:
 	for c in _stats_box.get_children():
+		# Fuera del árbol ya: queue_free() espera al final del frame y al
+		# reconstruir con el menú abierto el panel mediría filas viejas y nuevas.
+		_stats_box.remove_child(c)
 		c.queue_free()
 	_stat_rows.clear()
 	if not _stats_getter.is_valid():
@@ -116,7 +122,11 @@ func _build_stats() -> void:
 	for st in data:
 		if not (st is Dictionary):
 			continue
-		if st.has("ratio"):
+		if st.has("relation"):
+			_add_relation_row()
+		elif st.has("section") or st.has("warning") or st.has("note"):
+			_add_line_row(_tipo_de(st))
+		elif st.has("ratio"):
 			var row := VBoxContainer.new()
 			row.add_theme_constant_override(&"separation", 1)
 			var head := HBoxContainer.new()
@@ -146,10 +156,94 @@ func _build_stats() -> void:
 			_stat_rows.append({"type": "text", "lbl": lbl})
 
 
+## Qué clase de fila pide cada dato.
+func _tipo_de(st: Dictionary) -> String:
+	for t in ["relation", "section", "warning", "note"]:
+		if st.has(t):
+			return t
+	return "bar" if st.has("ratio") else "text"
+
+
+## Línea de texto suelta: cabecera de sección, aviso o nota al pie.
+func _add_line_row(tipo: String) -> void:
+	var lbl := Label.new()
+	lbl.add_theme_font_size_override(&"font_size", 12)
+	var col: Color = UIPalette.TEXT_DIM
+	if tipo == "section":
+		col = UIPalette.GOLD
+	elif tipo == "warning":
+		col = UIPalette.BAD
+	lbl.add_theme_color_override(&"font_color", col)
+	_stats_box.add_child(lbl)
+	_stat_rows.append({"type": tipo, "lbl": lbl})
+
+
+const _ICONO_AMIGO: Texture2D = preload("res://art/sprites/ui/glyph/rel_amigo.png")
+const _ICONO_RINA: Texture2D = preload("res://art/sprites/ui/glyph/rel_rina.png")
+
+## Relación con un compañero: icono, nombre, estado y cuánto falta para el umbral.
+func _add_relation_row() -> void:
+	var row := VBoxContainer.new()
+	row.add_theme_constant_override(&"separation", 1)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override(&"separation", 5)
+	var ico := TextureRect.new()
+	ico.custom_minimum_size = Vector2(15, 15)
+	ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ico.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var nombre := Label.new()
+	nombre.add_theme_font_size_override(&"font_size", 12)
+	nombre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var estado := Label.new()
+	estado.add_theme_font_size_override(&"font_size", 12)
+	head.add_child(ico)
+	head.add_child(nombre)
+	head.add_child(estado)
+	row.add_child(head)
+	var bg := ColorRect.new()
+	bg.color = UIPalette.SURFACE_LO
+	bg.custom_minimum_size = Vector2(0, 3)
+	var fill := ColorRect.new()
+	fill.anchor_bottom = 1.0
+	bg.add_child(fill)
+	row.add_child(bg)
+	_stats_box.add_child(row)
+	_stat_rows.append({"type": "relation", "ico": ico, "nombre": nombre,
+			"estado": estado, "bg": bg, "fill": fill})
+
+
+func _pintar_relacion(row: Dictionary, r: Dictionary) -> void:
+	var col: Color = UIPalette.BAD if r.rina else UIPalette.OK
+	var ico: TextureRect = row["ico"]
+	ico.texture = _ICONO_RINA if r.rina else _ICONO_AMIGO
+	ico.modulate.a = 1.0 if r.firme else 0.45
+	(row["nombre"] as Label).text = r.nombre
+	var estado: Label = row["estado"]
+	if r.firme:
+		estado.text = "Reñidos" if r.rina else "Amigos"
+	else:
+		estado.text = "%s %d/%d" % ["Roces" if r.rina else "Trato", r.valor, r.umbral]
+	estado.add_theme_color_override(&"font_color", col if r.firme else UIPalette.TEXT_DIM)
+	# La barra solo dice cuánto falta: cumplido el umbral, sobra.
+	(row["bg"] as ColorRect).visible = not r.firme
+	var fill: ColorRect = row["fill"]
+	fill.color = col
+	fill.anchor_right = float(r.valor) / float(r.umbral)
+
+
 func _update_stats() -> void:
 	if not _stats_getter.is_valid() or _target == null or not is_instance_valid(_target):
 		return
 	var data: Array = _stats_getter.call()
+	# Las relaciones aparecen y desaparecen con el menú abierto. Las filas se
+	# emparejan por posición, así que si cambia la forma hay que rehacerlas.
+	var tipos: Array = data.map(_tipo_de)
+	if tipos != _stat_rows.map(func(f: Dictionary) -> String: return f["type"]):
+		_build_stats()
+		_stats_cd = 0.0   # las barras aún no tienen ancho: se repintan al siguiente
+		_panel.reset_size()
+		_colocar.call_deferred(_panel.position)
 	for i in mini(data.size(), _stat_rows.size()):
 		var st: Dictionary = data[i]
 		var row: Dictionary = _stat_rows[i]
@@ -160,6 +254,10 @@ func _update_stats() -> void:
 			fill.color = st.get("color", Color(0.5, 0.8, 0.4))
 			fill.size = Vector2(bg.size.x * ratio, _BAR_H)
 			(row["val"] as Label).text = String(st.get("value_text", ""))
+		elif row["type"] == "relation":
+			_pintar_relacion(row, st["relation"])
+		elif row["type"] in ["section", "warning", "note"]:
+			(row["lbl"] as Label).text = String(st[row["type"]])
 		else:
 			(row["lbl"] as Label).text = "%s: %s" % [String(st.get("label", "")), String(st.get("text", ""))]
 

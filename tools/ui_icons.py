@@ -302,6 +302,24 @@ def auto_shop(c):
     c.punto(17, 19.5, 1.9, ORO)
 
 
+def _corazon(c, relleno):
+    c.circ(8.2, 9.2, 4.4, w=0, relleno=relleno)
+    c.circ(15.8, 9.2, 4.4, w=0, relleno=relleno)
+    c.poli((4.3, 11.3), (19.7, 11.3), (12, 20.5), relleno=relleno, w=0)
+
+
+def rel_amigo(c):
+    """Amistad: corazón."""
+    _corazon(c, VERDE)
+
+
+def rel_rina(c):
+    """Enemistad: corazón partido."""
+    _corazon(c, ROJO)
+    c.d.line(c.p((12.5, 4), (9.8, 10), (14, 13), (11.5, 21.5)), fill=(0, 0, 0, 0),
+             width=int(2.4 * U), joint="curve")
+
+
 ICONOS = {
     "auto": auto, "zone_prev": zone_prev, "zone_next": zone_next, "follow": follow,
     "research": research, "siege": siege, "quest": quest, "save": save,
@@ -314,6 +332,7 @@ ICONOS = {
     "tab_album": tab_album, "tab_wardrobe": tab_wardrobe,
     "auto_craft": auto_craft, "auto_orders": auto_orders,
     "auto_research": auto_research, "auto_shop": auto_shop,
+    "rel_amigo": rel_amigo, "rel_rina": rel_rina,
 }
 
 

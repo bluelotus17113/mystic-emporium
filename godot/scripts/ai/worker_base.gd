@@ -497,18 +497,33 @@ func _stats_data() -> Array:
 		# con su descripción al lado. Un "INTJ" a secas sería tan decorativo como
 		# el rasgo CURIOSO antes de que hiciera algo.
 		out.append({"label": "Carácter", "text": "%s · %s" % [_vida.sigla(), _vida.caracter()]})
-		var amigos: int = _vida.n_amigos()
-		var enemigos: int = _vida.n_enemigos()
-		if amigos > 0 or enemigos > 0:
-			var partes: Array = []
-			if amigos > 0:
-				partes.append("💕 %d" % amigos)
-			if enemigos > 0:
-				partes.append("💢 %d" % enemigos)
-			out.append({"label": "Relaciones", "text": " · ".join(partes)})
 	if preferred_resource_types.size() > 1:
 		out.append({"label": "Especialidad", "text": especialidad_texto()})
 	out.append({"label": "Ahora", "text": _state_label()})
+	if _vida != null:
+		out.append_array(_stats_relaciones())
+	return out
+
+
+## Cuántas relaciones caben en el menú; el resto se resume en una línea.
+const MAX_RELACIONES: int = 5
+
+## Con quién se lleva bien o mal, y si ahora mismo le está costando velocidad.
+## Es el canal principal de la vida social: lo del mundo dura medio segundo.
+func _stats_relaciones() -> Array:
+	var rels: Array = _vida.relaciones()
+	if rels.is_empty():
+		return []
+	var out: Array = [{"section": "Relaciones"}]
+	if _animo_mult < 1.0:
+		var rival: Node2D = _vida.enemigo_cercano()
+		if rival != null:
+			out.append({"warning": "%d%% más lento: %s está cerca" % [
+				int(round((1.0 - _animo_mult) * 100.0)), String(rival.get("worker_name"))]})
+	for r in rels.slice(0, MAX_RELACIONES):
+		out.append({"relation": r})
+	if rels.size() > MAX_RELACIONES:
+		out.append({"note": "y %d más" % (rels.size() - MAX_RELACIONES)})
 	return out
 
 

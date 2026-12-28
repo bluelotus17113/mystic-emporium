@@ -297,6 +297,11 @@ func enemistado_con(otro: VidaSocial) -> bool:
 ## ¿Hay algún enemigo cerca? El worker lo consulta para aplicarse una
 ## penalización de velocidad mientras esté rodeado de conflictos.
 func rodeado_de_enemigos(radio: float = 200.0) -> bool:
+	return enemigo_cercano(radio) != null
+
+
+## El primer enemistado dentro del radio, o null.
+func enemigo_cercano(radio: float = 200.0) -> Node2D:
 	for w in _w.get_tree().get_nodes_in_group("workers"):
 		if w == _w or not is_instance_valid(w):
 			continue
@@ -304,8 +309,8 @@ func rodeado_de_enemigos(radio: float = 200.0) -> bool:
 			continue
 		var ovs := _vs_de(w)
 		if ovs != null and enemistado_con(ovs):
-			return true
-	return false
+			return w
+	return null
 
 
 ## --- Persistencia ----------------------------------------------------------
@@ -418,22 +423,44 @@ func caracter() -> String:
 	return "sociable y soñador" if _eje_tf else "sociable y práctico"
 
 
-## Cuántos amigos tiene hechos (encuentros por encima del umbral).
-func n_amigos() -> int:
-	var n := 0
-	for v in _memoria.values():
-		if int(v) >= UMBRAL_AMIGO:
-			n += 1
-	return n
-
-
-## Con cuántos está enemistado.
-func n_enemigos() -> int:
-	var n := 0
-	for v in _roces.values():
-		if int(v) >= UMBRAL_CONFLICTO:
-			n += 1
-	return n
+## Relaciones con los compañeros que siguen en la isla, para el menú: primero las
+## riñas (son las que cuestan producción), luego los amigos y después lo que está
+## a medias, de más a menos avanzado. `valor` llega como mucho a `umbral`.
+func relaciones() -> Array:
+	var out: Array = []
+	for w in _w.get_tree().get_nodes_in_group("workers"):
+		if w == _w or not is_instance_valid(w):
+			continue
+		var ovs := _vs_de(w)
+		if ovs == null:
+			continue
+		var roces: int = _roces.get(ovs._uid, 0)
+		var trato: int = _memoria.get(ovs._uid, 0)
+		# Una pareja solo suma en una de las dos cuentas, según su afinidad. Si
+		# hubiera de ambas, manda la riña: es la que tiene consecuencias.
+		var rina: bool = roces > 0
+		var valor: int = roces if rina else trato
+		if valor <= 0:
+			continue
+		var umbral: int = UMBRAL_CONFLICTO if rina else UMBRAL_AMIGO
+		out.append({
+			"nombre": String(w.get("worker_name")),
+			"rina": rina,
+			"firme": valor >= umbral,
+			"valor": mini(valor, umbral),
+			"umbral": umbral,
+		})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if a.firme != b.firme:
+			return a.firme
+		if a.firme and a.rina != b.rina:
+			return a.rina
+		var ra: float = float(a.valor) / float(a.umbral)
+		var rb: float = float(b.valor) / float(b.umbral)
+		if not is_equal_approx(ra, rb):
+			return ra > rb
+		return a.nombre < b.nombre)   # desempate fijo: si no, las filas bailan
+	return out
 
 
 ## --- Que la riña se vea -----------------------------------------------------

@@ -47,6 +47,9 @@ func _ready() -> void:
 			_control = true
 		elif a == "--diagrina=mirar":
 			_mirar = true
+		elif a.begins_with("--diagrina=menu"):
+			set_process(false)
+			_probar_menu(a.trim_prefix("--diagrina=menu").trim_prefix(":"))
 
 
 func _process(delta: float) -> void:
@@ -142,6 +145,61 @@ func _juzgar() -> void:
 		print("[DiagRiña]   FALLO: %s" % f)
 	print("[DiagRiña] %s" % ("OK" if _fallos.is_empty() else "KO (%d fallos)" % _fallos.size()))
 	get_tree().quit()
+
+
+## --- Modo menú ---------------------------------------------------------------
+
+## `--diagrina=menu[:ruta.png]`: abre el menú de un ayudante con una riña, una
+## amistad y dos relaciones a medias, comprueba las filas y guarda una captura.
+func _probar_menu(ruta: String) -> void:
+	await get_tree().create_timer(ESPERA_MUNDO).timeout
+	var ws: Array = get_tree().get_nodes_in_group("workers").filter(
+		func(w: Node) -> bool: return w.get_node_or_null("VidaSocial") != null)
+	if ws.size() < 4:
+		print("[DiagRiña] KO: hacen falta 4 ayudantes, hay %d" % ws.size())
+		get_tree().quit()
+		return
+	var yo: Node2D = ws[0]
+	var v: VidaSocial = yo.get_node("VidaSocial")
+	v._roces.clear()
+	v._memoria.clear()
+	var uid := func(i: int) -> String: return ws[i].get_node("VidaSocial")._uid
+	v._memoria[uid.call(1)] = 6
+	v._memoria[uid.call(2)] = 40
+	v._memoria["ya-no-esta"] = 99   # despedido: no debe salir
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = true
+	yo._on_body_clicked(null, ev, 0)
+	var menu: Node = get_tree().get_first_node_in_group("entity_menu")
+	await get_tree().create_timer(0.5).timeout
+	_esperar_filas(menu, 2, false)
+	# La riña llega con el menú YA abierto: las filas tienen que rehacerse solas.
+	v._roces[uid.call(3)] = v.UMBRAL_CONFLICTO
+	ws[3].global_position = yo.global_position + Vector2(40, 0)
+	yo.set("_animo_scan", 0.0)
+	await get_tree().create_timer(0.6).timeout
+	_esperar_filas(menu, 3, true)
+	var rels: Array = v.relaciones()
+	if not (rels[0].rina and rels[0].firme and rels[1].firme and not rels[2].firme):
+		_fallos.append("orden incorrecto: %s" % [rels])
+	var caja: Rect2 = menu._panel.get_global_rect()
+	if not menu.get_viewport_rect().encloses(caja):
+		_fallos.append("el menú se sale de la pantalla: %s" % caja)
+	if ruta != "" and DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(ruta)
+		print("[DiagRiña] captura %s, menú en %s" % [ruta, caja])
+	for f in _fallos:
+		print("[DiagRiña]   FALLO: %s" % f)
+	print("[DiagRiña] menú %s" % ("OK" if _fallos.is_empty() else "KO"))
+	get_tree().quit()
+
+
+func _esperar_filas(menu: Node, n: int, aviso: bool) -> void:
+	var tipos: Array = menu._stat_rows.map(func(f: Dictionary) -> String: return f["type"])
+	if tipos.count("relation") != n or tipos.has("warning") != aviso:
+		_fallos.append("esperaba %d relaciones y aviso=%s, hay %s" % [n, aviso, tipos])
 
 
 ## --- Modo mirador ------------------------------------------------------------
