@@ -11,20 +11,21 @@ extends Node2D
 ## Lo que dibuja para cada prop:
 ##   - una sombra de contacto corta bajo la base, que nunca desaparece (si no,
 ##     de noche los árboles flotan);
-##   - encima, la sombra del sol: se estira y gira con la hora y se apaga al
-##     anochecer.
+##   - la sombra del sol: la SILUETA del propio sprite, tumbada desde el pie del
+##     tronco. Se estira y gira con la hora y se apaga al anochecer.
+##
+## Se pinta opaco dentro de un CanvasGroup y la transparencia se da al conjunto:
+## así dos sombras que se pisan no se oscurecen entre sí.
 
 const GRUPO: StringName = &"sun_shadow"
 const INTERVALO: float = 0.5      ## cada cuánto se consulta la hora
 const EPSILON: float = 0.02       ## cuánto debe moverse el sol para repintar
-const CONTACTO_ALPHA: float = 0.30
-const SOL_ALPHA: float = 0.50
-const ANCHO_CONTACTO: float = 0.32   ## respecto al ancho del sprite: la base
-const ANCHO_SOL: float = 0.60        ## ancho COMPLETO del ovalo de sombra
+const ALPHA: float = 0.42
 const TINTA := Color(0.09, 0.06, 0.13)
 
-var _props: Array = []  ## [[nodo, ancho_contacto, ancho_sol, ultima_pos], ...]
-var _tex: GradientTexture2D = null
+var _props: Array = []  ## [[nodo, sprite, textura, pie, ancho_pie, ultima_pos], ...]
+var _lienzo: Node2D = null
+static var _pies: Dictionary = {}  ## textura -> [pie en píxeles, ancho del pie]
 var _acum: float = 0.0
 var _dir: Vector2 = Vector2.ZERO
 var _largo: float = 0.0
@@ -36,21 +37,25 @@ func _ready() -> void:
 	# Decal de suelo: por debajo de todo lo que se ordena por Y.
 	z_index = -2
 	y_sort_enabled = false
-	_tex = _blob()
+	var grupo := CanvasGroup.new()
+	grupo.self_modulate.a = ALPHA
+	add_child(grupo)
+	_lienzo = Node2D.new()
+	_lienzo.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_lienzo.draw.connect(_pintar)
+	grupo.add_child(_lienzo)
 	add_to_group("natural_visual")   # se oculta/enseña con la zona
 	add_to_group("sun_shadows")      # para que BuildManager apunte lo que se planta
 	await get_tree().process_frame
 	_recolectar()
 
 
-## Ancho y alto visibles del prop, ya con su escala aplicada.
-func _medidas(n: Node2D) -> Vector2:
+func _apuntar(n: Node2D) -> void:
 	# El prop puede SER el sprite (scatter suelto) o llevarlo dentro (TreeNatural
-	# es un Node2D con la copa de hijo). Si solo se mira el nodo raiz, los
-	# arboles caen al tamaño de reserva y su sombra se queda en un punto.
+	# es un Node2D con la copa de hijo).
 	var s: Node2D = n if (n is Sprite2D or n is AnimatedSprite2D) else _primer_sprite(n)
 	if s == null:
-		return Vector2(24, 24)
+		return
 	var t: Texture2D = null
 	if s is Sprite2D:
 		t = (s as Sprite2D).texture
@@ -59,9 +64,31 @@ func _medidas(n: Node2D) -> Vector2:
 		if sf != null and sf.get_frame_count(&"idle") > 0:
 			t = sf.get_frame_texture(&"idle", 0)
 	if t == null:
-		return Vector2(24, 24)
-	var esc: Vector2 = s.scale * (Vector2.ONE if s == n else n.scale)
-	return Vector2(t.get_width() * absf(esc.x), t.get_height() * absf(esc.y))
+		return
+	var pie: Array = _pie(t)
+	_props.append([n, s, t, pie[0], pie[1], n.global_position])
+
+
+## Dónde pisa el dibujo: centro y ancho de sus filas opacas de más abajo. El
+## origen del nodo no sirve, porque está empujado para el orden en Y.
+static func _pie(t: Texture2D) -> Array:
+	if _pies.has(t):
+		return _pies[t]
+	var pie := Vector2(t.get_width() * 0.5, t.get_height())
+	var ancho: float = t.get_width() * 0.4
+	var img: Image = t.get_image()
+	if img != null and not img.is_empty():
+		if img.is_compressed():
+			img.decompress()
+		var r: Rect2i = img.get_used_rect()
+		if r.has_area():
+			var alto: int = maxi(1, r.size.y / 12)
+			var base: Rect2i = img.get_region(
+					Rect2i(0, r.end.y - alto, img.get_width(), alto)).get_used_rect()
+			pie = Vector2(base.position.x + base.size.x * 0.5, r.end.y - alto * 0.5)
+			ancho = base.size.x
+	_pies[t] = [pie, ancho]
+	return _pies[t]
 
 
 func _primer_sprite(n: Node) -> Node2D:
@@ -75,14 +102,9 @@ func _recolectar() -> void:
 	_props.clear()
 	for n in get_tree().get_nodes_in_group(GRUPO):
 		var nodo := n as Node2D
-		if nodo == null:
-			continue
-		var m: Vector2 = _medidas(nodo)
-		# El ancho de la sombra sale del tronco/base, no de la copa: una copa
-		# ancha con tronco fino no proyecta un óvalo del ancho de la copa.
-		_props.append([nodo, maxf(9.0, m.x * ANCHO_CONTACTO),
-				maxf(14.0, m.x * ANCHO_SOL), nodo.global_position])
-	queue_redraw()
+		if nodo != null:
+			_apuntar(nodo)
+	_lienzo.queue_redraw()
 
 
 func _process(delta: float) -> void:
@@ -91,7 +113,7 @@ func _process(delta: float) -> void:
 	# la sombra se queda clavada donde estaba el objeto. Solo pasa en modo obra.
 	if BuildManager.is_move_active() or BuildManager.is_active() \
 			or BuildManager.is_copy_active():
-		queue_redraw()
+		_lienzo.queue_redraw()
 	_acum += delta
 	if _acum < INTERVALO:
 		return
@@ -117,7 +139,7 @@ func _process(delta: float) -> void:
 	_dir = d
 	_largo = l
 	_fuerza = f
-	queue_redraw()
+	_lienzo.queue_redraw()
 
 
 ## Red de seguridad por si algo se mueve fuera del modo obra (un script que
@@ -129,8 +151,8 @@ func _detectar_movimiento() -> bool:
 		if not is_instance_valid(p[0]):
 			continue
 		var gp: Vector2 = (p[0] as Node2D).global_position
-		if gp.distance_squared_to(p[3]) > 0.25:
-			p[3] = gp
+		if gp.distance_squared_to(p[5]) > 0.25:
+			p[5] = gp
 			hubo = true
 	return hubo
 
@@ -163,43 +185,36 @@ func _actualizar_personajes(d: Vector2, l: float, f: float) -> void:
 			CharShadow.aplanar(s)
 
 
-func _draw() -> void:
-	if _props.is_empty():
-		return
-	var media := Vector2(_tex.width, _tex.height) * 0.5
+func _pintar() -> void:
+	var disco: Texture2D = CharShadow._tex()
+	# Cuánto suelo cubre la sombra por cada unidad de altura del prop.
+	var caida: Vector2 = _dir * (0.28 + 0.28 * _largo)
 	for p in _props:
 		# OJO al orden: is_instance_valid TIENE que ir antes de asignar a una
 		# variable tipada. Asignar una instancia ya liberada a un `Node2D` lanza
 		# "Trying to assign invalid previously freed instance" antes de que la
 		# guarda llegue a ejecutarse. Salta al talar un árbol o demoler un prop.
-		if not is_instance_valid(p[0]):
+		if not is_instance_valid(p[0]) or not is_instance_valid(p[1]):
 			continue
-		var nodo: Node2D = p[0]
-		var base: Vector2 = to_local(nodo.global_position)
-		var ancho: float = p[1]
+		var s: Node2D = p[1]
+		var tex: Texture2D = p[2]
+		var pie: Vector2 = p[3]
+		var esc: Vector2 = s.global_scale.abs()
+		var esquina: Vector2 = s.offset - tex.get_size() * 0.5
+		var suelo: Vector2 = _lienzo.to_local(s.global_position + (esquina + pie) * esc)
 
 		# 1) Contacto: siempre, para que el prop no flote de noche.
-		var e_c := Vector2(ancho * 2.0 / _tex.width, ancho * 0.7 / _tex.height)
-		draw_set_transform(base, 0.0, e_c)
-		draw_texture(_tex, -media, Color(TINTA.r, TINTA.g, TINTA.b, CONTACTO_ALPHA))
+		var w: float = maxf(12.0, p[4] * esc.x * 1.1)
+		_lienzo.draw_set_transform(suelo, 0.0, Vector2(w / 32.0, minf(w * 0.4, 14.0) / 32.0))
+		_lienzo.draw_texture(disco, Vector2(-16, -16), Color(TINTA, 0.75))
 
-		# 2) Sol: se estira en su dirección y gira con ella.
-		#
-		# Se razona en medidas COMPLETAS (ancho y largo del óvalo), no en
-		# semiejes: mezclarlos hacía que el largo saliera el doble de lo pedido
-		# y la sombra se leía como una cuña despegada de la base. El centro se
-		# desplaza justo (largo-ancho)/2, de modo que el extremo cercano del
-		# óvalo cae SIEMPRE sobre la base del objeto, se alargue lo que se
-		# alargue.
+		# 2) Sol: la silueta tumbada. El pie no se mueve; lo que está más alto en
+		# el dibujo cae más lejos en la dirección contraria al sol.
 		if _fuerza > 0.01:
-			var w: float = p[2]
-			var largo: float = w * (1.0 + _largo)
-			var centro: Vector2 = base + _dir * (largo - w) * 0.5
-			var e_s := Vector2(largo / _tex.width, w / _tex.height)
-			draw_set_transform(centro, _dir.angle(), e_s)
-			draw_texture(_tex, -media,
-					Color(TINTA.r, TINTA.g, TINTA.b, SOL_ALPHA * _fuerza))
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			_lienzo.draw_set_transform_matrix(
+					Transform2D(Vector2(esc.x, 0), -caida * esc.y, suelo))
+			_lienzo.draw_texture(tex, -pie, Color(TINTA, _fuerza))
+	_lienzo.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## Un prop nuevo (construido en runtime) se apunta con esto.
@@ -208,24 +223,5 @@ func registrar(nodo: Node2D) -> void:
 		return
 	if not nodo.is_in_group(GRUPO):
 		nodo.add_to_group(GRUPO)
-	var m: Vector2 = _medidas(nodo)
-	_props.append([nodo, maxf(9.0, m.x * ANCHO_CONTACTO),
-			maxf(14.0, m.x * ANCHO_SOL), nodo.global_position])
-	queue_redraw()
-
-
-func _blob() -> GradientTexture2D:
-	# Meseta opaca hasta el 55% del radio y luego difumina: un degradado radial
-	# puro empieza a desvanecerse en el centro mismo y la sombra no se lee.
-	var g := Gradient.new()
-	g.set_color(0, Color(1, 1, 1, 1))
-	g.set_color(1, Color(1, 1, 1, 0))
-	g.add_point(0.55, Color(1, 1, 1, 1))
-	var t := GradientTexture2D.new()
-	t.gradient = g
-	t.width = 32
-	t.height = 32
-	t.fill = GradientTexture2D.FILL_RADIAL
-	t.fill_from = Vector2(0.5, 0.5)
-	t.fill_to = Vector2(0.5, 0.0)
-	return t
+	_apuntar(nodo)
+	_lienzo.queue_redraw()

@@ -88,6 +88,7 @@ func _build_visual() -> void:
 	_label = Label.new()
 	_label.modulate = border_color
 	_label.text = label_text
+	_label.visible = Engine.is_editor_hint()  # ayuda de edición, no es del juego
 	add_child(_label)
 	_refresh_visual()
 

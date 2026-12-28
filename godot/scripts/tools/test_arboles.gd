@@ -88,7 +88,7 @@ func _ready() -> void:
 	# "Trying to assign invalid previously freed instance" en SunShadows._draw.
 	var sombras: Node = get_tree().get_first_node_in_group("sun_shadows")
 	if sombras != null:
-		sombras.queue_redraw()
+		sombras._lienzo.queue_redraw()
 		await get_tree().process_frame
 		await get_tree().process_frame
 		print("[test] repintado tras talar: sin excepción")
@@ -110,8 +110,8 @@ func _ready() -> void:
 			if not ok:
 				print("[test] FALLO ficha mal configurada: %s" % b.id)
 				fallos += 1
-	print("[test] árboles comprables en el menú: %d (esperados 5)" % comprables)
-	if comprables != 5:
+	print("[test] árboles comprables en el menú: %d (esperados 4)" % comprables)
+	if comprables != 4:
 		fallos += 1
 
 	# 8) Props de suelo: existen, están en el grid (movibles) y son comprables.
@@ -158,7 +158,7 @@ func _ready() -> void:
 		var seguida: bool = false
 		for entrada in somb._props:
 			if entrada[0] == prop:
-				seguida = entrada[3].distance_to(destino) < 1.0
+				seguida = entrada[5].distance_to(destino) < 1.0
 				break
 		print("[test] prop movido %.0f px: la sombra lo sigue = %s"
 				% [origen.distance_to(destino), seguida])

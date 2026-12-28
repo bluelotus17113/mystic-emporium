@@ -20,6 +20,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	var cam: Node = get_tree().get_first_node_in_group("zone_camera")
 	if cam != null and cam.has_method("goto_zone"):
+		cam.pan_por_borde = false
 		cam.goto_zone(&"natural")
 	# `--mueveprop` desplaza una roca justo antes de la foto: sirve para ver si
 	# su sombra la sigue o se queda atrás.

@@ -60,10 +60,10 @@ func _on_notification_posted(text: String, kind: int) -> void:
 		stack.remove_child(oldest)
 		oldest.queue_free()
 	# Auto-dismiss
-	var tween := create_tween()
+	var tween := toast.create_tween()  # muere con el toast si lo echan antes
 	tween.tween_interval(TOAST_LIFETIME)
 	tween.tween_property(toast, "modulate:a", 0.0, FADE_OUT)
-	tween.tween_callback(func(): if is_instance_valid(toast): toast.queue_free())
+	tween.tween_callback(toast.queue_free)
 
 
 func _build_toast(text: String, kind: int) -> Control:

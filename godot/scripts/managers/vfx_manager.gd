@@ -62,10 +62,10 @@ func play(fx: int, world_pos: Vector2, parent: Node = null) -> void:
 	_active_vfx += 1
 	# Auto cleanup after lifetime
 	var t := get_tree().create_timer(particles.lifetime + 0.4)
-	t.timeout.connect(func():
-		_active_vfx = max(0, _active_vfx - 1)
-		if is_instance_valid(particles):
-			particles.queue_free())
+	# Si el dueño muere antes (un ogro), las partículas se van con él: la cuenta
+	# baja al salir del árbol, sea quien sea quien las libere.
+	particles.tree_exited.connect(func(): _active_vfx = maxi(0, _active_vfx - 1), CONNECT_ONE_SHOT)
+	t.timeout.connect(particles.queue_free)
 
 
 func _build_particles(fx: int) -> GPUParticles2D:

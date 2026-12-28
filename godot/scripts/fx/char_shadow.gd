@@ -1,12 +1,12 @@
 class_name CharShadow
-## Sombra "blob" bajo los personajes: elipse suave generada en runtime
+## Sombra "blob" bajo los personajes: elipse generada en runtime
 ## (sin assets). Hace que los pies "pisen" el suelo en vez de flotar.
 
 const GRUPO: StringName = &"char_shadow"
 const BASE := Vector2(0, -2)
 const PLANA := Color(0.05, 0.03, 0.08, 0.35)
 
-static var _tex_cache: GradientTexture2D = null
+static var _tex_cache: Texture2D = null
 
 
 static func attach(body: Node2D, width: float = 22.0) -> void:
@@ -18,7 +18,8 @@ static func attach(body: Node2D, width: float = 22.0) -> void:
 	var s := Sprite2D.new()
 	s.name = "BlobShadow"
 	s.texture = _tex()
-	# textura 32x32 radial → escalar a elipse (ancho x ~40% de alto)
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	# textura 32x32 → escalar a elipse (ancho x ~40% de alto)
 	s.scale = Vector2(width / 32.0, width * 0.42 / 32.0)
 	s.modulate = PLANA
 	s.position = BASE  # bajo los pies (los frames de walk llevan los pies ~3px más arriba)
@@ -67,18 +68,14 @@ static func al_sol(s: Sprite2D, dir: Vector2, largo_mult: float, fuerza: float) 
 	s.modulate = Color(PLANA.r, PLANA.g, PLANA.b, lerpf(0.30, 0.46, fuerza))
 
 
-static func _tex() -> GradientTexture2D:
+## Disco de borde duro: con un degradado, la sombra era lo único borroso de la escena.
+static func _tex() -> Texture2D:
 	if _tex_cache != null:
 		return _tex_cache
-	var grad := Gradient.new()
-	grad.set_color(0, Color(1, 1, 1, 1))
-	grad.set_color(1, Color(1, 1, 1, 0))
-	var t := GradientTexture2D.new()
-	t.gradient = grad
-	t.width = 32
-	t.height = 32
-	t.fill = GradientTexture2D.FILL_RADIAL
-	t.fill_from = Vector2(0.5, 0.5)
-	t.fill_to = Vector2(0.5, 0.0)
-	_tex_cache = t
-	return t
+	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	for y in 32:
+		for x in 32:
+			if Vector2(x - 15.5, y - 15.5).length() <= 16.0:
+				img.set_pixel(x, y, Color.WHITE)
+	_tex_cache = ImageTexture.create_from_image(img)
+	return _tex_cache

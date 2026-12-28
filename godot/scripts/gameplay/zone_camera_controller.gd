@@ -32,6 +32,14 @@ var _zone_half_size: Vector2 = Vector2.ZERO
 ## borde y la cámara se va sola del mapa: lo que se captura ya no es lo que ve
 ## quien juega. Las herramientas de diagnóstico lo apagan.
 var pan_por_borde: bool = true
+var _raton_dentro: bool = true  ## fuera de la ventana no hay paneo por borde
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_MOUSE_ENTER:
+		_raton_dentro = true
+	elif what == NOTIFICATION_WM_MOUSE_EXIT:
+		_raton_dentro = false
 
 
 func _ready() -> void:
@@ -113,9 +121,14 @@ func _process(delta: float) -> void:
 		if not is_instance_valid(follow_target):
 			stop_follow()
 			return
+		_seguir_de_zona()
 		position = position.lerp(follow_target.global_position + Vector2(0, -16), 0.12)
 		return
-	if get_current_zone().name != &"natural" or not pan_por_borde:
+	if get_current_zone().name != &"natural" or not pan_por_borde \
+			or not _raton_dentro or not get_window().has_focus():
+		return
+	# Los botones del HUD viven en los bordes: ir a pulsarlos no debe mover el mapa.
+	if get_viewport().gui_get_hovered_control() is BaseButton:
 		return
 	# Mapa de biomas: pan en las 4 direcciones con el borde del ratón.
 	var mp: Vector2 = get_viewport().get_mouse_position()
@@ -127,6 +140,18 @@ func _process(delta: float) -> void:
 	position.x += pan_x * EDGE_SCROLL_SPEED * delta / zoom.x
 	position.y += pan_y * EDGE_SCROLL_SPEED * delta / zoom.y
 	_clamp_to_zone_bounds()
+
+
+## Si a quien seguimos cruza entre el edificio y el patio, la cámara cambia de
+## zona con él. Si no, se queda mirando un sitio con todo oculto.
+func _seguir_de_zona() -> void:
+	var fuera: bool = GridManager.get_zone_type(
+			GridManager.world_to_grid(follow_target.global_position)) == GameEnums.ZoneType.NATURE
+	if fuera == (get_current_zone().name == &"natural"):
+		return
+	_saltar_a(0 if fuera else 1, true)
+	position = follow_target.global_position + Vector2(0, -16)
+	follow_node(follow_target)
 
 
 func _clamp_to_zone_bounds() -> void:
@@ -246,8 +271,13 @@ func get_current_zone() -> Dictionary:
 	return ZONES[_current_index]
 
 
-## Zoom libre con la rueda (multiplicativo, clamp). Cancela el follow si estaba.
+## Zoom con la rueda, solo en el patio: el edificio tiene su encuadre fijo.
+## Cancela el follow si estaba.
 func _zoom_by(factor: float) -> void:
+	if get_current_zone().name != &"natural":
+		return
+	if _tween != null and _tween.is_running():
+		return  # viaje o acercamiento en marcha: se pelearían por el zoom
 	if is_following():
 		stop_follow()
 	var z: float = clampf(zoom.x * factor, MIN_ZOOM, MAX_ZOOM)
@@ -263,7 +293,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_1: goto_zone(&"natural")
 			KEY_2: goto_zone(&"taller")
 			KEY_3: goto_zone(&"recepcion")
-	# Rueda = zoom libre en cualquier zona.
+	# Rueda = zoom (solo en el patio, lo decide _zoom_by).
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			_zoom_by(ZOOM_STEP)
