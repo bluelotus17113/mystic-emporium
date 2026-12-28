@@ -64,6 +64,16 @@ custom_minimum_size = Vector2(280, 38)
 layout_mode = 2
 text = "💾 Guardar"
 
+[node name="SettingsButton" type="Button" parent="Panel/Margin/VBox"]
+custom_minimum_size = Vector2(280, 38)
+layout_mode = 2
+text = "⚙ Ajustes"
+
+[node name="CompanionButton" type="Button" parent="Panel/Margin/VBox"]
+custom_minimum_size = Vector2(280, 38)
+layout_mode = 2
+text = "🖥 Modo Compañero (F12)"
+
 [node name="MenuButton" type="Button" parent="Panel/Margin/VBox"]
 custom_minimum_size = Vector2(280, 38)
 layout_mode = 2

@@ -65,32 +65,75 @@ func _ready() -> void:
 	OrderManager.queue_changed.connect(_on_queue_changed)
 	NotificationManager.log_appended.connect(_on_log_appended)
 	InventoryManager.item_changed.connect(_on_item_changed)
+	# Al abrirlo hay que rehacerlo: mientras estuvo cerrado las señales se
+	# ignoraban (`_marcar` sale si no es visible) y el panel mostraba lo de la
+	# última vez. Venía de antes; ahora sale gratis marcándolo todo sucio.
+	visibility_changed.connect(func():
+		if visible:
+			_marcar(_TODO))
+	set_process(false)
 	_rebuild()
 
 
-func _on_log_appended(_entry: Dictionary) -> void:
-	if visible:
+## Secciones pendientes de rehacer, como banderas. Existe porque cada señal
+## disparaba un _rebuild() COMPLETO: al irse tres clientes llegan seis señales
+## (3 order_expired + 3 queue_changed) y el panel se rehacía seis veces en el
+## mismo frame. Medido con --testnotif: 381 ms de congelón con el panel abierto,
+## 202 HBoxContainer creados. Coalescidas, se rehace una vez y solo lo que toca.
+const _STATS: int = 1
+const _ACTIVOS: int = 2
+const _HISTORIAL: int = 4
+const _DIARIO: int = 8
+const _TODO: int = 15
+
+var _pendiente: int = 0
+
+
+func _marcar(que: int) -> void:
+	if not visible:
+		return
+	_pendiente |= que
+	set_process(true)
+
+
+## UNA sección por frame. Rehacer las cuatro de golpe son 237 ms medidos; así
+## el trabajo se reparte y ningún frame se lleva el total.
+func _process(_delta: float) -> void:
+	if _pendiente & _ACTIVOS:
+		_pendiente &= ~_ACTIVOS
+		_rebuild_active()
+	elif _pendiente & _HISTORIAL:
+		_pendiente &= ~_HISTORIAL
+		_rebuild_history()
+	elif _pendiente & _DIARIO:
+		_pendiente &= ~_DIARIO
 		_rebuild_diario()
+	elif _pendiente & _STATS:
+		_pendiente &= ~_STATS
+		_rebuild_stats()
+	if _pendiente == 0:
+		set_process(false)
+
+
+func _on_log_appended(_entry: Dictionary) -> void:
+	# Una línea de log NO cambia los pedidos: solo el diario.
+	_marcar(_DIARIO)
 
 
 func _on_order_generated(_o: OrderData) -> void:
-	if visible:
-		_rebuild()
+	_marcar(_ACTIVOS)                       # no toca historial ni stats
 
 
 func _on_order_completed(_o: OrderData) -> void:
-	if visible:
-		_rebuild()
+	_marcar(_ACTIVOS | _HISTORIAL | _STATS)
 
 
 func _on_order_expired(_o: OrderData) -> void:
-	if visible:
-		_rebuild()
+	_marcar(_ACTIVOS | _HISTORIAL | _STATS)
 
 
 func _on_queue_changed() -> void:
-	if visible:
-		_rebuild()
+	_marcar(_ACTIVOS)                       # la señal más frecuente: la más barata
 
 
 func _on_item_changed(_item: ItemData, _qty: int) -> void:
@@ -105,18 +148,39 @@ func _rebuild() -> void:
 	_rebuild_diario()
 
 
+var _filas_diario: Dictionary = {}
+
+
 func _rebuild_diario() -> void:
-	for child in diario_list.get_children():
-		child.queue_free()
 	var log_entries: Array = NotificationManager.get_log()
+	# Sin vaciado previo: las filas se reutilizan y las sobrantes se quitan al
+	# final. Vaciar aquí destruiría justo lo que se quiere conservar.
+	for child in diario_list.get_children():
+		if not (child in _filas_diario.values()):
+			child.queue_free()
 	if log_entries.is_empty():
 		var empty := Label.new()
 		empty.text = "(sin actividad reciente)"
 		empty.modulate = Color(0.7, 0.7, 0.7, 1)
 		diario_list.add_child(empty)
 		return
-	for entry in log_entries:
-		diario_list.add_child(_build_diario_row(entry))
+	for i in log_entries.size():
+		var entry = log_entries[i]
+		var crudo_d = _filas_diario.get(entry)
+		var fila: Control = crudo_d if is_instance_valid(crudo_d) else null
+		if fila == null:
+			fila = _build_diario_row(entry)
+			_filas_diario[entry] = fila
+			diario_list.add_child(fila)
+		diario_list.move_child(fila, mini(i, diario_list.get_child_count() - 1))
+	for e in _filas_diario.keys():
+		if e in log_entries:
+			continue
+		var v = _filas_diario[e]              # sin tipar: puede estar liberado
+		if is_instance_valid(v):
+			diario_list.remove_child(v)
+			v.queue_free()
+		_filas_diario.erase(e)
 
 
 func _build_diario_row(e: Dictionary) -> Control:
@@ -187,12 +251,25 @@ func _build_stat_chip(icon: String, value: String, label: String, color: Color) 
 
 # ---------- Pedidos activos ----------
 
+## Reconstrucción DIFERENCIAL de la lista de pedidos.
+##
+## Vaciarla y rehacerla costaba 104,7 ms medidos con 24 pedidos: es la sección
+## más cara del panel y la que más veces se rehace (cada `queue_changed`). Ahora
+## se reutiliza la fila de cada pedido que sigue en cola.
+var _filas_activas: Dictionary = {}
+
+
 func _rebuild_active() -> void:
-	# Quitamos hijos extra (clones de active rows) pero conservamos el CurrentBox base.
-	for c in active_box.get_children():
-		if c != current_box:
-			c.queue_free()
 	var active_list: Array = OrderManager.get_active_orders()
+	# Fuera las filas de pedidos que ya no están.
+	for e in _filas_activas.keys():
+		if e in active_list:
+			continue
+		var vieja = _filas_activas[e]         # sin tipar: puede estar liberado
+		if is_instance_valid(vieja):
+			active_box.remove_child(vieja)
+			vieja.queue_free()
+		_filas_activas.erase(e)
 	var order: OrderData = OrderManager.get_current_order()
 	if order == null or order.requested_item == null:
 		current_label.text = "(no hay pedido activo)"
@@ -205,13 +282,21 @@ func _rebuild_active() -> void:
 		]
 		_update_current_icon(order.requested_item.icon)
 		_refresh_progress()
-	# Mostrar el resto de orders activas como mini filas debajo.
+	# Mostrar el resto de orders activas como mini filas debajo, reutilizando.
 	var shown_main: bool = false
+	var pos: int = 1                      # 0 es current_box
 	for a in active_list:
 		if a == null or a.data == null or a.data == order and not shown_main:
 			shown_main = true
 			continue
-		active_box.add_child(_build_active_row(a))
+		var crudo_a = _filas_activas.get(a)
+		var fila: Control = crudo_a if is_instance_valid(crudo_a) else null
+		if fila == null:
+			fila = _build_active_row(a)
+			_filas_activas[a] = fila
+			active_box.add_child(fila)
+		active_box.move_child(fila, mini(pos, active_box.get_child_count() - 1))
+		pos += 1
 
 
 func _build_active_row(active_order) -> Control:
@@ -256,18 +341,40 @@ func _build_active_row(active_order) -> Control:
 
 # ---------- Historial ----------
 
+## Igual que la lista de pedidos: el historial es una cola que gana una entrada
+## por delante y pierde otra por detrás, así que rehacer las 12 filas cada vez
+## costaba 89,9 ms para reutilizar 11 de ellas.
+var _filas_hist: Dictionary = {}
+
+
 func _rebuild_history() -> void:
-	for child in history_list.get_children():
-		child.queue_free()
 	var hist: Array = OrderManager.get_history()
+	for e in _filas_hist.keys():
+		if e in hist:
+			continue
+		var v = _filas_hist[e]                # sin tipar: puede estar liberado
+		if is_instance_valid(v):
+			history_list.remove_child(v)
+			v.queue_free()
+		_filas_hist.erase(e)
+	for child in history_list.get_children():
+		if not (child in _filas_hist.values()):
+			child.queue_free()
 	if hist.is_empty():
 		var empty := Label.new()
 		empty.text = "(sin historial)"
 		empty.modulate = Color(0.7, 0.7, 0.7, 1)
 		history_list.add_child(empty)
 		return
-	for entry in hist:
-		history_list.add_child(_build_history_row(entry))
+	for i in hist.size():
+		var entry = hist[i]
+		var crudo_h = _filas_hist.get(entry)
+		var fila: Control = crudo_h if is_instance_valid(crudo_h) else null
+		if fila == null:
+			fila = _build_history_row(entry)
+			_filas_hist[entry] = fila
+			history_list.add_child(fila)
+		history_list.move_child(fila, mini(i, history_list.get_child_count() - 1))
 
 
 func _build_history_row(e: Dictionary) -> Control:

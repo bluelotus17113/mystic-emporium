@@ -100,12 +100,12 @@ func _build_panel() -> void:
 
 func _make_panel_style() -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.17, 0.12, 0.08, 0.97)
+	sb.bg_color = UIPalette.fondo(UIPalette.PANEL, 0.96)
 	sb.border_width_left = 1
 	sb.border_width_top = 1
 	sb.border_width_right = 1
-	sb.border_width_bottom = 2
-	sb.border_color = Color(0.78, 0.66, 0.36, 0.9)
+	sb.border_width_bottom = 1
+	sb.border_color = UIPalette.borde(0.45)
 	sb.corner_radius_top_left = 14
 	sb.corner_radius_top_right = 14
 	sb.corner_radius_bottom_right = 14

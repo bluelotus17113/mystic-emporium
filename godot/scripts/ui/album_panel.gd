@@ -42,11 +42,14 @@ func _build_entry(skin: StringName) -> Control:
 	var discovered: bool = AlbumManager.is_discovered(skin)
 	var card := PanelContainer.new()
 	card.custom_minimum_size = Vector2(96, 108)
+	# Las fichas eran de papel crema y su texto no llevaba color propio: heredaba
+	# el del tema, que ahora es casi blanco. Sobre crema no se veía nada.
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.96, 0.91, 0.76, 1) if discovered else Color(0.82, 0.78, 0.68, 1)
-	sb.border_color = Color(0.60, 0.42, 0.24, 1)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(6)
+	sb.bg_color = UIPalette.fondo(UIPalette.SURFACE, 0.95) if discovered \
+		else UIPalette.fondo(UIPalette.SURFACE_LO, 0.7)
+	sb.border_color = UIPalette.borde(0.5) if discovered else UIPalette.borde(0.2)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(10)
 	sb.content_margin_left = 4
 	sb.content_margin_top = 4
 	sb.content_margin_right = 4

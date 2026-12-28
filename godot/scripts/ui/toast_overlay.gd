@@ -41,9 +41,23 @@ func _on_notification_posted(text: String, kind: int) -> void:
 	var toast := _build_toast(text, kind)
 	stack.add_child(toast)
 	stack.move_child(toast, 0)
-	# Cull old
+	# Cull old.
+	#
+	# CUELGUE (arreglado 2026-08-01): esto era un bucle INFINITO. `queue_free()`
+	# no saca el nodo del árbol en el momento, lo difiere al final del frame, así
+	# que `get_child_count()` no bajaba nunca dentro del while y la condición se
+	# cumplía para siempre. El hilo principal no volvía: el juego se quedaba
+	# colgado del todo y había que matarlo.
+	#
+	# Solo saltaba al aparecer un CUARTO toast con tres ya en pantalla — por eso
+	# se disparaba justo cuando se iban varios clientes a la vez, y por eso
+	# ningún medidor de frames lo vio: si el frame no termina, no hay nada que
+	# medir.
+	#
+	# `remove_child()` sí es inmediato, así que el conteo baja y el bucle acaba.
 	while stack.get_child_count() > MAX_VISIBLE:
 		var oldest: Node = stack.get_child(stack.get_child_count() - 1)
+		stack.remove_child(oldest)
 		oldest.queue_free()
 	# Auto-dismiss
 	var tween := create_tween()

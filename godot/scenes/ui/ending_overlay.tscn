@@ -3,12 +3,12 @@
 [ext_resource type="Script" path="res://scripts/ui/ending_overlay.gd" id="1_eo"]
 
 [sub_resource type="StyleBoxFlat" id="SBF_ending"]
-bg_color = Color(0.16, 0.11, 0.07, 0.97)
+bg_color = Color(0.102, 0.078, 0.149, 0.97)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 3
-border_color = Color(1, 0.92, 0.55, 1)
+border_color = Color(0.965, 0.761, 0.416, 0.7)
 corner_radius_top_left = 20
 corner_radius_top_right = 20
 corner_radius_bottom_right = 20

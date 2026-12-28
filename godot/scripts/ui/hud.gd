@@ -1,83 +1,90 @@
 extends CanvasLayer
-## Persistent on-screen HUD. Shows coins, inventory totals, current order, calendar
-## and offers buttons to all main panels + companion mode.
+## HUD permanente. Monedas, inventario, reputación, reloj, pedidos en cola y los
+## botones a los paneles.
+##
+## Dirección visual «cristal oscuro» (ver scripts/ui/ui_palette.gd): píldoras de
+## violeta traslúcido con un acento dorado. Lo que había antes era madera y cuero
+## con botones verde lima, que sobre la hierba del Patio Natural desaparecían, y
+## texto con contorno negro de 4 px que a 1280 px de ventana tapaba las cifras.
 
-@onready var coins_label: Label = $Root/BottomLeftInfo/InfoMargin/InfoVBox/CoinsRow/CoinsLabel
-@onready var inventory_label: Label = $Root/BottomLeftInfo/InfoMargin/InfoVBox/InvRow/InventoryLabel
-@onready var rep_label: Label = $Root/BottomLeftInfo/InfoMargin/InfoVBox/RepRow/RepLabel
-@onready var auto_bar: HBoxContainer = $Root/TopBar/AutoBar
-@onready var order_label: Label = $Root/TopBar/OrderLabel
-@onready var deliver_button: Button = $Root/TopBar/DeliverButton
+## Monedas, inventario y reputación viven en la banda de arriba, no en su propio
+## panel de madera abajo a la izquierda.
+@onready var coins_label: Label = $Root/TopBar/Recursos/Fila/CoinsRow/CoinsLabel
+@onready var inventory_label: Label = $Root/TopBar/Recursos/Fila/InvRow/InventoryLabel
+@onready var rep_label: Label = $Root/TopBar/Recursos/Fila/RepRow/RepLabel
+## Arriba hay UN solo riel: a la izquierda automatización, zona, recursos e
+## investigación; al centro reloj y misión; a la derecha la fila de pedidos. Los
+## pedidos se entregan tocando el ticket que quieras, así que no hay ni texto de
+## "el pedido de turno" ni botón Entregar.
+@onready var auto_button: Button = $Root/TopBar/AutoButton
+@onready var prev_zone_button: Button = $Root/TopBar/ZoneSwitcher/Seg/PrevZoneButton
+@onready var next_zone_button: Button = $Root/TopBar/ZoneSwitcher/Seg/NextZoneButton
+@onready var follow_button: Button = $Root/TopBar/ZoneSwitcher/Seg/FollowButton
+@onready var research_tickets: HBoxContainer = $Root/TopBar/OrderTickets
 
-@onready var clock_label: Label = $Root/ClockBox/ClockLabel
-@onready var daily_quest_label: Label = $Root/ClockBox/DailyQuestLabel
-@onready var daily_quest_progress: ProgressBar = $Root/ClockBox/DailyQuestProgress
-@onready var prev_zone_button: Button = $Root/ClockBox/ZoneSwitcher/PrevZoneButton
-@onready var next_zone_button: Button = $Root/ClockBox/ZoneSwitcher/NextZoneButton
-@onready var zone_label: Label = $Root/ClockBox/ZoneSwitcher/ZoneLabel
-@onready var expand_natural_button: Button = $Root/ClockBox/ExpandNaturalButton
-@onready var follow_button: Button = $Root/ClockBox/ZoneSwitcher/FollowButton
+@onready var clock_box: PanelContainer = $Root/ClockBox
+@onready var clock_label: Label = $Root/ClockBox/Fila/Reloj/ClockLabel
+@onready var phase_icon: TextureRect = $Root/ClockBox/Fila/PhaseIcon
+@onready var season_icon: TextureRect = $Root/ClockBox/Fila/Reloj/SeasonRow/SeasonIcon
+@onready var season_label: Label = $Root/ClockBox/Fila/Reloj/SeasonRow/SeasonLabel
+@onready var daily_quest_label: Label = $Root/ClockBox/Fila/Quest/DailyQuestLabel
+@onready var daily_quest_progress: ProgressBar = $Root/ClockBox/Fila/Quest/DailyQuestProgress
 
+## La barra son cinco botones, no catorce: los paneles se agrupan en Comercio
+## (construir/ayudantes/mejoras) y Archivo (recetario/progreso/álbum/armario), y
+## se salta entre ellos con la tira de pestañas de PanelTabs. Demoler vive en la
+## BuildToolbar, y Ajustes y Compañero en el menú de pausa.
 @onready var inventory_button: Button = $Root/ActionBar/InventoryButton
-@onready var build_button: Button = $Root/ActionBar/BuildButton
-@onready var shop_button: Button = $Root/ActionBar/ShopButton
+@onready var commerce_button: Button = $Root/ActionBar/CommerceButton
 @onready var orders_button: Button = $Root/ActionBar/OrdersButton
-@onready var recipe_book_button: Button = $Root/ActionBar/RecipeBookButton
-@onready var settings_button: Button = $Root/ActionBar/SettingsButton
-@onready var demolish_button: Button = $Root/ActionBar/DemolishButton
-@onready var stats_button: Button = $Root/ActionBar/StatsButton
-@onready var achievements_button: Button = $Root/ActionBar/AchievementsButton
-@onready var album_button: Button = $Root/ActionBar/AlbumButton
-@onready var wardrobe_button: Button = $Root/ActionBar/WardrobeButton
-@onready var upgrades_button: Button = $Root/ActionBar/UpgradesButton
+@onready var archive_button: Button = $Root/ActionBar/ArchiveButton
 @onready var siege_button: Button = $Root/ActionBar/SiegeButton
-@onready var companion_button: Button = $Root/ActionBar/CompanionButton
 
-@onready var research_label: Label = $Root/ResearchBox/ResearchMargin/ResearchVBox/ResearchLabel
-@onready var research_progress: ProgressBar = $Root/ResearchBox/ResearchMargin/ResearchVBox/ResearchProgress
-@onready var research_box: PanelContainer = $Root/ResearchBox
-@onready var research_scroll_button: TextureButton = $Root/ResearchScrollButton
+## La investigación ya no es un pergamino que se desenrolla abajo a la derecha:
+## es un chip en la banda con una línea de avance fina pegada a su borde de
+## abajo. Así no gasta ancho y el nombre completo está en el tooltip.
+@onready var research_chip: Button = $Root/TopBar/ResearchChip
+@onready var research_line: ProgressBar = $Root/TopBar/ResearchChip/Line
 
 const SEASON_NAMES: Array[String] = ["Primavera", "Verano", "Otoño", "Invierno"]
+## Mismo orden que CalendarManager.Phase {DAWN, DAY, DUSK, NIGHT} y Season.
+## Son iconos dibujados, no emoji: los emoji los pintaba la fuente del sistema
+## operativo, a otra escala y otro estilo que el resto de la interfaz.
+const PHASE_ICON: Array = [
+	preload("res://art/sprites/ui/glyph/phase_dawn.png"),
+	preload("res://art/sprites/ui/glyph/phase_day.png"),
+	preload("res://art/sprites/ui/glyph/phase_dusk.png"),
+	preload("res://art/sprites/ui/glyph/phase_night.png"),
+]
+const SEASON_ICON: Array = [
+	preload("res://art/sprites/ui/glyph/season_spring.png"),
+	preload("res://art/sprites/ui/glyph/season_summer.png"),
+	preload("res://art/sprites/ui/glyph/season_autumn.png"),
+	preload("res://art/sprites/ui/glyph/season_winter.png"),
+]
 
 
 func _ready() -> void:
 	InventoryManager.coins_changed.connect(_on_coins_changed)
 	InventoryManager.item_changed.connect(_on_item_changed)
 	InventoryManager.reputation_changed.connect(_on_reputation_changed)
-	OrderManager.order_generated.connect(_on_order_generated)
-	OrderManager.order_completed.connect(_on_order_completed)
-	OrderManager.queue_changed.connect(_refresh_all)
-
-	deliver_button.pressed.connect(_on_deliver_pressed)
 	inventory_button.pressed.connect(_on_inventory_pressed)
-	build_button.pressed.connect(_on_build_pressed)
-	shop_button.pressed.connect(_on_shop_pressed)
+	commerce_button.pressed.connect(_on_grupo_pressed.bind(&"comercio"))
 	orders_button.pressed.connect(func(): UIManager.toggle(&"orders"))
-	recipe_book_button.pressed.connect(func(): UIManager.toggle(&"recipe_book"))
-	settings_button.pressed.connect(func(): UIManager.toggle(&"settings"))
-	stats_button.pressed.connect(func(): UIManager.toggle(&"stats"))
-	achievements_button.pressed.connect(func(): UIManager.toggle(&"achievements"))
-	album_button.pressed.connect(func(): UIManager.toggle(&"album"))
-	wardrobe_button.pressed.connect(func(): UIManager.toggle(&"wardrobe"))
-	upgrades_button.pressed.connect(func(): UIManager.toggle(&"upgrades"))
+	archive_button.pressed.connect(_on_grupo_pressed.bind(&"archivo"))
 	siege_button.pressed.connect(func(): SiegeManager.request_start())
 	SiegeManager.siege_started.connect(_refresh_siege_button)
 	SiegeManager.siege_ended.connect(func(_won: bool): _refresh_siege_button())
 	_refresh_siege_button()
-	demolish_button.pressed.connect(_on_demolish_pressed)
-	companion_button.pressed.connect(WindowController.toggle_compact_mode)
 
-	BuildManager.demolish_mode_changed.connect(_on_demolish_mode_changed)
 	ResearchManager.research_started.connect(_on_research_started)
 	ResearchManager.research_progress.connect(_on_research_progress)
 	ResearchManager.research_completed.connect(_on_research_completed)
-	research_scroll_button.pressed.connect(_toggle_research_scroll)
+	# Antes el pergamino solo desplegaba un rótulo con el avance. Ahora abre el
+	# panel de Investigación de verdad, que hasta hoy solo se alcanzaba pulsando
+	# la estación en el mundo.
+	research_chip.pressed.connect(func(): UIManager.toggle(&"research"))
 	SaveManager.game_saved.connect(_on_game_saved)
-	# Cerrar el pergamino al hacer clic sobre él abierto.
-	research_box.gui_input.connect(func(ev: InputEvent):
-		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
-			_toggle_research_scroll())
 	IdleAutomationManager.automation_toggled.connect(_on_auto_toggled)
 	_wire_zone_switcher()
 	_setup_action_button_hover()
@@ -87,9 +94,8 @@ func _ready() -> void:
 
 func _setup_action_button_hover() -> void:
 	# ponytail: scale-up sutil en hover/press → "vida" a la barra sin tocar StyleBox.
-	for btn in [inventory_button, build_button, shop_button, orders_button,
-				settings_button, demolish_button, stats_button,
-				achievements_button, companion_button]:
+	for btn in [inventory_button, commerce_button, orders_button,
+				archive_button, siege_button]:
 		if btn == null:
 			continue
 		btn.pivot_offset = btn.size * 0.5
@@ -115,7 +121,7 @@ func _wire_zone_switcher() -> void:
 			cam = c.get_parent().get_node_or_null("Camera2D")
 			if cam != null: break
 	if cam == null:
-		prev_zone_button.get_parent().hide()
+		prev_zone_button.get_parent().get_parent().hide()
 		return
 	prev_zone_button.pressed.connect(cam.prev_zone)
 	next_zone_button.pressed.connect(cam.next_zone)
@@ -125,21 +131,49 @@ func _wire_zone_switcher() -> void:
 			follow_button.set_pressed_no_signal(cam.follow_protagonist))
 	cam.zone_changed.connect(func(_z): follow_button.set_pressed_no_signal(false))
 	cam.zone_changed.connect(_on_zone_changed)
-	expand_natural_button.pressed.connect(func(): ZoneExpansionManager.expand_natural())
-	ZoneExpansionManager.natural_level_changed.connect(func(_l): _refresh_expand_button())
-	InventoryManager.coins_changed.connect(func(_c): _refresh_expand_button())
-	_on_zone_changed(cam.get_current_zone().name)
+	_on_zone_changed(cam.get_current_zone().name, true)
 
 
-func _on_zone_changed(zone_name: StringName) -> void:
-	match zone_name:
-		&"natural": zone_label.text = "🌳 Natural (1)"
-		&"taller": zone_label.text = "🔨 Taller (2)"
-		&"recepcion": zone_label.text = "🏛 Recepción (3)"
-		_: zone_label.text = String(zone_name)
-	expand_natural_button.visible = (zone_name == &"natural")
-	_refresh_expand_button()
+const _NOMBRE_ZONA: Dictionary = {
+	&"natural": "Patio Natural",
+	&"taller": "Taller",
+	&"recepcion": "Recepción",
+}
+
+
+## El nombre de la zona ya no ocupa sitio fijo: se enseña en grande al cambiar y
+## se desvanece. Lo miras justo cuando cambias, no el resto de la partida.
+func _on_zone_changed(zone_name: StringName, callado: bool = false) -> void:
+	if not callado:
+		_rotulo_zona(_NOMBRE_ZONA.get(zone_name, String(zone_name)))
 	_refresh_siege_button()
+
+
+var _rotulo: Label = null
+
+
+func _rotulo_zona(texto: String) -> void:
+	if _rotulo == null:
+		_rotulo = Label.new()
+		_rotulo.add_theme_font_size_override(&"font_size", 34)
+		_rotulo.add_theme_color_override(&"font_color", UIPalette.TEXT)
+		# Este sí lleva contorno: es el único texto del HUD que flota sobre el
+		# juego sin píldora debajo, y puede caer sobre hierba clara.
+		_rotulo.add_theme_color_override(&"font_outline_color", UIPalette.INK)
+		_rotulo.add_theme_constant_override(&"outline_size", 8)
+		_rotulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_rotulo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_rotulo.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		$Root.add_child(_rotulo)
+	_rotulo.text = texto
+	_rotulo.size = _rotulo.get_combined_minimum_size()
+	_rotulo.position = Vector2(
+		(get_viewport().get_visible_rect().size.x - _rotulo.size.x) * 0.5, 118.0)
+	_rotulo.modulate = Color(1, 1, 1, 0)
+	var tw := create_tween()
+	tw.tween_property(_rotulo, "modulate:a", 1.0, 0.18)
+	tw.tween_interval(1.1)
+	tw.tween_property(_rotulo, "modulate:a", 0.0, 0.45)
 
 
 ## El botón de asedio solo se puede usar en el Patio Natural y sin asedio activo.
@@ -151,7 +185,6 @@ func _refresh_siege_button() -> void:
 		and cam.get_current_zone().name == &"natural"
 	var active: bool = SiegeManager.is_active()
 	siege_button.disabled = active or not in_natural
-	siege_button.modulate = Color(1, 1, 1, 1) if not siege_button.disabled else Color(1, 1, 1, 0.5)
 	if active:
 		siege_button.tooltip_text = "Asedio en curso…"
 	elif in_natural:
@@ -160,71 +193,98 @@ func _refresh_siege_button() -> void:
 		siege_button.tooltip_text = "Ve al Patio Natural para iniciar el Asedio"
 
 
-func _refresh_expand_button() -> void:
-	if not expand_natural_button.visible:
-		return
-	if ZoneExpansionManager.is_max_level():
-		expand_natural_button.text = "🌳 Patio máximo"
-		expand_natural_button.disabled = true
-	else:
-		var cost: int = ZoneExpansionManager.get_next_cost()
-		var next_label: String = ZoneExpansionManager.NATURAL_LEVELS[ZoneExpansionManager.natural_level + 1].label
-		expand_natural_button.text = "🌳 → %s (%s ⚜)" % [next_label, NumFormat.short(cost)]
-		expand_natural_button.disabled = not ZoneExpansionManager.can_expand()
-
-
+## Los cinco toggles de automatización. Se ponen una vez y se olvidan, así que
+## en la barra vive solo el contador y los interruptores salen en un desplegable.
 const _AUTO_CHIPS: Array = [
-	{"key": &"craft",       "label": "🔨 Craft"},
-	{"key": &"orders",      "label": "📦 Entregas"},
-	{"key": &"research",    "label": "📚 Research"},
-	{"key": &"upgrade",     "label": "⬆ Upgrade"},
-	{"key": &"buy_workers", "label": "🛒 Workers"},
+	{"key": &"craft", "label": "Crafteo", "ico": "auto_craft"},
+	{"key": &"orders", "label": "Entregas", "ico": "auto_orders"},
+	{"key": &"research", "label": "Investigación", "ico": "auto_research"},
+	{"key": &"upgrade", "label": "Mejoras", "ico": "tab_upgrade"},
+	{"key": &"buy_workers", "label": "Ayudantes", "ico": "auto_shop"},
 ]
 
 var _chip_buttons: Dictionary = {}  # key (StringName) -> Button
+var _auto_popup: PopupPanel = null
 
 
 func _build_auto_chips() -> void:
+	_auto_popup = PopupPanel.new()
+	var caja := VBoxContainer.new()
+	caja.add_theme_constant_override(&"separation", 4)
+	_auto_popup.add_child(caja)
+	add_child(_auto_popup)
 	for c in _AUTO_CHIPS:
 		var btn := Button.new()
 		btn.toggle_mode = true
 		btn.text = c.label
-		btn.custom_minimum_size = Vector2(0, 24)
-		btn.add_theme_font_size_override(&"font_size", 11)
+		btn.icon = load("res://art/sprites/ui/glyph/%s.png" % c.ico)
+		btn.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.custom_minimum_size = Vector2(210, 40)
 		btn.button_pressed = IdleAutomationManager.get_auto(c.key)
 		btn.toggled.connect(_on_chip_toggled.bind(c.key))
 		_apply_chip_style(btn)
-		auto_bar.add_child(btn)
+		caja.add_child(btn)
 		_chip_buttons[c.key] = btn
+	auto_button.pressed.connect(_abrir_automatizacion)
+	_refresh_auto_button()
 
 
+func _abrir_automatizacion() -> void:
+	# Justo debajo del botón, alineado con su borde izquierdo.
+	var r: Rect2 = auto_button.get_global_rect()
+	_auto_popup.popup(Rect2i(
+		Vector2i(int(r.position.x), int(r.end.y + 6)),
+		Vector2i(0, 0)))
+
+
+func _refresh_auto_button() -> void:
+	var activos: int = 0
+	for c in _AUTO_CHIPS:
+		if IdleAutomationManager.get_auto(c.key):
+			activos += 1
+	auto_button.text = "%d/%d" % [activos, _AUTO_CHIPS.size()]
+	# Encendido = el icono en oro; apagado = gris. Antes se atenuaba el botón
+	# entero y con él el texto, que era justo lo que había que leer.
+	auto_button.self_modulate = Color.WHITE
+	auto_button.add_theme_color_override(&"icon_normal_color",
+		UIPalette.GOLD if activos > 0 else UIPalette.TEXT_OFF)
+
+
+## Interruptor de automatización: apagado es una píldora oscura y encendido se
+## enciende en oro. Antes era un cartel de madera colgante.
 func _apply_chip_style(btn: Button) -> void:
-	# Cartel colgante de madera: ON = iluminado dorado, OFF = madera apagada.
-	var tex: Texture2D = load("res://art/sprites/ui/theme/sign_wood.png")
-	btn.add_theme_color_override(&"font_color", Color(0.22, 0.15, 0.09, 1))
-	btn.add_theme_color_override(&"font_pressed_color", Color(0.20, 0.12, 0.05, 1))
-	btn.add_theme_color_override(&"font_hover_color", Color(0.20, 0.12, 0.05, 1))
-	btn.add_theme_color_override(&"font_outline_color", Color(0.98, 0.95, 0.86, 1))
-	btn.add_theme_constant_override(&"outline_size", 3)
-	btn.add_theme_font_size_override(&"font_size", 12)
-	btn.custom_minimum_size = Vector2(0, 34)
-	var mk := func(mod: Color) -> StyleBoxTexture:
-		var sb := StyleBoxTexture.new()
-		sb.texture = tex
-		sb.set_texture_margin_all(12)
-		sb.content_margin_left = 10
-		sb.content_margin_right = 10
-		sb.content_margin_top = 8
-		sb.content_margin_bottom = 4
-		sb.modulate_color = mod
+	btn.add_theme_font_size_override(&"font_size", 14)
+	btn.add_theme_constant_override(&"outline_size", 0)
+	btn.add_theme_constant_override(&"h_separation", 10)
+	btn.add_theme_color_override(&"font_color", UIPalette.TEXT_DIM)
+	btn.add_theme_color_override(&"font_hover_color", UIPalette.TEXT)
+	btn.add_theme_color_override(&"font_pressed_color", UIPalette.GOLD)
+	btn.add_theme_color_override(&"font_hover_pressed_color", UIPalette.GOLD)
+	var mk := func(fondo: Color, borde: Color) -> StyleBoxFlat:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = fondo
+		sb.border_color = borde
+		sb.set_border_width_all(1)
+		sb.set_corner_radius_all(10)
+		sb.content_margin_left = 12
+		sb.content_margin_right = 12
+		sb.content_margin_top = 6
+		sb.content_margin_bottom = 6
 		return sb
-	btn.add_theme_stylebox_override(&"normal", mk.call(Color(0.86, 0.74, 0.56, 1)))
-	btn.add_theme_stylebox_override(&"hover", mk.call(Color(0.82, 0.72, 0.58, 1)))
-	btn.add_theme_stylebox_override(&"pressed", mk.call(Color(1.0, 0.85, 0.45, 1)))
-	btn.add_theme_stylebox_override(&"hover_pressed", mk.call(Color(1.0, 0.9, 0.55, 1)))
+	btn.add_theme_stylebox_override(&"normal",
+		mk.call(UIPalette.fondo(UIPalette.SURFACE_LO, 0.9), UIPalette.borde(0.3)))
+	btn.add_theme_stylebox_override(&"hover",
+		mk.call(UIPalette.fondo(UIPalette.SURFACE, 0.95), UIPalette.borde(0.55)))
+	btn.add_theme_stylebox_override(&"pressed",
+		mk.call(UIPalette.fondo(UIPalette.GOLD, 0.18), UIPalette.fondo(UIPalette.GOLD, 0.8)))
+	btn.add_theme_stylebox_override(&"hover_pressed",
+		mk.call(UIPalette.fondo(UIPalette.GOLD, 0.26), UIPalette.fondo(UIPalette.GOLD, 0.95)))
+
 
 func _on_chip_toggled(on: bool, key: StringName) -> void:
 	IdleAutomationManager.set_auto(key, on)
+	_refresh_auto_button()
 
 
 func _on_auto_toggled(key: StringName, on: bool) -> void:
@@ -232,6 +292,7 @@ func _on_auto_toggled(key: StringName, on: bool) -> void:
 	var btn: Button = _chip_buttons.get(key)
 	if btn != null and btn.button_pressed != on:
 		btn.set_pressed_no_signal(on)
+	_refresh_auto_button()
 
 
 var _hud_refresh_accum: float = 0.0
@@ -243,41 +304,67 @@ func _process(_delta: float) -> void:
 	if _hud_refresh_accum < 0.25:
 		return
 	_hud_refresh_accum = 0.0
-	clock_label.text = "Día %d · %s · %s · %s" % [
+	var fase: int = clampi(CalendarManager.current_phase, 0, PHASE_ICON.size() - 1)
+	var est: int = clampi(CalendarManager.current_season, 0, SEASON_ICON.size() - 1)
+	phase_icon.texture = PHASE_ICON[fase]
+	season_icon.texture = SEASON_ICON[est]
+	clock_label.text = "D%d · %s" % [
+		CalendarManager.current_day, CalendarManager.get_clock_string()]
+	season_label.text = SEASON_NAMES[est]
+	clock_label.tooltip_text = "Día %d · %s · %s · %s" % [
 		CalendarManager.current_day,
 		CalendarManager.get_clock_string(),
 		CalendarManager.get_phase_name(),
-		SEASON_NAMES[CalendarManager.current_season] if CalendarManager.current_season < SEASON_NAMES.size() else "—"
+		SEASON_NAMES[est],
 	]
-	daily_quest_label.text = "📋 " + DailyQuestManager.get_progress_text()
+	_recolocar_reloj()
+	# El texto de la misión se corta a 210 px con puntos suspensivos: hay frases
+	# ("Misión completada ✓ (próxima al amanecer)") que estiraban la píldora del
+	# reloj hasta un tercio de la pantalla. Entero, en el tooltip.
+	daily_quest_label.text = DailyQuestManager.get_progress_text()
+	daily_quest_label.tooltip_text = daily_quest_label.text
 	var q: Dictionary = DailyQuestManager.current_quest
 	if q.is_empty():
 		daily_quest_progress.value = 1.0
-		daily_quest_progress.modulate = Color(0.6, 1, 0.7, 0.7)
+		UIPalette.tinta_barra(daily_quest_progress, UIPalette.OK)
 	else:
 		var target: float = max(1, q.get("target", 1))
 		daily_quest_progress.value = clamp(DailyQuestManager.current_progress / target, 0.0, 1.0)
-		daily_quest_progress.modulate = Color(1, 0.92, 0.5, 0.9)
+		UIPalette.tinta_barra(daily_quest_progress, UIPalette.GOLD)
 
 
-func _on_demolish_pressed() -> void:
-	if BuildManager.is_demolish_active():
-		BuildManager.exit_demolish_mode()
-	else:
-		BuildManager.enter_demolish_mode()
-
-
-func _on_demolish_mode_changed(active: bool) -> void:
-	demolish_button.text = "Cancelar" if active else "Demoler"
-	demolish_button.modulate = Color(1, 0.5, 0.5, 1) if active else Color.WHITE
+## El reloj va centrado en pantalla, y solo se aparta si se fuese a pisar con el
+## grupo de la izquierda o con la fila de pedidos de la derecha. Centrarlo en el
+## hueco libre (como estaba) lo mandaba contra el borde derecho en cuanto no
+## había pedidos en cola.
+func _recolocar_reloj() -> void:
+	# El ClockBox se coloca a mano, así que nadie le ajusta el tamaño: sin esto
+	# conserva para siempre el ancho que traía la escena y el borde de la píldora
+	# queda a medio metro del texto.
+	clock_box.size = clock_box.get_combined_minimum_size()
+	var ancho: float = clock_box.size.x
+	var izq: float = research_chip.get_global_rect().end.x + 16.0
+	var der: float = research_tickets.get_global_rect().end.x
+	if research_tickets.get_child_count() > 0:
+		der = (research_tickets.get_child(0) as Control).global_position.x
+	der -= 16.0
+	var centro: float = (get_viewport().get_visible_rect().size.x - ancho) * 0.5
+	# Si el hueco no da ni para el reloj, mandan los de la izquierda: mejor
+	# descentrado que solapado.
+	clock_box.position.x = clampf(centro, izq, maxf(izq, der - ancho))
 
 
 func _on_reputation_changed(amount: int) -> void:
 	rep_label.text = "%s" % NumFormat.short(amount)
 
 
-func _on_shop_pressed() -> void:
-	UIManager.toggle(&"shop")
+## Botón de grupo: abre la pestaña donde lo dejaste, y si ya estás en alguna del
+## grupo, cierra. Así se comporta igual que los botones sueltos de antes.
+func _on_grupo_pressed(grupo: StringName) -> void:
+	if PanelTabs.grupo_de(UIManager.get_active_panel_name()) == grupo:
+		UIManager.close_active()
+		return
+	UIManager.open(PanelTabs.panel_de_entrada(grupo))
 
 
 func _refresh_all() -> void:
@@ -286,17 +373,19 @@ func _refresh_all() -> void:
 		NumFormat.short(InventoryManager.get_total_count()),
 		NumFormat.short(InventoryManager.max_capacity)
 	]
-	var order: OrderData = OrderManager.get_current_order()
-	if order == null:
-		order_label.text = "Order: —"
-		deliver_button.disabled = true
+	_on_reputation_changed(InventoryManager.reputation)
+	# Al cargar partida la investigación ya puede venir a medias: sin esto la
+	# línea arranca vacía hasta el siguiente tick de progreso.
+	var activa: ResearchData = ResearchManager.get_active()
+	if activa == null:
+		_pintar_investigacion("", 0.0)
 	else:
-		_on_order_generated(order)
+		_pintar_investigacion(activa.display_name,
+			ResearchManager.get_active_progress_percent())
 
 
 func _on_coins_changed(amount: int) -> void:
 	coins_label.text = "%s" % NumFormat.short(amount)
-	_refresh_deliver_button()
 
 
 func _on_item_changed(_item: ItemData, _qty: int) -> void:
@@ -304,73 +393,43 @@ func _on_item_changed(_item: ItemData, _qty: int) -> void:
 		NumFormat.short(InventoryManager.get_total_count()),
 		NumFormat.short(InventoryManager.max_capacity)
 	]
-	_refresh_deliver_button()
-
-
-func _on_order_generated(order: OrderData) -> void:
-	if order == null or order.requested_item == null:
-		order_label.text = "Order: —"
-		deliver_button.disabled = true
-		return
-	var stars: String = "★".repeat(order.tier)
-	order_label.text = "[%s] %d × %s (%s ⚜)" % [stars, order.requested_quantity, order.requested_item.display_name, NumFormat.short(order.coin_reward)]
-	# Color por tier
-	match order.tier:
-		1: order_label.modulate = Color.WHITE
-		2: order_label.modulate = Color(0.75, 0.95, 0.6, 1)
-		3: order_label.modulate = Color(0.6, 0.85, 1, 1)
-		4: order_label.modulate = Color(0.95, 0.7, 1, 1)
-		5: order_label.modulate = Color(1, 0.85, 0.4, 1)
-	_refresh_deliver_button()
-
-
-func _on_order_completed(_order: OrderData) -> void:
-	# queue_changed → _refresh_all mostrará la próxima orden activa.
-	# Aquí solo damos feedback visual breve si no quedan más.
-	if OrderManager.get_active_count() == 0:
-		order_label.text = "Order: ✓ entregada"
-		deliver_button.disabled = true
-
-
-func _refresh_deliver_button() -> void:
-	var order: OrderData = OrderManager.get_current_order()
-	if order == null or order.requested_item == null:
-		deliver_button.disabled = true
-		return
-	deliver_button.disabled = InventoryManager.get_item_count(order.requested_item) < order.requested_quantity
-
-
-func _on_deliver_pressed() -> void:
-	deliver_button.disabled = true  # evita doble click — _refresh_deliver_button lo reactiva si toca
-	OrderManager.try_complete_current()
 
 
 func _on_inventory_pressed() -> void:
 	UIManager.toggle(&"inventory")
 
 
-func _on_build_pressed() -> void:
-	UIManager.toggle(&"build")
-
-
-var _research_open: bool = false
-
-
-var _save_indicator: Label = null
+var _save_indicator: HBoxContainer = null
 
 
 func _on_game_saved(_slot: int) -> void:
-	# Indicador sutil "💾 Guardado" que aparece y se desvanece (sin toasts).
+	# Indicador sutil que aparece y se desvanece (sin toasts del sistema).
 	if _save_indicator == null:
-		_save_indicator = Label.new()
-		_save_indicator.text = "💾 Guardado"
-		_save_indicator.add_theme_font_size_override(&"font_size", 13)
+		_save_indicator = HBoxContainer.new()
+		_save_indicator.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_save_indicator.add_theme_constant_override(&"separation", 6)
+		_save_indicator.alignment = BoxContainer.ALIGNMENT_END
 		_save_indicator.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-		_save_indicator.offset_left = -140.0
-		_save_indicator.offset_top = 44.0
-		_save_indicator.offset_right = -12.0
-		_save_indicator.offset_bottom = 64.0
-		_save_indicator.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_save_indicator.offset_left = -180.0
+		_save_indicator.offset_top = 66.0
+		_save_indicator.offset_right = -24.0
+		_save_indicator.offset_bottom = 90.0
+		var ico := TextureRect.new()
+		ico.texture = preload("res://art/sprites/ui/glyph/save.png")
+		ico.custom_minimum_size = Vector2(18, 18)
+		ico.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ico.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_save_indicator.add_child(ico)
+		var txt := Label.new()
+		txt.text = "Guardado"
+		txt.add_theme_font_size_override(&"font_size", 13)
+		txt.add_theme_color_override(&"font_color", UIPalette.TEXT_DIM)
+		txt.add_theme_color_override(&"font_outline_color", UIPalette.INK)
+		txt.add_theme_constant_override(&"outline_size", 4)
+		txt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_save_indicator.add_child(txt)
 		$Root.add_child(_save_indicator)
 	_save_indicator.modulate = Color(1, 1, 1, 0)
 	var tw := create_tween()
@@ -379,44 +438,28 @@ func _on_game_saved(_slot: int) -> void:
 	tw.tween_property(_save_indicator, "modulate:a", 0.0, 0.5)
 
 
-func _toggle_research_scroll() -> void:
-	# Pergamino: cerrado = icono de rollo sellado; clic → se "desenrolla"
-	# verticalmente (scale.y) revelando los datos de investigación.
-	_research_open = not _research_open
-	if _research_open:
-		research_scroll_button.visible = false
-		research_box.visible = true
-		research_box.pivot_offset = Vector2(research_box.size.x * 0.5, research_box.size.y)
-		research_box.scale = Vector2(1.0, 0.08)
-		research_box.modulate = Color(1, 1, 1, 0.4)
-		var tw := create_tween().set_parallel(true)
-		tw.tween_property(research_box, "scale", Vector2.ONE, 0.32) \
-			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		tw.tween_property(research_box, "modulate", Color(1, 1, 1, 1), 0.25)
-	else:
-		research_box.pivot_offset = Vector2(research_box.size.x * 0.5, research_box.size.y)
-		var tw := create_tween()
-		tw.set_parallel(true)
-		tw.tween_property(research_box, "scale", Vector2(1.0, 0.08), 0.22) \
-			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-		tw.tween_property(research_box, "modulate", Color(1, 1, 1, 0.3), 0.22)
-		tw.chain().tween_callback(func():
-			research_box.visible = false
-			research_box.scale = Vector2.ONE
-			research_box.modulate = Color(1, 1, 1, 1)
-			research_scroll_button.visible = true)
-
-
 func _on_research_started(r: ResearchData) -> void:
-	research_label.text = "Investigación: %s" % r.display_name
-	research_progress.value = 0.0
+	_pintar_investigacion(r.display_name, 0.0)
 
 
 func _on_research_progress(r: ResearchData, percent: float) -> void:
-	research_label.text = "Investigación: %s (%d%%)" % [r.display_name, int(percent * 100)]
-	research_progress.value = percent * 100.0
+	_pintar_investigacion(r.display_name, percent)
 
 
 func _on_research_completed(_r: ResearchData) -> void:
-	research_label.text = "Investigación: ✓ completada"
-	research_progress.value = 100.0
+	_pintar_investigacion("", 1.0)
+
+
+## La línea solo se ve mientras hay algo en marcha: una barra vacía permanente
+## dentro del chip sería ruido fijo. El chip se queda siempre, con el icono
+## apagado cuando no hay nada, porque desde ahí se elige la siguiente.
+func _pintar_investigacion(nombre: String, fraccion: float) -> void:
+	var activa: bool = nombre != ""
+	research_line.visible = activa
+	research_line.value = fraccion * 100.0
+	research_chip.add_theme_color_override(&"icon_normal_color",
+		Color.WHITE if activa else UIPalette.TEXT_OFF)
+	if activa:
+		research_chip.tooltip_text = "Investigación: %s (%d%%)" % [nombre, int(fraccion * 100)]
+	else:
+		research_chip.tooltip_text = "Investigación: nada en marcha — clic para elegir"

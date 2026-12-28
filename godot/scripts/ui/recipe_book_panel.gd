@@ -43,7 +43,6 @@ const STATION_NAME: Dictionary = {
 @onready var prev_button: Button = $Margin/VBox/Footer/PrevButton
 @onready var next_button: Button = $Margin/VBox/Footer/NextButton
 @onready var page_label: Label = $Margin/VBox/Footer/PageLabel
-@onready var bookmark: PanelContainer = $Bookmark
 
 enum FilterMode { ALL, UNLOCKED, LOCKED }
 var _filter_mode: FilterMode = FilterMode.ALL
@@ -83,12 +82,10 @@ func _animate_open() -> void:
 	t.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	t.tween_property(self, "modulate:a", 1.0, 0.35)
 	t.tween_property(self, "scale", Vector2.ONE, 0.40)
-	# Wiggle del bookmark
-	if bookmark != null:
-		bookmark.rotation = -0.18
-		var bt := create_tween()
-		bt.set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
-		bt.tween_property(bookmark, "rotation", 0.0, 0.8)
+	# Aquí había un wiggle de la cinta marcapáginas. La cinta era hija directa
+	# de este PanelContainer, que estira a TODOS sus hijos, así que nunca fue una
+	# cinta: era un lavado carmesí sobre la tapa entera —y el wiggle giraba ese
+	# lavado—. Nodo y animación fuera.
 
 
 func _input(event: InputEvent) -> void:

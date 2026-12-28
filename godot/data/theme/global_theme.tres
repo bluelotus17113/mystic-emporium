@@ -1,82 +1,193 @@
-[gd_resource type="Theme" load_steps=15 format=3 uid="uid://ckbieeh5bdvuy"]
+[gd_resource type="Theme" load_steps=12 format=3 uid="uid://ckbieeh5bdvuy"]
+
+; Dirección «cristal oscuro»: violeta profundo semitransparente, acento dorado y
+; acento arcano. Antes esto eran nueve texturas de madera, cuero y pergamino; el
+; problema no era el gusto sino el contraste: los botones eran verde lima y
+; desaparecían sobre la hierba del Patio Natural, y el texto necesitaba contornos
+; negros de 3-4 px para leerse encima, que a 1280 px de ventana tapaban los
+; huecos de las cifras.
+;
+; Los colores están escritos a mano porque un .tres no puede leer constantes de
+; GDScript. La fuente de verdad es scripts/ui/ui_palette.gd: si cambias uno,
+; cambia el otro.
 
 [ext_resource type="FontFile" uid="uid://bjja0njf1xmbv" path="res://fonts/CozyUI.otf" id="1_font"]
-[ext_resource type="Texture2D" path="res://art/sprites/ui/theme/panel_wood.png" id="2_pw"]
-[ext_resource type="Texture2D" path="res://art/sprites/ui/theme/panel_leather.png" id="3_pl"]
-[ext_resource type="Texture2D" path="res://art/sprites/ui/theme/button_normal.png" id="4_bn"]
-[ext_resource type="Texture2D" path="res://art/sprites/ui/theme/button_hover.png" id="5_bh"]
-[ext_resource type="Texture2D" path="res://art/sprites/ui/theme/button_pressed.png" id="6_bp"]
-[ext_resource type="Texture2D" path="res://art/sprites/ui/theme/bar_bg.png" id="7_bb"]
-[ext_resource type="Texture2D" path="res://art/sprites/ui/theme/bar_fill.png" id="8_bf"]
 
-[sub_resource type="StyleBoxTexture" id="panel_main"]
-texture = ExtResource("2_pw")
-texture_margin_left = 16.0
-texture_margin_top = 16.0
-texture_margin_right = 16.0
-texture_margin_bottom = 16.0
-content_margin_left = 18.0
-content_margin_top = 16.0
-content_margin_right = 18.0
-content_margin_bottom = 16.0
+[sub_resource type="StyleBoxFlat" id="panel_main"]
+content_margin_left = 20.0
+content_margin_top = 18.0
+content_margin_right = 20.0
+content_margin_bottom = 18.0
+bg_color = Color(0.102, 0.078, 0.149, 0.96)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.478, 0.4, 0.62, 0.45)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+shadow_color = Color(0, 0, 0, 0.45)
+shadow_size = 20
+shadow_offset = Vector2(0, 7)
 
-[sub_resource type="StyleBoxTexture" id="panel_tooltip"]
-texture = ExtResource("3_pl")
-texture_margin_left = 8.0
-texture_margin_top = 8.0
-texture_margin_right = 8.0
-texture_margin_bottom = 8.0
-content_margin_left = 10.0
+[sub_resource type="StyleBoxFlat" id="panel_tooltip"]
+content_margin_left = 12.0
 content_margin_top = 8.0
-content_margin_right = 10.0
+content_margin_right = 12.0
 content_margin_bottom = 8.0
+bg_color = Color(0.078, 0.063, 0.106, 0.97)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.478, 0.4, 0.62, 0.4)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+shadow_color = Color(0, 0, 0, 0.5)
+shadow_size = 12
+shadow_offset = Vector2(0, 4)
 
-[sub_resource type="StyleBoxTexture" id="button_normal"]
-texture = ExtResource("4_bn")
-texture_margin_left = 8.0
-texture_margin_top = 8.0
-texture_margin_right = 8.0
-texture_margin_bottom = 8.0
-content_margin_left = 14.0
-content_margin_top = 8.0
-content_margin_right = 14.0
-content_margin_bottom = 8.0
-
-[sub_resource type="StyleBoxTexture" id="button_hover"]
-texture = ExtResource("5_bh")
-texture_margin_left = 8.0
-texture_margin_top = 8.0
-texture_margin_right = 8.0
-texture_margin_bottom = 8.0
-content_margin_left = 14.0
-content_margin_top = 8.0
-content_margin_right = 14.0
-content_margin_bottom = 8.0
-
-[sub_resource type="StyleBoxTexture" id="button_pressed"]
-texture = ExtResource("6_bp")
-texture_margin_left = 8.0
-texture_margin_top = 8.0
-texture_margin_right = 8.0
-texture_margin_bottom = 8.0
-content_margin_left = 14.0
+[sub_resource type="StyleBoxFlat" id="button_normal"]
+content_margin_left = 16.0
 content_margin_top = 9.0
-content_margin_right = 14.0
+content_margin_right = 16.0
+content_margin_bottom = 9.0
+bg_color = Color(0.188, 0.149, 0.259, 0.92)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.478, 0.4, 0.62, 0.35)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="button_hover"]
+content_margin_left = 16.0
+content_margin_top = 9.0
+content_margin_right = 16.0
+content_margin_bottom = 9.0
+bg_color = Color(0.251, 0.204, 0.337, 0.97)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.478, 0.4, 0.62, 0.65)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+; Pulsado hunde el contenido 1 px y enciende el borde en oro: el movimiento se
+; nota aunque el fondo apenas cambie.
+[sub_resource type="StyleBoxFlat" id="button_pressed"]
+content_margin_left = 16.0
+content_margin_top = 10.0
+content_margin_right = 16.0
+content_margin_bottom = 8.0
+bg_color = Color(0.141, 0.11, 0.2, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.965, 0.761, 0.416, 0.55)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="button_disabled"]
+content_margin_left = 16.0
+content_margin_top = 9.0
+content_margin_right = 16.0
+content_margin_bottom = 9.0
+bg_color = Color(0.141, 0.11, 0.2, 0.5)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.478, 0.4, 0.62, 0.15)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+; El foco de teclado antes era un StyleBoxEmpty: no se veía dónde estabas. Anillo
+; dorado sin relleno, para que se sume al fondo del estado que haya debajo.
+[sub_resource type="StyleBoxFlat" id="button_focus"]
+content_margin_left = 16.0
+content_margin_top = 9.0
+content_margin_right = 16.0
+content_margin_bottom = 9.0
+draw_center = false
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.965, 0.761, 0.416, 0.85)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="input_normal"]
+content_margin_left = 12.0
+content_margin_top = 7.0
+content_margin_right = 12.0
 content_margin_bottom = 7.0
+bg_color = Color(0.141, 0.11, 0.2, 0.95)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.478, 0.4, 0.62, 0.35)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
 
-[sub_resource type="StyleBoxTexture" id="progress_bg"]
-texture = ExtResource("7_bb")
-texture_margin_left = 6.0
-texture_margin_top = 6.0
-texture_margin_right = 6.0
-texture_margin_bottom = 6.0
+[sub_resource type="StyleBoxFlat" id="input_focus"]
+content_margin_left = 12.0
+content_margin_top = 7.0
+content_margin_right = 12.0
+content_margin_bottom = 7.0
+bg_color = Color(0.141, 0.11, 0.2, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.965, 0.761, 0.416, 0.8)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
 
-[sub_resource type="StyleBoxTexture" id="progress_fill"]
-texture = ExtResource("8_bf")
-texture_margin_left = 6.0
-texture_margin_top = 6.0
-texture_margin_right = 6.0
-texture_margin_bottom = 6.0
+[sub_resource type="StyleBoxFlat" id="progress_bg"]
+bg_color = Color(0.078, 0.063, 0.106, 0.85)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.478, 0.4, 0.62, 0.25)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
+
+; Relleno dorado por defecto. Las barras que significan otra cosa (paciencia a
+; punto de agotarse, misión cumplida) se recolorean con UIPalette.tinta_barra y
+; no con `modulate`: multiplicar verde sobre oro daba oliva.
+[sub_resource type="StyleBoxFlat" id="progress_fill"]
+bg_color = Color(0.965, 0.761, 0.416, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
 
 [sub_resource type="StyleBoxFlat" id="checkbox_bg"]
 content_margin_left = 6.0
@@ -85,42 +196,45 @@ content_margin_right = 6.0
 content_margin_bottom = 4.0
 bg_color = Color(0, 0, 0, 0)
 
-[sub_resource type="StyleBoxEmpty" id="focus_empty"]
-
 [resource]
 default_font = ExtResource("1_font")
 default_font_size = 18
-Button/colors/font_color = Color(0.95, 0.9, 0.78, 1)
-Button/colors/font_disabled_color = Color(0.62, 0.55, 0.45, 0.7)
-Button/colors/font_hover_color = Color(1, 0.97, 0.88, 1)
-Button/colors/font_outline_color = Color(0.16, 0.1, 0.06, 1)
-Button/colors/font_pressed_color = Color(0.88, 0.78, 0.6, 1)
-Button/constants/outline_size = 2
-Button/styles/disabled = SubResource("button_pressed")
-Button/styles/focus = SubResource("focus_empty")
+Button/colors/font_color = Color(0.933, 0.91, 0.965, 1)
+Button/colors/font_disabled_color = Color(0.435, 0.396, 0.537, 1)
+Button/colors/font_hover_color = Color(1, 0.988, 1, 1)
+Button/colors/font_pressed_color = Color(0.965, 0.761, 0.416, 1)
+Button/colors/font_focus_color = Color(1, 0.988, 1, 1)
+; Sin esto un botón deshabilitado apagaba el texto pero dejaba el icono a plena
+; luz, y parecía disponible.
+Button/colors/icon_disabled_color = Color(1, 1, 1, 0.4)
+Button/constants/outline_size = 0
+Button/constants/h_separation = 8
+Button/styles/disabled = SubResource("button_disabled")
+Button/styles/focus = SubResource("button_focus")
 Button/styles/hover = SubResource("button_hover")
 Button/styles/normal = SubResource("button_normal")
 Button/styles/pressed = SubResource("button_pressed")
-CheckBox/colors/font_color = Color(0.24, 0.16, 0.11, 1)
-CheckBox/colors/font_outline_color = Color(0.98, 0.95, 0.86, 1)
-CheckBox/constants/outline_size = 3
-CheckBox/colors/font_hover_color = Color(0.36, 0.24, 0.12, 1)
+CheckBox/colors/font_color = Color(0.933, 0.91, 0.965, 1)
+CheckBox/colors/font_hover_color = Color(1, 0.988, 1, 1)
+CheckBox/colors/font_pressed_color = Color(0.965, 0.761, 0.416, 1)
+CheckBox/constants/outline_size = 0
 CheckBox/styles/hover = SubResource("checkbox_bg")
 CheckBox/styles/normal = SubResource("checkbox_bg")
-Label/colors/font_color = Color(0.96, 0.92, 0.82, 1)
-Label/colors/font_outline_color = Color(0.13, 0.08, 0.05, 0.95)
-Label/constants/outline_size = 3
-LineEdit/colors/font_color = Color(0.95, 0.9, 0.78, 1)
-LineEdit/styles/focus = SubResource("panel_tooltip")
-LineEdit/styles/normal = SubResource("panel_tooltip")
+Label/colors/font_color = Color(0.933, 0.91, 0.965, 1)
+Label/constants/outline_size = 0
+LineEdit/colors/font_color = Color(0.933, 0.91, 0.965, 1)
+LineEdit/colors/font_placeholder_color = Color(0.435, 0.396, 0.537, 1)
+LineEdit/colors/caret_color = Color(0.965, 0.761, 0.416, 1)
+LineEdit/styles/focus = SubResource("input_focus")
+LineEdit/styles/normal = SubResource("input_normal")
 PanelContainer/styles/panel = SubResource("panel_main")
 Panel/styles/panel = SubResource("panel_main")
 PopupPanel/styles/panel = SubResource("panel_main")
 TooltipPanel/styles/panel = SubResource("panel_tooltip")
-TooltipLabel/colors/font_color = Color(0.96, 0.93, 0.85, 1)
-ProgressBar/colors/font_color = Color(0.24, 0.16, 0.11, 1)
-ProgressBar/colors/font_outline_color = Color(0.98, 0.95, 0.86, 1)
-ProgressBar/constants/outline_size = 3
+TooltipLabel/colors/font_color = Color(0.933, 0.91, 0.965, 1)
+TooltipLabel/constants/outline_size = 0
+ProgressBar/colors/font_color = Color(0.933, 0.91, 0.965, 1)
+ProgressBar/constants/outline_size = 0
 ProgressBar/styles/background = SubResource("progress_bg")
 ProgressBar/styles/fill = SubResource("progress_fill")
-RichTextLabel/colors/default_color = Color(0.96, 0.93, 0.85, 1)
+RichTextLabel/colors/default_color = Color(0.933, 0.91, 0.965, 1)

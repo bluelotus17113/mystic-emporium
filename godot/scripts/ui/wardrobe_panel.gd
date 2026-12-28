@@ -35,14 +35,18 @@ func _build_card(oid: StringName) -> Control:
 	btn.custom_minimum_size = Vector2(120, 130)
 	btn.disabled = not available
 	btn.tooltip_text = WardrobeManager.OUTFITS[oid] if available else "Aún no disponible"
+	# Igual que en el álbum: la ficha era crema y el texto de dentro no lleva
+	# color propio, así que con el tema nuevo salía blanco sobre blanco. El
+	# conjunto puesto se marca con el borde dorado, no con el fondo.
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.96, 0.91, 0.76, 1) if available else Color(0.82, 0.78, 0.68, 1)
-	sb.border_color = Color(0.95, 0.78, 0.35, 1) if current else Color(0.60, 0.42, 0.24, 1)
-	sb.set_border_width_all(4 if current else 2)
-	sb.set_corner_radius_all(6)
+	sb.bg_color = UIPalette.fondo(UIPalette.SURFACE, 0.95) if available \
+		else UIPalette.fondo(UIPalette.SURFACE_LO, 0.7)
+	sb.border_color = UIPalette.GOLD if current else UIPalette.borde(0.45)
+	sb.set_border_width_all(3 if current else 1)
+	sb.set_corner_radius_all(12)
 	btn.add_theme_stylebox_override(&"normal", sb)
 	var sbh := sb.duplicate()
-	sbh.bg_color = Color(1.0, 0.97, 0.86, 1)
+	sbh.bg_color = UIPalette.fondo(UIPalette.SURFACE_HI, 0.98)
 	btn.add_theme_stylebox_override(&"hover", sbh)
 	btn.add_theme_stylebox_override(&"pressed", sb)
 	btn.add_theme_stylebox_override(&"disabled", sb)

@@ -1,11 +1,15 @@
 extends PanelContainer
-## Panel con estadísticas globales y logros desbloqueados.
+## Panel "Progreso": cifras globales y logros. Absorbió al antiguo panel de
+## Logros —eran dos botones del HUD leyendo el MISMO StatsManager, que es donde
+## vive `ACHIEVEMENTS`— y se quedó con sus tarjetas, que se leen mucho mejor que
+## la lista de texto que tenía esta pestaña.
 
 const PANEL_NAME: StringName = &"stats"
 
 @onready var close_button: Button = $Margin/VBox/Header/CloseButton
-@onready var stats_list: VBoxContainer = $Margin/VBox/Tabs/Stats/StatsList
-@onready var ach_list: VBoxContainer = $Margin/VBox/Tabs/Achievements/AchList
+@onready var title_label: Label = $Margin/VBox/Header/Title
+@onready var stats_list: VBoxContainer = $Margin/VBox/Tabs/Cifras/StatsList
+@onready var ach_list: GridContainer = $Margin/VBox/Tabs/Logros/AchList
 
 const PRETTY_NAMES: Dictionary = {
 	"items_collected_total": "Items recolectados",
@@ -74,25 +78,59 @@ func _rebuild_achievements() -> void:
 	for child in ach_list.get_children():
 		child.queue_free()
 	for ach in StatsManager.ACHIEVEMENTS:
-		var unlocked: bool = StatsManager.is_achievement_unlocked(ach.id)
-		var row := HBoxContainer.new()
-		var icon := Label.new()
-		icon.text = "🏆" if unlocked else "·"
-		icon.modulate = Color(1, 0.85, 0.3, 1) if unlocked else Color(0.5, 0.5, 0.5, 1)
-		row.add_child(icon)
-		var label := Label.new()
-		label.text = ach.label
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		if not unlocked:
-			label.modulate = Color(0.6, 0.6, 0.6, 1)
-		row.add_child(label)
-		var progress := Label.new()
-		var current: int = StatsManager.get_stat(ach.stat)
-		var th: int = ach.threshold
-		progress.text = "%d / %d" % [min(current, th), th]
-		progress.modulate = Color(0.7, 0.85, 1, 1) if unlocked else Color(0.55, 0.55, 0.55, 1)
-		row.add_child(progress)
-		ach_list.add_child(row)
+		ach_list.add_child(_tarjeta_logro(ach))
+	var total: int = StatsManager.ACHIEVEMENTS.size()
+	var hechos: int = StatsManager.get_unlocked_achievements().size()
+	title_label.text = "🏅 Progreso · %d / %d logros" % [hechos, total]
+
+
+func _tarjeta_logro(ach: Dictionary) -> Control:
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(220, 76)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override(&"separation", 4)
+	card.add_child(v)
+
+	var hecho: bool = StatsManager.is_achievement_unlocked(ach.id)
+	var title := Label.new()
+	title.text = ("✅ " if hecho else "🔒 ") + ach.label
+	title.add_theme_font_size_override(&"font_size", 12)
+	title.modulate = Color(1, 0.92, 0.55, 1) if hecho else Color(0.7, 0.7, 0.8, 1)
+	v.add_child(title)
+
+	var actual: int = StatsManager.get_stat(ach.stat)
+	var meta: int = int(ach.threshold)
+	var barra := ProgressBar.new()
+	barra.max_value = meta
+	barra.value = min(actual, meta)
+	barra.show_percentage = false
+	barra.custom_minimum_size = Vector2(0, 8)
+	v.add_child(barra)
+
+	var fila := HBoxContainer.new()
+	fila.alignment = BoxContainer.ALIGNMENT_BEGIN
+	v.add_child(fila)
+
+	var cuenta := Label.new()
+	cuenta.text = "%d / %d" % [min(actual, meta), meta]
+	cuenta.add_theme_font_size_override(&"font_size", 10)
+	cuenta.modulate = Color(0.85, 0.85, 0.95, 1)
+	cuenta.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fila.add_child(cuenta)
+
+	var premio := Label.new()
+	var coins: int = ach.get("coins", 0)
+	var stars: int = ach.get("stars", 0)
+	var trozos: PackedStringArray = []
+	if coins > 0:
+		trozos.append("%d⚜" % coins)
+	if stars > 0:
+		trozos.append("%d★" % stars)
+	premio.text = " · ".join(trozos) if not trozos.is_empty() else ""
+	premio.add_theme_font_size_override(&"font_size", 10)
+	premio.modulate = Color(1, 0.85, 0.4, 1) if hecho else Color(0.7, 0.6, 0.4, 1)
+	fila.add_child(premio)
+	return card
 
 
 func _format_duration(seconds: int) -> String:

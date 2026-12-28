@@ -67,6 +67,10 @@ func get_active_panel_name() -> StringName:
 	return _active_panel_name
 
 
+func get_panel(panel_name: StringName) -> Control:
+	return _panels.get(panel_name)
+
+
 ## ---------- Animaciones cozy reutilizables ----------
 
 func animate_open(target: Control) -> void:

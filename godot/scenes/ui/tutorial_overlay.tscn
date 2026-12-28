@@ -3,12 +3,12 @@
 [ext_resource type="Script" path="res://scripts/ui/tutorial_overlay.gd" id="1_to"]
 
 [sub_resource type="StyleBoxFlat" id="SBF_tut_panel"]
-bg_color = Color(0.17, 0.12, 0.08, 0.97)
+bg_color = Color(0.102, 0.078, 0.149, 0.97)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 2
-border_color = Color(0.95, 0.78, 0.35, 0.95)
+border_color = Color(0.965, 0.761, 0.416, 0.55)
 corner_radius_top_left = 14
 corner_radius_top_right = 14
 corner_radius_bottom_right = 14
@@ -19,12 +19,12 @@ shadow_offset = Vector2(0, 4)
 anti_aliasing = true
 
 [sub_resource type="StyleBoxFlat" id="SBF_tut_btn"]
-bg_color = Color(0.78, 0.55, 0.25, 1)
+bg_color = Color(0.965, 0.761, 0.416, 0.95)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 2
-border_color = Color(1, 0.92, 0.55, 1)
+border_color = Color(1, 0.87, 0.6, 1)
 corner_radius_top_left = 8
 corner_radius_top_right = 8
 corner_radius_bottom_right = 8
@@ -121,7 +121,7 @@ layout_mode = 2
 text = "✦ Empezar"
 visible = false
 theme_override_font_sizes/font_size = 14
-theme_override_colors/font_color = Color(1, 0.98, 0.85, 1)
+theme_override_colors/font_color = Color(0.141, 0.102, 0.063, 1)
 theme_override_colors/font_hover_color = Color(1, 1, 0.9, 1)
 theme_override_styles/normal = SubResource("SBF_tut_btn")
 theme_override_styles/hover = SubResource("SBF_tut_btn")

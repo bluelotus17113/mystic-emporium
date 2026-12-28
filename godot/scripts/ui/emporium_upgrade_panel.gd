@@ -75,6 +75,9 @@ func _ready() -> void:
 		if visible:
 			_build())
 	EmporiumUpgradeManager.upgrades_changed.connect(_build)
+	ZoneExpansionManager.natural_level_changed.connect(func(_l: int):
+		if visible:
+			_refrescar_patio())
 	InventoryManager.coins_changed.connect(func(_a: int):
 		if visible:
 			_refresh_affordability())
@@ -86,9 +89,86 @@ func _build() -> void:
 	for c in _rows_box.get_children():
 		c.queue_free()
 	_rows.clear()
+	_rows_box.add_child(_fila_patio())
 	for u in EmporiumUpgradeManager.UPGRADES:
 		_rows_box.add_child(_make_row(u))
 	_refresh_affordability()
+
+
+## Expandir el Patio Natural. Vivía como botón fijo del HUD, donde al llegar al
+## tope se quedaba puesto diciendo "Patio máximo" para siempre. Es una compra
+## como las demás, así que su sitio es esta lista.
+var _patio: Dictionary = {}
+
+
+func _fila_patio() -> Control:
+	var row := PanelContainer.new()
+	var rb := StyleBoxFlat.new()
+	rb.bg_color = Color(0.18, 0.24, 0.18, 0.9)
+	rb.set_corner_radius_all(7)
+	rb.set_content_margin_all(9)
+	row.add_theme_stylebox_override(&"panel", rb)
+
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override(&"separation", 10)
+	row.add_child(hb)
+
+	var icon := Label.new()
+	icon.text = "🌳"
+	icon.add_theme_font_size_override(&"font_size", 30)
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hb.add_child(icon)
+
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.add_theme_constant_override(&"separation", 1)
+	hb.add_child(info)
+	var head := Label.new()
+	head.add_theme_font_size_override(&"font_size", 15)
+	info.add_child(head)
+	var desc := Label.new()
+	desc.text = "Más terreno para huertos, generadores y torretas."
+	desc.add_theme_font_size_override(&"font_size", 12)
+	desc.modulate = Color(1, 1, 1, 0.78)
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.custom_minimum_size = Vector2(230, 0)
+	info.add_child(desc)
+
+	var right := VBoxContainer.new()
+	right.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	right.alignment = BoxContainer.ALIGNMENT_CENTER
+	hb.add_child(right)
+	var cost_lbl := Label.new()
+	cost_lbl.add_theme_font_size_override(&"font_size", 13)
+	cost_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	right.add_child(cost_lbl)
+	var buy := Button.new()
+	buy.custom_minimum_size = Vector2(96, 0)
+	buy.pressed.connect(func(): ZoneExpansionManager.expand_natural())
+	right.add_child(buy)
+
+	_patio = {"head": head, "cost": cost_lbl, "buy": buy}
+	return row
+
+
+func _refrescar_patio() -> void:
+	if _patio.is_empty() or not is_instance_valid(_patio["buy"]):
+		return
+	var lvl: int = ZoneExpansionManager.natural_level
+	var tope: int = ZoneExpansionManager.NATURAL_LEVELS.size() - 1
+	_patio["head"].text = "Patio Natural   Nv %d/%d" % [lvl, tope]
+	if ZoneExpansionManager.is_max_level():
+		_patio["cost"].text = "MÁX"
+		_patio["cost"].modulate = Color(0.6, 0.9, 0.6)
+		_patio["buy"].text = "✓"
+		_patio["buy"].disabled = true
+		return
+	var cost: int = ZoneExpansionManager.get_next_cost()
+	var puede: bool = ZoneExpansionManager.can_expand()
+	_patio["cost"].text = "%d ⚜" % cost
+	_patio["cost"].modulate = Color(1.0, 0.9, 0.5) if puede else Color(0.9, 0.5, 0.5)
+	_patio["buy"].text = "→ %s" % String(ZoneExpansionManager.NATURAL_LEVELS[lvl + 1].label)
+	_patio["buy"].disabled = not puede
 
 
 func _make_row(u: Dictionary) -> Control:
@@ -156,6 +236,7 @@ func _make_row(u: Dictionary) -> Control:
 
 ## Actualiza coste/estado de los botones sin reconstruir (barato en cada moneda).
 func _refresh_affordability() -> void:
+	_refrescar_patio()
 	for id in _rows:
 		var buy: Button = _rows[id]["buy"]
 		var cost_lbl: Label = _rows[id]["cost"]
