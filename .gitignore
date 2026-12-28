@@ -26,3 +26,15 @@ Thumbs.db
 # Aseprite working files (keep .png exports, ignore source if too large)
 # *.aseprite
 staging_arte/
+
+# Python
+__pycache__/
+*.pyc
+
+# Ajustes locales de Claude Code (los agentes de .claude/agents sí se versionan)
+.claude/settings.local.json
+
+# Hojas de comparación y bocetos sueltos en la raíz
+/COMPARATIVA_*.png
+/MOCKUP_*.png
+/ILUSTRACION_*.png
