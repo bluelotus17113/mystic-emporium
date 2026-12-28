@@ -222,10 +222,7 @@ func _build_entry(recipe: RecipeData) -> Control:
 	sb.border_width_top = 1
 	sb.border_width_right = 1
 	sb.border_width_bottom = 2
-	sb.corner_radius_top_left = 4
-	sb.corner_radius_top_right = 4
-	sb.corner_radius_bottom_right = 4
-	sb.corner_radius_bottom_left = 4
+	UIPalette.pixelar(sb)
 	sb.content_margin_left = 10
 	sb.content_margin_top = 8
 	sb.content_margin_right = 10

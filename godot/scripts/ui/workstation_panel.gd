@@ -353,9 +353,7 @@ func _apply_theme(t: GameEnums.StationType) -> void:
 	panel_sb.bg_color = th.bg
 	panel_sb.border_color = th.border
 	panel_sb.set_border_width_all(3)
-	panel_sb.set_corner_radius_all(8)
-	panel_sb.shadow_color = Color(th.border.r, th.border.g, th.border.b, 0.35)
-	panel_sb.shadow_size = 12
+	UIPalette.pixelar(panel_sb)
 	add_theme_stylebox_override(&"panel", panel_sb)
 
 	# Título y nivel
@@ -365,7 +363,7 @@ func _apply_theme(t: GameEnums.StationType) -> void:
 	# CraftBar fill
 	var bar_fill := StyleBoxFlat.new()
 	bar_fill.bg_color = th.bar_fill
-	bar_fill.set_corner_radius_all(5)
+	UIPalette.pixelar(bar_fill)
 	craft_bar.add_theme_stylebox_override(&"fill", bar_fill)
 
 	# Upgrade button
@@ -373,12 +371,12 @@ func _apply_theme(t: GameEnums.StationType) -> void:
 	btn_normal.bg_color = th.btn_normal
 	btn_normal.border_color = th.border
 	btn_normal.set_border_width_all(1)
-	btn_normal.set_corner_radius_all(4)
+	UIPalette.pixelar(btn_normal)
 	var btn_hover := StyleBoxFlat.new()
 	btn_hover.bg_color = th.btn_hover
 	btn_hover.border_color = th.border
 	btn_hover.set_border_width_all(1)
-	btn_hover.set_corner_radius_all(4)
+	UIPalette.pixelar(btn_hover)
 	upgrade_button.add_theme_stylebox_override(&"normal", btn_normal)
 	upgrade_button.add_theme_stylebox_override(&"hover", btn_hover)
 	upgrade_button.add_theme_stylebox_override(&"pressed", btn_normal)

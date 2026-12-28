@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Los cinco iconos de la barra de acciones, dibujados nativos a 48×48.
+"""SUSTITUIDO por tools/ui/generar.py; si se ejecuta, pisa los iconos nuevos.
+
+Los cinco iconos de la barra de acciones, dibujados nativos a 48×48.
 
 Antes eran los iconos de 24×24 del juego ampliados ×2: no había detalle que
 enseñar, solo píxeles el doble de grandes. Aquí se dibujan directamente a 48, que

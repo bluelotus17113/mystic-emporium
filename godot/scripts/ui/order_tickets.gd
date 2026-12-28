@@ -8,8 +8,8 @@ extends HBoxContainer
 ## llamaba a `find_deliverable_order_index()`, que entrega el de más tier.
 
 const MAX_VISIBLE: int = 5
-const LADO: Vector2 = Vector2(64, 46)
-const ICONO: int = 26
+const LADO: Vector2 = Vector2(78, 48)
+const ICONO: int = 32
 
 ## Cada cuánto se repinta la barrita de paciencia. No hace falta a 60 Hz.
 const REFRESCO: float = 0.2
@@ -89,7 +89,7 @@ func _rebuild() -> void:
 			_mas = Button.new()
 			_mas.custom_minimum_size = Vector2(38, LADO.y)
 			_mas.focus_mode = Control.FOCUS_NONE
-			_mas.add_theme_font_size_override(&"font_size", 13)
+			UIPalette.fuente(_mas)
 			_mas.pressed.connect(func(): UIManager.toggle(&"orders"))
 			add_child(_mas)
 		_mas.text = "+%d" % resto
@@ -132,25 +132,25 @@ func _ticket(entry) -> Button:
 	var cant := Label.new()
 	cant.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cant.text = "×%d" % entry.data.requested_quantity
-	cant.add_theme_font_size_override(&"font_size", 12)
+	UIPalette.fuente(cant)
 	cant.add_theme_color_override(&"font_color", UIPalette.TEXT)
 	# Este contorno sí hace falta y es fino: la cifra cae encima del sprite del
 	# item, no sobre el fondo del ticket.
 	cant.add_theme_color_override(&"font_outline_color", UIPalette.INK)
-	cant.add_theme_constant_override(&"outline_size", 3)
+	cant.add_theme_constant_override(&"outline_size", 4)
 	cant.size_flags_vertical = Control.SIZE_SHRINK_END
 	fila.add_child(cant)
 
 	var paciencia := ProgressBar.new()
 	paciencia.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	paciencia.custom_minimum_size = Vector2(0, 4)
+	paciencia.custom_minimum_size = Vector2(0, 6)
 	paciencia.max_value = 1.0
 	paciencia.step = 0.01
 	paciencia.value = 1.0
 	paciencia.show_percentage = false
 	var vacia := StyleBoxFlat.new()
 	vacia.bg_color = UIPalette.fondo(UIPalette.INK, 0.7)
-	vacia.set_corner_radius_all(2)
+	UIPalette.pixelar(vacia)
 	paciencia.add_theme_stylebox_override(&"background", vacia)
 	v.add_child(paciencia)
 
@@ -213,8 +213,8 @@ func _pintar(b: Button, borde: Color) -> void:
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = fondo
 		sb.border_color = borde
-		sb.set_border_width_all(2)
-		sb.set_corner_radius_all(10)
+		sb.set_border_width_all(3)
+		UIPalette.pixelar(sb)
 		sb.set_content_margin_all(3)
 		return sb
 	b.add_theme_stylebox_override(&"normal", mk.call(UIPalette.fondo(UIPalette.SURFACE, 0.9)))

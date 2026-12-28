@@ -2,15 +2,12 @@ class_name UIPalette
 extends RefCounted
 ## Los colores de la interfaz, en un solo sitio.
 ##
-## Dirección «cristal oscuro»: fondo violeta profundo semitransparente, un acento
-## dorado y otro arcano. Sustituye a la madera, el cuero y el pergamino, que se
-## fundían con el suelo del Patio Natural y obligaban a poner contornos negros
-## gruesos sobre el texto para que se leyera algo.
+## Pixel art sobre violeta profundo, con un acento dorado y otro arcano: el
+## violeta contrasta con cualquier suelo del juego. Los marcos, glifos y la fuente
+## salen de `tools/ui/generar.py`; un punto de interfaz son 3 unidades.
 ##
-## El tema de `data/theme/global_theme.tres` sale de aquí y hay que mantenerlos a
-## la par: un .tres no puede leer constantes de GDScript, así que los valores
-## están escritos a mano allí. Los estilos que se construyen por código
-## (order_tickets, panel_tabs, los chips de automatización) sí usan estas.
+## El tema de `data/theme/global_theme.tres` usa esos marcos y repite a mano los
+## colores de texto: un .tres no puede leer constantes de GDScript.
 
 ## Fondos, del más hundido al más elevado.
 const INK: Color = Color("14101b")        ## Detrás de todo: modales, veladuras.
@@ -68,3 +65,37 @@ static func tinta_barra(bar: ProgressBar, c: Color) -> void:
 		propio.set_meta(&"tintable", true)
 		bar.add_theme_stylebox_override(&"fill", propio)
 	propio.bg_color = c
+
+
+## Fuente del HUD: solo mayúsculas, trazo de un punto. Los cuerpos válidos son
+## múltiplos de 30 (un punto = 3 unidades); a otro cuerpo los puntos bailan.
+const PIXEL: FontFile = preload("res://fonts/EmporioPixel.ttf")
+const CUERPO_PIXEL: int = 30
+
+
+static func fuente(c: Control, veces: int = 1) -> void:
+	c.add_theme_font_override(&"font", PIXEL)
+	c.add_theme_font_size_override(&"font_size", CUERPO_PIXEL * veces)
+
+
+## Marco de 9 trozos de art/sprites/ui/pixel/. `mx` y `my` son el aire interior.
+static func marco(nombre: String, mx: float = 12.0, my: float = 6.0) -> StyleBoxTexture:
+	var sb := StyleBoxTexture.new()
+	sb.texture = load("res://art/sprites/ui/pixel/%s.png" % nombre)
+	sb.set_texture_margin_all(12.0)
+	sb.content_margin_left = mx
+	sb.content_margin_right = mx
+	sb.content_margin_top = my
+	sb.content_margin_bottom = my
+	return sb
+
+
+## Para estilos cuyo color cambia en marcha: esquina de un punto, sin suavizar.
+static func pixelar(sb: StyleBoxFlat) -> void:
+	sb.set_corner_radius_all(3)
+	sb.corner_detail = 1
+	sb.anti_aliasing = false
+	sb.shadow_size = 0
+	for lado in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		if sb.get_border_width(lado) > 0:
+			sb.set_border_width(lado, 3)

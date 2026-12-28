@@ -254,7 +254,7 @@ func _state_icon(state: StringName) -> String:
 func _card_style(state: StringName) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.15, 0.12, 0.20, 0.97)
-	sb.set_corner_radius_all(10)
+	UIPalette.pixelar(sb)
 	sb.set_border_width_all(2)
 	match state:
 		&"completed":

@@ -9,13 +9,15 @@ border_width_top = 2
 border_width_right = 2
 border_width_bottom = 3
 border_color = Color(0.965, 0.761, 0.416, 0.7)
-corner_radius_top_left = 20
-corner_radius_top_right = 20
-corner_radius_bottom_right = 20
-corner_radius_bottom_left = 20
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
 shadow_color = Color(1, 0.85, 0.45, 0.6)
-shadow_size = 16
+shadow_size = 0
 anti_aliasing = true
+corner_detail = 1
+anti_aliasing = false
 
 [node name="EndingOverlay" type="CanvasLayer"]
 layer = 50

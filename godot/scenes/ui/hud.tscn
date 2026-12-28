@@ -1,4 +1,4 @@
-[gd_scene load_steps=36 format=3 uid="uid://b5j8r7n9m1a07"]
+[gd_scene load_steps=48 format=3 uid="uid://b5j8r7n9m1a07"]
 
 [ext_resource type="Script" path="res://scripts/ui/hud.gd" id="1_hud"]
 [ext_resource type="Script" path="res://scripts/ui/order_tickets.gd" id="2_tickets"]
@@ -19,86 +19,72 @@
 [ext_resource type="Texture2D" path="res://art/sprites/ui/big/orders.png" id="b_ord"]
 [ext_resource type="Texture2D" path="res://art/sprites/ui/big/archive.png" id="b_arc"]
 [ext_resource type="Texture2D" path="res://art/sprites/ui/big/siege.png" id="b_sie"]
+[ext_resource type="Texture2D" path="res://art/sprites/ui/pixel/chip.png" id="px_chip"]
+[ext_resource type="Texture2D" path="res://art/sprites/ui/pixel/chip_hover.png" id="px_chip_hover"]
+[ext_resource type="Texture2D" path="res://art/sprites/ui/pixel/chip_pressed.png" id="px_chip_pressed"]
+[ext_resource type="Texture2D" path="res://art/sprites/ui/pixel/seg_hover.png" id="px_seg_hover"]
+[ext_resource type="Texture2D" path="res://art/sprites/ui/pixel/seg_pressed.png" id="px_seg_pressed"]
+[ext_resource type="Texture2D" path="res://art/sprites/ui/pixel/bandeja.png" id="px_bandeja"]
+[ext_resource type="Texture2D" path="res://art/sprites/ui/pixel/boton.png" id="px_boton"]
+[ext_resource type="Texture2D" path="res://art/sprites/ui/pixel/boton_hover.png" id="px_boton_hover"]
+[ext_resource type="Texture2D" path="res://art/sprites/ui/pixel/boton_pressed.png" id="px_boton_pressed"]
+[ext_resource type="Texture2D" path="res://art/sprites/ui/pixel/boton_disabled.png" id="px_boton_disabled"]
+[ext_resource type="FontFile" path="res://fonts/EmporioPixel.ttf" id="f_pixel"]
 
-[sub_resource type="StyleBoxFlat" id="SBF_chip"]
+[sub_resource type="StyleBoxTexture" id="SBF_chip"]
 content_margin_left = 12.0
 content_margin_top = 6.0
 content_margin_right = 12.0
 content_margin_bottom = 6.0
-bg_color = Color(0.188, 0.149, 0.259, 0.88)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.478, 0.4, 0.62, 0.5)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
+texture = ExtResource("px_chip")
+texture_margin_left = 12.0
+texture_margin_top = 12.0
+texture_margin_right = 12.0
+texture_margin_bottom = 12.0
 
-[sub_resource type="StyleBoxFlat" id="SBF_chip_hover"]
+[sub_resource type="StyleBoxTexture" id="SBF_chip_hover"]
 content_margin_left = 12.0
 content_margin_top = 6.0
 content_margin_right = 12.0
 content_margin_bottom = 6.0
-bg_color = Color(0.251, 0.204, 0.337, 0.96)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.478, 0.4, 0.62, 0.8)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
+texture = ExtResource("px_chip_hover")
+texture_margin_left = 12.0
+texture_margin_top = 12.0
+texture_margin_right = 12.0
+texture_margin_bottom = 12.0
 
-[sub_resource type="StyleBoxFlat" id="SBF_chip_pressed"]
+[sub_resource type="StyleBoxTexture" id="SBF_chip_pressed"]
 content_margin_left = 12.0
 content_margin_top = 6.0
 content_margin_right = 12.0
 content_margin_bottom = 6.0
-bg_color = Color(0.141, 0.11, 0.2, 0.96)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.965, 0.761, 0.416, 0.7)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
+texture = ExtResource("px_chip_pressed")
+texture_margin_left = 12.0
+texture_margin_top = 12.0
+texture_margin_right = 12.0
+texture_margin_bottom = 12.0
 
-[sub_resource type="StyleBoxFlat" id="SBF_group"]
+[sub_resource type="StyleBoxTexture" id="SBF_group"]
 content_margin_left = 12.0
-content_margin_top = 5.0
-content_margin_right = 12.0
-content_margin_bottom = 5.0
-bg_color = Color(0.188, 0.149, 0.259, 0.88)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.478, 0.4, 0.62, 0.5)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
+content_margin_top = 6.0
+content_margin_right = 15.0
+content_margin_bottom = 6.0
+texture = ExtResource("px_chip")
+texture_margin_left = 12.0
+texture_margin_top = 12.0
+texture_margin_right = 12.0
+texture_margin_bottom = 12.0
 
-[sub_resource type="StyleBoxFlat" id="SBF_group_tight"]
-content_margin_left = 5.0
-content_margin_top = 5.0
-content_margin_right = 5.0
-content_margin_bottom = 5.0
-bg_color = Color(0.188, 0.149, 0.259, 0.88)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.478, 0.4, 0.62, 0.5)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
+[sub_resource type="StyleBoxTexture" id="SBF_group_tight"]
+content_margin_left = 6.0
+content_margin_top = 6.0
+content_margin_right = 6.0
+content_margin_bottom = 6.0
+texture = ExtResource("px_chip")
+texture_margin_left = 12.0
+texture_margin_top = 12.0
+texture_margin_right = 12.0
+texture_margin_bottom = 12.0
 
 [sub_resource type="StyleBoxEmpty" id="SBE_seg"]
 content_margin_left = 2.0
@@ -106,139 +92,90 @@ content_margin_top = 2.0
 content_margin_right = 2.0
 content_margin_bottom = 2.0
 
-[sub_resource type="StyleBoxFlat" id="SBF_seg_hover"]
-content_margin_left = 2.0
-content_margin_top = 2.0
-content_margin_right = 2.0
-content_margin_bottom = 2.0
-bg_color = Color(0.353, 0.294, 0.463, 0.95)
-corner_radius_top_left = 8
-corner_radius_top_right = 8
-corner_radius_bottom_right = 8
-corner_radius_bottom_left = 8
+[sub_resource type="StyleBoxTexture" id="SBF_seg_hover"]
+content_margin_left = 3.0
+content_margin_top = 3.0
+content_margin_right = 3.0
+content_margin_bottom = 3.0
+texture = ExtResource("px_seg_hover")
+texture_margin_left = 12.0
+texture_margin_top = 12.0
+texture_margin_right = 12.0
+texture_margin_bottom = 12.0
 
-[sub_resource type="StyleBoxFlat" id="SBF_seg_pressed"]
-content_margin_left = 2.0
-content_margin_top = 2.0
-content_margin_right = 2.0
-content_margin_bottom = 2.0
-bg_color = Color(0.965, 0.761, 0.416, 0.22)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.965, 0.761, 0.416, 0.75)
-corner_radius_top_left = 8
-corner_radius_top_right = 8
-corner_radius_bottom_right = 8
-corner_radius_bottom_left = 8
+[sub_resource type="StyleBoxTexture" id="SBF_seg_pressed"]
+content_margin_left = 3.0
+content_margin_top = 3.0
+content_margin_right = 3.0
+content_margin_bottom = 3.0
+texture = ExtResource("px_seg_pressed")
+texture_margin_left = 12.0
+texture_margin_top = 12.0
+texture_margin_right = 12.0
+texture_margin_bottom = 12.0
 
-[sub_resource type="StyleBoxFlat" id="SBF_tray"]
-bg_color = Color(0.102, 0.078, 0.149, 0.9)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.478, 0.4, 0.62, 0.4)
-corner_radius_top_left = 18
-corner_radius_top_right = 18
-corner_radius_bottom_right = 18
-corner_radius_bottom_left = 18
-shadow_color = Color(0, 0, 0, 0.5)
-shadow_size = 22
-shadow_offset = Vector2(0, 8)
+[sub_resource type="StyleBoxTexture" id="SBF_tray"]
+texture = ExtResource("px_bandeja")
+texture_margin_left = 18.0
+texture_margin_top = 18.0
+texture_margin_right = 18.0
+texture_margin_bottom = 18.0
 
-[sub_resource type="StyleBoxFlat" id="SBF_action"]
-content_margin_left = 8.0
-content_margin_top = 8.0
-content_margin_right = 8.0
-content_margin_bottom = 6.0
-bg_color = Color(0.188, 0.149, 0.259, 0.92)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.478, 0.4, 0.62, 0.35)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
-
-[sub_resource type="StyleBoxFlat" id="SBF_action_hover"]
-content_margin_left = 8.0
-content_margin_top = 8.0
-content_margin_right = 8.0
-content_margin_bottom = 6.0
-bg_color = Color(0.251, 0.204, 0.337, 0.98)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.965, 0.761, 0.416, 0.55)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
-
-[sub_resource type="StyleBoxFlat" id="SBF_action_pressed"]
-content_margin_left = 8.0
+[sub_resource type="StyleBoxTexture" id="SBF_action"]
+content_margin_left = 9.0
 content_margin_top = 9.0
-content_margin_right = 8.0
-content_margin_bottom = 5.0
-bg_color = Color(0.141, 0.11, 0.2, 1)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.965, 0.761, 0.416, 0.85)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
+content_margin_right = 9.0
+content_margin_bottom = 12.0
+texture = ExtResource("px_boton")
+texture_margin_left = 12.0
+texture_margin_top = 12.0
+texture_margin_right = 12.0
+texture_margin_bottom = 12.0
 
-[sub_resource type="StyleBoxFlat" id="SBF_action_disabled"]
-content_margin_left = 8.0
-content_margin_top = 8.0
-content_margin_right = 8.0
-content_margin_bottom = 6.0
-bg_color = Color(0.141, 0.11, 0.2, 0.7)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.478, 0.4, 0.62, 0.28)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
+[sub_resource type="StyleBoxTexture" id="SBF_action_hover"]
+content_margin_left = 9.0
+content_margin_top = 9.0
+content_margin_right = 9.0
+content_margin_bottom = 12.0
+texture = ExtResource("px_boton_hover")
+texture_margin_left = 12.0
+texture_margin_top = 12.0
+texture_margin_right = 12.0
+texture_margin_bottom = 12.0
+
+[sub_resource type="StyleBoxTexture" id="SBF_action_pressed"]
+content_margin_left = 9.0
+content_margin_top = 12.0
+content_margin_right = 9.0
+content_margin_bottom = 9.0
+texture = ExtResource("px_boton_pressed")
+texture_margin_left = 12.0
+texture_margin_top = 12.0
+texture_margin_right = 12.0
+texture_margin_bottom = 12.0
+
+[sub_resource type="StyleBoxTexture" id="SBF_action_disabled"]
+content_margin_left = 9.0
+content_margin_top = 9.0
+content_margin_right = 9.0
+content_margin_bottom = 12.0
+texture = ExtResource("px_boton_disabled")
+texture_margin_left = 12.0
+texture_margin_top = 12.0
+texture_margin_right = 12.0
+texture_margin_bottom = 12.0
 
 [sub_resource type="StyleBoxFlat" id="SBF_quest_bg"]
 bg_color = Color(0.078, 0.063, 0.106, 0.9)
-corner_radius_top_left = 3
-corner_radius_top_right = 3
-corner_radius_bottom_right = 3
-corner_radius_bottom_left = 3
 
 [sub_resource type="StyleBoxFlat" id="SBF_quest_fill"]
 bg_color = Color(0.965, 0.761, 0.416, 1)
-corner_radius_top_left = 3
-corner_radius_top_right = 3
-corner_radius_bottom_right = 3
-corner_radius_bottom_left = 3
 
 [sub_resource type="StyleBoxFlat" id="SBF_line_bg"]
 bg_color = Color(0.078, 0.063, 0.106, 0.75)
-corner_radius_top_left = 2
-corner_radius_top_right = 2
-corner_radius_bottom_right = 2
-corner_radius_bottom_left = 2
 
 [sub_resource type="StyleBoxFlat" id="SBF_line_fill"]
 bg_color = Color(0.659, 0.549, 1, 1)
-corner_radius_top_left = 2
-corner_radius_top_right = 2
-corner_radius_bottom_right = 2
-corner_radius_bottom_left = 2
 
 [node name="HUD" type="CanvasLayer"]
 script = ExtResource("1_hud")
@@ -268,9 +205,9 @@ layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0
 offset_left = 24.0
-offset_top = 14.0
+offset_top = 15.0
 offset_right = -24.0
-offset_bottom = 58.0
+offset_bottom = 63.0
 grow_horizontal = 2
 theme_override_constants/separation = 10
 mouse_filter = 2
@@ -281,7 +218,8 @@ tooltip_text = "Automatización"
 text = "0/5"
 texture_filter = 1
 icon = ExtResource("g_auto")
-theme_override_font_sizes/font_size = 20
+theme_override_fonts/font = ExtResource("f_pixel")
+theme_override_font_sizes/font_size = 30
 theme_override_colors/font_color = Color(0.933, 0.91, 0.965, 1)
 theme_override_styles/normal = SubResource("SBF_chip")
 theme_override_styles/hover = SubResource("SBF_chip_hover")
@@ -297,7 +235,7 @@ layout_mode = 2
 theme_override_constants/separation = 2
 
 [node name="PrevZoneButton" type="Button" parent="Root/TopBar/ZoneSwitcher/Seg"]
-custom_minimum_size = Vector2(38, 34)
+custom_minimum_size = Vector2(42, 36)
 layout_mode = 2
 tooltip_text = "Zona anterior"
 texture_filter = 1
@@ -308,7 +246,7 @@ theme_override_styles/pressed = SubResource("SBF_seg_pressed")
 theme_override_styles/focus = SubResource("SBF_seg_hover")
 
 [node name="FollowButton" type="Button" parent="Root/TopBar/ZoneSwitcher/Seg"]
-custom_minimum_size = Vector2(38, 34)
+custom_minimum_size = Vector2(42, 36)
 layout_mode = 2
 toggle_mode = true
 tooltip_text = "Seguir a la protagonista (zoom)"
@@ -320,7 +258,7 @@ theme_override_styles/pressed = SubResource("SBF_seg_pressed")
 theme_override_styles/focus = SubResource("SBF_seg_hover")
 
 [node name="NextZoneButton" type="Button" parent="Root/TopBar/ZoneSwitcher/Seg"]
-custom_minimum_size = Vector2(38, 34)
+custom_minimum_size = Vector2(42, 36)
 layout_mode = 2
 tooltip_text = "Zona siguiente"
 texture_filter = 1
@@ -343,7 +281,7 @@ layout_mode = 2
 theme_override_constants/separation = 5
 
 [node name="Icon" type="TextureRect" parent="Root/TopBar/Recursos/Fila/CoinsRow"]
-custom_minimum_size = Vector2(28, 28)
+custom_minimum_size = Vector2(36, 36)
 layout_mode = 2
 size_flags_vertical = 4
 texture = ExtResource("ico_coin")
@@ -354,7 +292,8 @@ stretch_mode = 5
 layout_mode = 2
 size_flags_vertical = 4
 text = "0"
-theme_override_font_sizes/font_size = 22
+theme_override_fonts/font = ExtResource("f_pixel")
+theme_override_font_sizes/font_size = 30
 theme_override_colors/font_color = Color(0.965, 0.761, 0.416, 1)
 
 [node name="InvRow" type="HBoxContainer" parent="Root/TopBar/Recursos/Fila"]
@@ -362,7 +301,7 @@ layout_mode = 2
 theme_override_constants/separation = 5
 
 [node name="Icon" type="TextureRect" parent="Root/TopBar/Recursos/Fila/InvRow"]
-custom_minimum_size = Vector2(26, 26)
+custom_minimum_size = Vector2(36, 36)
 layout_mode = 2
 size_flags_vertical = 4
 texture = ExtResource("ico_bag")
@@ -373,14 +312,15 @@ stretch_mode = 5
 layout_mode = 2
 size_flags_vertical = 4
 text = "0/200"
-theme_override_font_sizes/font_size = 20
+theme_override_fonts/font = ExtResource("f_pixel")
+theme_override_font_sizes/font_size = 30
 
 [node name="RepRow" type="HBoxContainer" parent="Root/TopBar/Recursos/Fila"]
 layout_mode = 2
 theme_override_constants/separation = 5
 
 [node name="Icon" type="TextureRect" parent="Root/TopBar/Recursos/Fila/RepRow"]
-custom_minimum_size = Vector2(26, 26)
+custom_minimum_size = Vector2(36, 36)
 layout_mode = 2
 size_flags_vertical = 4
 texture = ExtResource("ico_star")
@@ -391,7 +331,8 @@ stretch_mode = 5
 layout_mode = 2
 size_flags_vertical = 4
 text = "0"
-theme_override_font_sizes/font_size = 20
+theme_override_fonts/font = ExtResource("f_pixel")
+theme_override_font_sizes/font_size = 30
 theme_override_colors/font_color = Color(0.659, 0.549, 1, 1)
 
 [node name="ResearchChip" type="Button" parent="Root/TopBar"]
@@ -412,9 +353,9 @@ anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_left = 9.0
-offset_top = -8.0
+offset_top = -9.0
 offset_right = -9.0
-offset_bottom = -5.0
+offset_bottom = -3.0
 grow_horizontal = 2
 grow_vertical = 0
 mouse_filter = 2
@@ -433,9 +374,9 @@ script = ExtResource("2_tickets")
 [node name="ClockBox" type="PanelContainer" parent="Root"]
 layout_mode = 1
 offset_left = 700.0
-offset_top = 14.0
+offset_top = 15.0
 offset_right = 1220.0
-offset_bottom = 58.0
+offset_bottom = 63.0
 theme_override_styles/panel = SubResource("SBF_group")
 
 [node name="Fila" type="HBoxContainer" parent="Root/ClockBox"]
@@ -443,7 +384,7 @@ layout_mode = 2
 theme_override_constants/separation = 10
 
 [node name="PhaseIcon" type="TextureRect" parent="Root/ClockBox/Fila"]
-custom_minimum_size = Vector2(30, 30)
+custom_minimum_size = Vector2(36, 36)
 layout_mode = 2
 size_flags_vertical = 4
 texture_filter = 1
@@ -459,14 +400,15 @@ theme_override_constants/separation = 0
 [node name="ClockLabel" type="Label" parent="Root/ClockBox/Fila/Reloj"]
 layout_mode = 2
 text = "D1 · 06:00"
-theme_override_font_sizes/font_size = 21
+theme_override_fonts/font = ExtResource("f_pixel")
+theme_override_font_sizes/font_size = 30
 
 [node name="SeasonRow" type="HBoxContainer" parent="Root/ClockBox/Fila/Reloj"]
 layout_mode = 2
 theme_override_constants/separation = 4
 
 [node name="SeasonIcon" type="TextureRect" parent="Root/ClockBox/Fila/Reloj/SeasonRow"]
-custom_minimum_size = Vector2(17, 17)
+custom_minimum_size = Vector2(24, 24)
 layout_mode = 2
 size_flags_vertical = 4
 texture_filter = 1
@@ -478,18 +420,19 @@ stretch_mode = 5
 layout_mode = 2
 size_flags_vertical = 4
 text = "Primavera"
-theme_override_font_sizes/font_size = 15
-theme_override_colors/font_color = Color(0.698, 0.659, 0.784, 1)
+theme_override_fonts/font = ExtResource("f_pixel")
+theme_override_font_sizes/font_size = 30
+theme_override_colors/font_color = Color(0.86, 0.82, 0.93, 1)
 
 [node name="Sep" type="ColorRect" parent="Root/ClockBox/Fila"]
-custom_minimum_size = Vector2(1, 24)
+custom_minimum_size = Vector2(3, 30)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
 color = Color(0.478, 0.4, 0.62, 0.4)
 
 [node name="QuestIcon" type="TextureRect" parent="Root/ClockBox/Fila"]
-custom_minimum_size = Vector2(26, 26)
+custom_minimum_size = Vector2(36, 36)
 layout_mode = 2
 size_flags_vertical = 4
 texture_filter = 1
@@ -503,16 +446,17 @@ size_flags_vertical = 4
 theme_override_constants/separation = 4
 
 [node name="DailyQuestLabel" type="Label" parent="Root/ClockBox/Fila/Quest"]
-custom_minimum_size = Vector2(210, 0)
+custom_minimum_size = Vector2(300, 0)
 layout_mode = 2
 text = "—"
 clip_text = true
 text_overrun_behavior = 4
-theme_override_font_sizes/font_size = 16
-theme_override_colors/font_color = Color(0.698, 0.659, 0.784, 1)
+theme_override_fonts/font = ExtResource("f_pixel")
+theme_override_font_sizes/font_size = 30
+theme_override_colors/font_color = Color(0.86, 0.82, 0.93, 1)
 
 [node name="DailyQuestProgress" type="ProgressBar" parent="Root/ClockBox/Fila/Quest"]
-custom_minimum_size = Vector2(120, 6)
+custom_minimum_size = Vector2(120, 9)
 layout_mode = 2
 size_flags_vertical = 4
 max_value = 1.0
@@ -529,9 +473,9 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -272.0
-offset_top = -116.0
-offset_right = 272.0
+offset_left = -396.0
+offset_top = -138.0
+offset_right = 396.0
 offset_bottom = -12.0
 grow_horizontal = 2
 grow_vertical = 0
@@ -545,25 +489,26 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -256.0
-offset_top = -108.0
-offset_right = 256.0
-offset_bottom = -20.0
+offset_left = -381.0
+offset_top = -126.0
+offset_right = 381.0
+offset_bottom = -24.0
 grow_horizontal = 2
 grow_vertical = 0
-theme_override_constants/separation = 14
+theme_override_constants/separation = 15
 alignment = 1
 
 [node name="InventoryButton" type="Button" parent="Root/ActionBar"]
-custom_minimum_size = Vector2(88, 88)
+custom_minimum_size = Vector2(138, 102)
 layout_mode = 2
 tooltip_text = "Inventario (I)"
 text = "Inventario"
 icon = ExtResource("b_inv")
 icon_alignment = 1
 vertical_icon_alignment = 0
-theme_override_font_sizes/font_size = 15
-theme_override_colors/font_color = Color(0.698, 0.659, 0.784, 1)
+theme_override_fonts/font = ExtResource("f_pixel")
+theme_override_font_sizes/font_size = 30
+theme_override_colors/font_color = Color(0.86, 0.82, 0.93, 1)
 theme_override_constants/h_separation = 2
 theme_override_styles/normal = SubResource("SBF_action")
 theme_override_styles/hover = SubResource("SBF_action_hover")
@@ -572,15 +517,16 @@ theme_override_styles/disabled = SubResource("SBF_action_disabled")
 theme_override_styles/focus = SubResource("SBF_action_hover")
 
 [node name="CommerceButton" type="Button" parent="Root/ActionBar"]
-custom_minimum_size = Vector2(88, 88)
+custom_minimum_size = Vector2(138, 102)
 layout_mode = 2
 tooltip_text = "Comercio: construir, contratar ayudantes y mejorar el local (B)"
 text = "Comercio"
 icon = ExtResource("b_com")
 icon_alignment = 1
 vertical_icon_alignment = 0
-theme_override_font_sizes/font_size = 15
-theme_override_colors/font_color = Color(0.698, 0.659, 0.784, 1)
+theme_override_fonts/font = ExtResource("f_pixel")
+theme_override_font_sizes/font_size = 30
+theme_override_colors/font_color = Color(0.86, 0.82, 0.93, 1)
 theme_override_constants/h_separation = 2
 theme_override_styles/normal = SubResource("SBF_action")
 theme_override_styles/hover = SubResource("SBF_action_hover")
@@ -589,15 +535,16 @@ theme_override_styles/disabled = SubResource("SBF_action_disabled")
 theme_override_styles/focus = SubResource("SBF_action_hover")
 
 [node name="OrdersButton" type="Button" parent="Root/ActionBar"]
-custom_minimum_size = Vector2(88, 88)
+custom_minimum_size = Vector2(138, 102)
 layout_mode = 2
 tooltip_text = "Pedidos"
 text = "Pedidos"
 icon = ExtResource("b_ord")
 icon_alignment = 1
 vertical_icon_alignment = 0
-theme_override_font_sizes/font_size = 15
-theme_override_colors/font_color = Color(0.698, 0.659, 0.784, 1)
+theme_override_fonts/font = ExtResource("f_pixel")
+theme_override_font_sizes/font_size = 30
+theme_override_colors/font_color = Color(0.86, 0.82, 0.93, 1)
 theme_override_constants/h_separation = 2
 theme_override_styles/normal = SubResource("SBF_action")
 theme_override_styles/hover = SubResource("SBF_action_hover")
@@ -606,15 +553,16 @@ theme_override_styles/disabled = SubResource("SBF_action_disabled")
 theme_override_styles/focus = SubResource("SBF_action_hover")
 
 [node name="ArchiveButton" type="Button" parent="Root/ActionBar"]
-custom_minimum_size = Vector2(88, 88)
+custom_minimum_size = Vector2(138, 102)
 layout_mode = 2
 tooltip_text = "Archivo: recetario, progreso, álbum y armario"
 text = "Archivo"
 icon = ExtResource("b_arc")
 icon_alignment = 1
 vertical_icon_alignment = 0
-theme_override_font_sizes/font_size = 15
-theme_override_colors/font_color = Color(0.698, 0.659, 0.784, 1)
+theme_override_fonts/font = ExtResource("f_pixel")
+theme_override_font_sizes/font_size = 30
+theme_override_colors/font_color = Color(0.86, 0.82, 0.93, 1)
 theme_override_constants/h_separation = 2
 theme_override_styles/normal = SubResource("SBF_action")
 theme_override_styles/hover = SubResource("SBF_action_hover")
@@ -623,15 +571,16 @@ theme_override_styles/disabled = SubResource("SBF_action_disabled")
 theme_override_styles/focus = SubResource("SBF_action_hover")
 
 [node name="SiegeButton" type="Button" parent="Root/ActionBar"]
-custom_minimum_size = Vector2(88, 88)
+custom_minimum_size = Vector2(138, 102)
 layout_mode = 2
 tooltip_text = "Asedio de Ogros (defiende el cultivo)"
 text = "Asedio"
 icon = ExtResource("b_sie")
 icon_alignment = 1
 vertical_icon_alignment = 0
-theme_override_font_sizes/font_size = 15
-theme_override_colors/font_color = Color(0.698, 0.659, 0.784, 1)
+theme_override_fonts/font = ExtResource("f_pixel")
+theme_override_font_sizes/font_size = 30
+theme_override_colors/font_color = Color(0.86, 0.82, 0.93, 1)
 theme_override_constants/h_separation = 2
 theme_override_styles/normal = SubResource("SBF_action")
 theme_override_styles/hover = SubResource("SBF_action_hover")

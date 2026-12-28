@@ -2,8 +2,8 @@ extends CanvasLayer
 ## HUD permanente. Monedas, inventario, reputación, reloj, pedidos en cola y los
 ## botones a los paneles.
 ##
-## Dirección visual «cristal oscuro» (ver scripts/ui/ui_palette.gd): píldoras de
-## violeta traslúcido con un acento dorado. Lo que había antes era madera y cuero
+## Pixel art: marcos, glifos y cifras de tools/ui/generar.py sobre el violeta de
+## siempre con acento dorado (ver scripts/ui/ui_palette.gd). Lo que había antes era madera y cuero
 ## con botones verde lima, que sobre la hierba del Patio Natural desaparecían, y
 ## texto con contorno negro de 4 px que a 1280 px de ventana tapaba las cifras.
 
@@ -155,7 +155,7 @@ var _rotulo: Label = null
 func _rotulo_zona(texto: String) -> void:
 	if _rotulo == null:
 		_rotulo = Label.new()
-		_rotulo.add_theme_font_size_override(&"font_size", 34)
+		UIPalette.fuente(_rotulo, 2)
 		_rotulo.add_theme_color_override(&"font_color", UIPalette.TEXT)
 		# Este sí lleva contorno: es el único texto del HUD que flota sobre el
 		# juego sin píldora debajo, y puede caer sobre hierba clara.
@@ -218,9 +218,8 @@ func _build_auto_chips() -> void:
 		btn.toggle_mode = true
 		btn.text = c.label
 		btn.icon = load("res://art/sprites/ui/glyph/%s.png" % c.ico)
-		btn.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		btn.custom_minimum_size = Vector2(210, 40)
+		btn.custom_minimum_size = Vector2(270, 48)
 		btn.button_pressed = IdleAutomationManager.get_auto(c.key)
 		btn.toggled.connect(_on_chip_toggled.bind(c.key))
 		_apply_chip_style(btn)
@@ -254,32 +253,17 @@ func _refresh_auto_button() -> void:
 ## Interruptor de automatización: apagado es una píldora oscura y encendido se
 ## enciende en oro. Antes era un cartel de madera colgante.
 func _apply_chip_style(btn: Button) -> void:
-	btn.add_theme_font_size_override(&"font_size", 14)
+	UIPalette.fuente(btn)
 	btn.add_theme_constant_override(&"outline_size", 0)
 	btn.add_theme_constant_override(&"h_separation", 10)
 	btn.add_theme_color_override(&"font_color", UIPalette.TEXT_DIM)
 	btn.add_theme_color_override(&"font_hover_color", UIPalette.TEXT)
 	btn.add_theme_color_override(&"font_pressed_color", UIPalette.GOLD)
 	btn.add_theme_color_override(&"font_hover_pressed_color", UIPalette.GOLD)
-	var mk := func(fondo: Color, borde: Color) -> StyleBoxFlat:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = fondo
-		sb.border_color = borde
-		sb.set_border_width_all(1)
-		sb.set_corner_radius_all(10)
-		sb.content_margin_left = 12
-		sb.content_margin_right = 12
-		sb.content_margin_top = 6
-		sb.content_margin_bottom = 6
-		return sb
-	btn.add_theme_stylebox_override(&"normal",
-		mk.call(UIPalette.fondo(UIPalette.SURFACE_LO, 0.9), UIPalette.borde(0.3)))
-	btn.add_theme_stylebox_override(&"hover",
-		mk.call(UIPalette.fondo(UIPalette.SURFACE, 0.95), UIPalette.borde(0.55)))
-	btn.add_theme_stylebox_override(&"pressed",
-		mk.call(UIPalette.fondo(UIPalette.GOLD, 0.18), UIPalette.fondo(UIPalette.GOLD, 0.8)))
-	btn.add_theme_stylebox_override(&"hover_pressed",
-		mk.call(UIPalette.fondo(UIPalette.GOLD, 0.26), UIPalette.fondo(UIPalette.GOLD, 0.95)))
+	btn.add_theme_stylebox_override(&"normal", UIPalette.marco("chip"))
+	btn.add_theme_stylebox_override(&"hover", UIPalette.marco("chip_hover"))
+	btn.add_theme_stylebox_override(&"pressed", UIPalette.marco("chip_pressed"))
+	btn.add_theme_stylebox_override(&"hover_pressed", UIPalette.marco("chip_pressed"))
 
 
 func _on_chip_toggled(on: bool, key: StringName) -> void:
@@ -410,21 +394,20 @@ func _on_game_saved(_slot: int) -> void:
 		_save_indicator.add_theme_constant_override(&"separation", 6)
 		_save_indicator.alignment = BoxContainer.ALIGNMENT_END
 		_save_indicator.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-		_save_indicator.offset_left = -180.0
-		_save_indicator.offset_top = 66.0
+		_save_indicator.offset_left = -220.0
+		_save_indicator.offset_top = 72.0
 		_save_indicator.offset_right = -24.0
-		_save_indicator.offset_bottom = 90.0
+		_save_indicator.offset_bottom = 108.0
 		var ico := TextureRect.new()
 		ico.texture = preload("res://art/sprites/ui/glyph/save.png")
-		ico.custom_minimum_size = Vector2(18, 18)
-		ico.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		ico.custom_minimum_size = Vector2(36, 36)
 		ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		ico.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		_save_indicator.add_child(ico)
 		var txt := Label.new()
 		txt.text = "Guardado"
-		txt.add_theme_font_size_override(&"font_size", 13)
+		UIPalette.fuente(txt)
 		txt.add_theme_color_override(&"font_color", UIPalette.TEXT_DIM)
 		txt.add_theme_color_override(&"font_outline_color", UIPalette.INK)
 		txt.add_theme_constant_override(&"outline_size", 4)

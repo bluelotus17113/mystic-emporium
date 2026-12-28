@@ -1,171 +1,125 @@
-[gd_resource type="Theme" load_steps=12 format=3 uid="uid://ckbieeh5bdvuy"]
+[gd_resource type="Theme" load_steps=25 format=3 uid="uid://ckbieeh5bdvuy"]
 
-; Dirección «cristal oscuro»: violeta profundo semitransparente, acento dorado y
-; acento arcano. Antes esto eran nueve texturas de madera, cuero y pergamino; el
-; problema no era el gusto sino el contraste: los botones eran verde lima y
-; desaparecían sobre la hierba del Patio Natural, y el texto necesitaba contornos
-; negros de 3-4 px para leerse encima, que a 1280 px de ventana tapaban los
-; huecos de las cifras.
-;
-; Los colores están escritos a mano porque un .tres no puede leer constantes de
-; GDScript. La fuente de verdad es scripts/ui/ui_palette.gd: si cambias uno,
-; cambia el otro.
+; Pixel art: marcos de 9 trozos de tools/ui/generar.py (un punto = 3 unidades).
+; Se conserva el violeta oscuro con acento dorado, que contrasta sobre la hierba.
+; Los colores de texto están escritos a mano porque un .tres no puede leer
+; constantes de GDScript: la fuente de verdad es scripts/ui/ui_palette.gd.
 
 [ext_resource type="FontFile" uid="uid://bjja0njf1xmbv" path="res://fonts/CozyUI.otf" id="1_font"]
+[ext_resource type="Texture2D" path="res://art/sprites/ui/glyph/casilla.png" id="px_casilla"]
+[ext_resource type="Texture2D" path="res://art/sprites/ui/glyph/casilla_si.png" id="px_casilla_si"]
+[ext_resource type="Texture2D" path="res://art/sprites/ui/pixel/panel.png" id="px_panel"]
+[ext_resource type="Texture2D" path="res://art/sprites/ui/pixel/tooltip.png" id="px_tooltip"]
+[ext_resource type="Texture2D" path="res://art/sprites/ui/pixel/boton.png" id="px_boton"]
+[ext_resource type="Texture2D" path="res://art/sprites/ui/pixel/boton_hover.png" id="px_boton_hover"]
+[ext_resource type="Texture2D" path="res://art/sprites/ui/pixel/boton_pressed.png" id="px_boton_pressed"]
+[ext_resource type="Texture2D" path="res://art/sprites/ui/pixel/boton_disabled.png" id="px_boton_disabled"]
+[ext_resource type="Texture2D" path="res://art/sprites/ui/pixel/foco.png" id="px_foco"]
+[ext_resource type="Texture2D" path="res://art/sprites/ui/pixel/campo.png" id="px_campo"]
+[ext_resource type="Texture2D" path="res://art/sprites/ui/pixel/campo_foco.png" id="px_campo_foco"]
 
-[sub_resource type="StyleBoxFlat" id="panel_main"]
+[sub_resource type="StyleBoxTexture" id="panel_main"]
 content_margin_left = 20.0
 content_margin_top = 18.0
 content_margin_right = 20.0
 content_margin_bottom = 18.0
-bg_color = Color(0.102, 0.078, 0.149, 0.96)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.478, 0.4, 0.62, 0.45)
-corner_radius_top_left = 14
-corner_radius_top_right = 14
-corner_radius_bottom_right = 14
-corner_radius_bottom_left = 14
-shadow_color = Color(0, 0, 0, 0.45)
-shadow_size = 20
-shadow_offset = Vector2(0, 7)
+texture = ExtResource("px_panel")
+texture_margin_left = 18.0
+texture_margin_top = 18.0
+texture_margin_right = 18.0
+texture_margin_bottom = 18.0
 
-[sub_resource type="StyleBoxFlat" id="panel_tooltip"]
+[sub_resource type="StyleBoxTexture" id="panel_tooltip"]
 content_margin_left = 12.0
 content_margin_top = 8.0
 content_margin_right = 12.0
 content_margin_bottom = 8.0
-bg_color = Color(0.078, 0.063, 0.106, 0.97)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.478, 0.4, 0.62, 0.4)
-corner_radius_top_left = 8
-corner_radius_top_right = 8
-corner_radius_bottom_right = 8
-corner_radius_bottom_left = 8
-shadow_color = Color(0, 0, 0, 0.5)
-shadow_size = 12
-shadow_offset = Vector2(0, 4)
+texture = ExtResource("px_tooltip")
+texture_margin_left = 12.0
+texture_margin_top = 12.0
+texture_margin_right = 12.0
+texture_margin_bottom = 12.0
 
-[sub_resource type="StyleBoxFlat" id="button_normal"]
+[sub_resource type="StyleBoxTexture" id="button_normal"]
 content_margin_left = 16.0
 content_margin_top = 9.0
 content_margin_right = 16.0
 content_margin_bottom = 9.0
-bg_color = Color(0.188, 0.149, 0.259, 0.92)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.478, 0.4, 0.62, 0.35)
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_right = 10
-corner_radius_bottom_left = 10
+texture = ExtResource("px_boton")
+texture_margin_left = 12.0
+texture_margin_top = 12.0
+texture_margin_right = 12.0
+texture_margin_bottom = 12.0
 
-[sub_resource type="StyleBoxFlat" id="button_hover"]
+[sub_resource type="StyleBoxTexture" id="button_hover"]
 content_margin_left = 16.0
 content_margin_top = 9.0
 content_margin_right = 16.0
 content_margin_bottom = 9.0
-bg_color = Color(0.251, 0.204, 0.337, 0.97)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.478, 0.4, 0.62, 0.65)
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_right = 10
-corner_radius_bottom_left = 10
+texture = ExtResource("px_boton_hover")
+texture_margin_left = 12.0
+texture_margin_top = 12.0
+texture_margin_right = 12.0
+texture_margin_bottom = 12.0
 
 ; Pulsado hunde el contenido 1 px y enciende el borde en oro: el movimiento se
 ; nota aunque el fondo apenas cambie.
-[sub_resource type="StyleBoxFlat" id="button_pressed"]
+[sub_resource type="StyleBoxTexture" id="button_pressed"]
 content_margin_left = 16.0
 content_margin_top = 10.0
 content_margin_right = 16.0
 content_margin_bottom = 8.0
-bg_color = Color(0.141, 0.11, 0.2, 1)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.965, 0.761, 0.416, 0.55)
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_right = 10
-corner_radius_bottom_left = 10
+texture = ExtResource("px_boton_pressed")
+texture_margin_left = 12.0
+texture_margin_top = 12.0
+texture_margin_right = 12.0
+texture_margin_bottom = 12.0
 
-[sub_resource type="StyleBoxFlat" id="button_disabled"]
+[sub_resource type="StyleBoxTexture" id="button_disabled"]
 content_margin_left = 16.0
 content_margin_top = 9.0
 content_margin_right = 16.0
 content_margin_bottom = 9.0
-bg_color = Color(0.141, 0.11, 0.2, 0.5)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.478, 0.4, 0.62, 0.15)
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_right = 10
-corner_radius_bottom_left = 10
+texture = ExtResource("px_boton_disabled")
+texture_margin_left = 12.0
+texture_margin_top = 12.0
+texture_margin_right = 12.0
+texture_margin_bottom = 12.0
 
 ; El foco de teclado antes era un StyleBoxEmpty: no se veía dónde estabas. Anillo
 ; dorado sin relleno, para que se sume al fondo del estado que haya debajo.
-[sub_resource type="StyleBoxFlat" id="button_focus"]
+[sub_resource type="StyleBoxTexture" id="button_focus"]
 content_margin_left = 16.0
 content_margin_top = 9.0
 content_margin_right = 16.0
 content_margin_bottom = 9.0
-draw_center = false
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.965, 0.761, 0.416, 0.85)
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_right = 10
-corner_radius_bottom_left = 10
+texture = ExtResource("px_foco")
+texture_margin_left = 12.0
+texture_margin_top = 12.0
+texture_margin_right = 12.0
+texture_margin_bottom = 12.0
 
-[sub_resource type="StyleBoxFlat" id="input_normal"]
+[sub_resource type="StyleBoxTexture" id="input_normal"]
 content_margin_left = 12.0
 content_margin_top = 7.0
 content_margin_right = 12.0
 content_margin_bottom = 7.0
-bg_color = Color(0.141, 0.11, 0.2, 0.95)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.478, 0.4, 0.62, 0.35)
-corner_radius_top_left = 8
-corner_radius_top_right = 8
-corner_radius_bottom_right = 8
-corner_radius_bottom_left = 8
+texture = ExtResource("px_campo")
+texture_margin_left = 12.0
+texture_margin_top = 12.0
+texture_margin_right = 12.0
+texture_margin_bottom = 12.0
 
-[sub_resource type="StyleBoxFlat" id="input_focus"]
+[sub_resource type="StyleBoxTexture" id="input_focus"]
 content_margin_left = 12.0
 content_margin_top = 7.0
 content_margin_right = 12.0
 content_margin_bottom = 7.0
-bg_color = Color(0.141, 0.11, 0.2, 1)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.965, 0.761, 0.416, 0.8)
-corner_radius_top_left = 8
-corner_radius_top_right = 8
-corner_radius_bottom_right = 8
-corner_radius_bottom_left = 8
+texture = ExtResource("px_campo_foco")
+texture_margin_left = 12.0
+texture_margin_top = 12.0
+texture_margin_right = 12.0
+texture_margin_bottom = 12.0
 
 [sub_resource type="StyleBoxFlat" id="progress_bg"]
 bg_color = Color(0.078, 0.063, 0.106, 0.85)
@@ -174,20 +128,12 @@ border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0.478, 0.4, 0.62, 0.25)
-corner_radius_top_left = 5
-corner_radius_top_right = 5
-corner_radius_bottom_right = 5
-corner_radius_bottom_left = 5
 
 ; Relleno dorado por defecto. Las barras que significan otra cosa (paciencia a
 ; punto de agotarse, misión cumplida) se recolorean con UIPalette.tinta_barra y
 ; no con `modulate`: multiplicar verde sobre oro daba oliva.
 [sub_resource type="StyleBoxFlat" id="progress_fill"]
 bg_color = Color(0.965, 0.761, 0.416, 1)
-corner_radius_top_left = 5
-corner_radius_top_right = 5
-corner_radius_bottom_right = 5
-corner_radius_bottom_left = 5
 
 [sub_resource type="StyleBoxFlat" id="checkbox_bg"]
 content_margin_left = 6.0
@@ -217,9 +163,13 @@ Button/styles/pressed = SubResource("button_pressed")
 CheckBox/colors/font_color = Color(0.933, 0.91, 0.965, 1)
 CheckBox/colors/font_hover_color = Color(1, 0.988, 1, 1)
 CheckBox/colors/font_pressed_color = Color(0.965, 0.761, 0.416, 1)
+CheckBox/icons/checked = ExtResource("px_casilla_si")
+CheckBox/icons/unchecked = ExtResource("px_casilla")
 CheckBox/constants/outline_size = 0
 CheckBox/styles/hover = SubResource("checkbox_bg")
+CheckBox/styles/hover_pressed = SubResource("checkbox_bg")
 CheckBox/styles/normal = SubResource("checkbox_bg")
+CheckBox/styles/pressed = SubResource("checkbox_bg")
 Label/colors/font_color = Color(0.933, 0.91, 0.965, 1)
 Label/constants/outline_size = 0
 LineEdit/colors/font_color = Color(0.933, 0.91, 0.965, 1)

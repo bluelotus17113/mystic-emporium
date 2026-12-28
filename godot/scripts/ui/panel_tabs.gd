@@ -26,7 +26,7 @@ const GRUPOS: Dictionary = {
 	],
 }
 
-const ALTO: float = 38.0
+const ALTO: float = 45.0
 const SEPARACION: int = 4
 
 ## Último panel visitado de cada grupo, para que el botón del HUD te devuelva
@@ -133,12 +133,9 @@ func _boton(t: Dictionary, es_actual: bool) -> Button:
 	var b := Button.new()
 	b.text = t.label
 	b.icon = load("res://art/sprites/ui/glyph/%s.png" % t.icono)
-	# Los glifos se dibujan a 32 px y aquí se ven a ~20: sin filtro lineal el
-	# trazo suave se rompe, porque el proyecto pinta en NEAREST por el pixel art.
-	b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	b.custom_minimum_size = Vector2(0, ALTO)
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override(&"font_size", 13)
+	UIPalette.fuente(b)
 	b.add_theme_constant_override(&"outline_size", 0)
 	b.add_theme_constant_override(&"h_separation", 7)
 	b.add_theme_color_override(&"font_color",
@@ -157,18 +154,5 @@ func _boton(t: Dictionary, es_actual: bool) -> Button:
 	return b
 
 
-func _estilo(activa: bool) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = UIPalette.fondo(UIPalette.PANEL, 0.97) if activa \
-		else UIPalette.fondo(UIPalette.INK, 0.88)
-	sb.border_color = UIPalette.borde(0.55 if activa else 0.3)
-	sb.set_border_width_all(1)
-	# Sin borde abajo y sin esquinas inferiores: la pestaña se funde con el panel.
-	sb.border_width_bottom = 0
-	sb.corner_radius_top_left = 10
-	sb.corner_radius_top_right = 10
-	sb.content_margin_left = 13
-	sb.content_margin_right = 13
-	sb.content_margin_top = 5
-	sb.content_margin_bottom = 5
-	return sb
+func _estilo(activa: bool) -> StyleBoxTexture:
+	return UIPalette.marco("pestana_activa" if activa else "pestana", 12.0, 3.0)

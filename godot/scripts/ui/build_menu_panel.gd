@@ -410,7 +410,7 @@ func _build_tile(b: BuildableData) -> Dictionary:
 	sb_normal.border_width_top = 1
 	sb_normal.border_width_right = 1
 	sb_normal.border_width_bottom = 1
-	sb_normal.set_corner_radius_all(10)
+	UIPalette.pixelar(sb_normal)
 	sb_normal.content_margin_left = 6
 	sb_normal.content_margin_top = 6
 	sb_normal.content_margin_right = 6

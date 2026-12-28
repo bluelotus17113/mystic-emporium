@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Genera los iconos de línea de la interfaz (dirección «cristal oscuro»).
+"""SUSTITUIDO por tools/ui/generar.py; si se ejecuta, pisa los iconos nuevos.
+
+Genera los iconos de línea de la interfaz (dirección «cristal oscuro»).
 
 Regla de estilo del juego: el pixel art es para las COSAS DEL MUNDO (items,
 recursos, lo que pide un cliente) y la línea limpia es para los CONTROLES (chips

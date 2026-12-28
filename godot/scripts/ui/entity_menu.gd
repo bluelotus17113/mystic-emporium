@@ -188,7 +188,7 @@ func _add_relation_row() -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override(&"separation", 5)
 	var ico := TextureRect.new()
-	ico.custom_minimum_size = Vector2(15, 15)
+	ico.custom_minimum_size = Vector2(24, 24)
 	ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	ico.size_flags_vertical = Control.SIZE_SHRINK_CENTER

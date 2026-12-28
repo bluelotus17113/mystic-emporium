@@ -106,14 +106,7 @@ func _make_panel_style() -> StyleBoxFlat:
 	sb.border_width_right = 1
 	sb.border_width_bottom = 1
 	sb.border_color = UIPalette.borde(0.45)
-	sb.corner_radius_top_left = 14
-	sb.corner_radius_top_right = 14
-	sb.corner_radius_bottom_right = 14
-	sb.corner_radius_bottom_left = 14
-	sb.shadow_color = Color(0.55, 0.35, 0.95, 0.45)
-	sb.shadow_size = 10
-	sb.shadow_offset = Vector2(0, 4)
-	sb.anti_aliasing = true
+	UIPalette.pixelar(sb)
 	return sb
 
 

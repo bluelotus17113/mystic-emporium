@@ -33,7 +33,7 @@ func _ready() -> void:
 	sb.bg_color = Color(0.16, 0.12, 0.20, 0.98)
 	sb.border_color = Color(0.55, 0.42, 0.68, 0.9)
 	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(10)
+	UIPalette.pixelar(sb)
 	sb.set_content_margin_all(14)
 	panel.add_theme_stylebox_override(&"panel", sb)
 	add_child(panel)
@@ -105,7 +105,7 @@ func _fila_patio() -> Control:
 	var row := PanelContainer.new()
 	var rb := StyleBoxFlat.new()
 	rb.bg_color = Color(0.18, 0.24, 0.18, 0.9)
-	rb.set_corner_radius_all(7)
+	UIPalette.pixelar(rb)
 	rb.set_content_margin_all(9)
 	row.add_theme_stylebox_override(&"panel", rb)
 
@@ -180,7 +180,7 @@ func _make_row(u: Dictionary) -> Control:
 	var row := PanelContainer.new()
 	var rb := StyleBoxFlat.new()
 	rb.bg_color = Color(0.22, 0.17, 0.28, 0.9) if unlocked else Color(0.14, 0.12, 0.16, 0.9)
-	rb.set_corner_radius_all(7)
+	UIPalette.pixelar(rb)
 	rb.set_content_margin_all(9)
 	row.add_theme_stylebox_override(&"panel", rb)
 

@@ -49,7 +49,7 @@ func _build_entry(skin: StringName) -> Control:
 		else UIPalette.fondo(UIPalette.SURFACE_LO, 0.7)
 	sb.border_color = UIPalette.borde(0.5) if discovered else UIPalette.borde(0.2)
 	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(10)
+	UIPalette.pixelar(sb)
 	sb.content_margin_left = 4
 	sb.content_margin_top = 4
 	sb.content_margin_right = 4

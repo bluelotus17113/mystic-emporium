@@ -43,7 +43,7 @@ func _build_card(oid: StringName) -> Control:
 		else UIPalette.fondo(UIPalette.SURFACE_LO, 0.7)
 	sb.border_color = UIPalette.GOLD if current else UIPalette.borde(0.45)
 	sb.set_border_width_all(3 if current else 1)
-	sb.set_corner_radius_all(12)
+	UIPalette.pixelar(sb)
 	btn.add_theme_stylebox_override(&"normal", sb)
 	var sbh := sb.duplicate()
 	sbh.bg_color = UIPalette.fondo(UIPalette.SURFACE_HI, 0.98)

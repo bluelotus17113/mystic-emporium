@@ -34,7 +34,7 @@ func _ready() -> void:
 	sb.bg_color = Color(0.09, 0.07, 0.13, 0.88)
 	sb.border_color = Color(0.62, 0.43, 1.0, 0.75)
 	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(6)
+	UIPalette.pixelar(sb)
 	sb.set_content_margin_all(8)
 	panel.add_theme_stylebox_override("panel", sb)
 	add_child(panel)

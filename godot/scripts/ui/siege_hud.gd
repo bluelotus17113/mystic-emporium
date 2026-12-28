@@ -26,8 +26,8 @@ func _ready() -> void:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.18, 0.08, 0.10, 0.92)
 	sb.border_color = Color(0.92, 0.42, 0.36, 0.95)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(9)
+	sb.set_border_width_all(3)
+	UIPalette.pixelar(sb)
 	sb.set_content_margin_all(9)
 	panel.add_theme_stylebox_override(&"panel", sb)
 	add_child(panel)
@@ -35,17 +35,17 @@ func _ready() -> void:
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override(&"separation", 3)
 	panel.add_child(vb)
-	_title = _mklabel(vb, "🏰 ¡ASEDIO!", 16)
-	_wave_lbl = _mklabel(vb, "", 13)
+	_title = _mklabel(vb, "¡ASEDIO!", 2)
+	_wave_lbl = _mklabel(vb, "")
 
 	var brow := HBoxContainer.new()
 	brow.add_theme_constant_override(&"separation", 6)
 	brow.alignment = BoxContainer.ALIGNMENT_CENTER
 	vb.add_child(brow)
-	var seed_lbl := Label.new()
-	seed_lbl.text = "🌱"
-	seed_lbl.add_theme_font_size_override(&"font_size", 15)
-	brow.add_child(seed_lbl)
+	var corazon := TextureRect.new()
+	corazon.texture = preload("res://art/sprites/ui/glyph/rel_amigo.png")
+	corazon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	brow.add_child(corazon)
 	_bar_bg = ColorRect.new()
 	_bar_bg.color = Color(0, 0, 0, 0.5)
 	_bar_bg.custom_minimum_size = Vector2(220, 12)
@@ -54,9 +54,10 @@ func _ready() -> void:
 	_bar_fill.position = Vector2.ZERO
 	_bar_fill.size = Vector2(220, 12)
 	_bar_bg.add_child(_bar_fill)
+	_bar_bg.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	brow.add_child(_bar_bg)
 
-	_enemies_lbl = _mklabel(vb, "", 12)
+	_enemies_lbl = _mklabel(vb, "")
 	hide()
 	SiegeManager.siege_started.connect(_on_started)
 	SiegeManager.prep_tick.connect(_on_prep)
@@ -65,30 +66,30 @@ func _ready() -> void:
 	SiegeManager.siege_ended.connect(_on_ended)
 
 
-func _mklabel(parent: Node, txt: String, size: int) -> Label:
+func _mklabel(parent: Node, txt: String, veces: int = 1) -> Label:
 	var l := Label.new()
 	l.text = txt
-	l.add_theme_font_size_override(&"font_size", size)
+	UIPalette.fuente(l, veces)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	parent.add_child(l)
 	return l
 
 
 func _on_started() -> void:
-	_title.text = "🏰 ¡ASEDIO!"
+	_title.text = "¡ASEDIO!"
 	show()
 
 
 func _on_prep(sec: int) -> void:
 	if not visible:
 		show()
-	_title.text = "🏰 ¡Prepárate!"
+	_title.text = "¡Prepárate!"
 	_wave_lbl.text = "Los ogros llegan en %ds…" % sec
 	_enemies_lbl.text = "Coloca torretas y trampas"
 
 
 func _on_wave(w: int, total: int) -> void:
-	_title.text = "🏰 ¡ASEDIO!"
+	_title.text = "¡ASEDIO!"
 	_wave_lbl.text = "🌊 Oleada %d / %d" % [w, total]
 
 

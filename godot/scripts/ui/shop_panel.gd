@@ -185,29 +185,20 @@ func _build_tile(w: Dictionary, idx: int) -> Dictionary:
 	sb_normal.border_width_top = 1
 	sb_normal.border_width_right = 1
 	sb_normal.border_width_bottom = 1
-	sb_normal.corner_radius_top_left = 14
-	sb_normal.corner_radius_top_right = 14
-	sb_normal.corner_radius_bottom_right = 14
-	sb_normal.corner_radius_bottom_left = 14
+	UIPalette.pixelar(sb_normal)
 	sb_normal.content_margin_left = 8
 	sb_normal.content_margin_top = 8
 	sb_normal.content_margin_right = 8
 	sb_normal.content_margin_bottom = 8
-	sb_normal.shadow_color = Color(0, 0, 0, 0.35)
-	sb_normal.shadow_size = 4
-	sb_normal.shadow_offset = Vector2(0, 2)
 	sb_normal.anti_aliasing = true
 	var sb_hover := sb_normal.duplicate() as StyleBoxFlat
 	sb_hover.bg_color = UIPalette.fondo(UIPalette.SURFACE_HI, 0.98)
 	sb_hover.border_color = UIPalette.GOLD
-	sb_hover.shadow_color = Color(color.r, color.g, color.b, 0.45)
-	sb_hover.shadow_size = 8
 	var sb_pressed := sb_normal.duplicate() as StyleBoxFlat
 	sb_pressed.bg_color = UIPalette.fondo(UIPalette.SURFACE_LO, 1.0)
 	var sb_disabled := sb_normal.duplicate() as StyleBoxFlat
 	sb_disabled.bg_color = UIPalette.fondo(UIPalette.SURFACE_LO, 0.5)
 	sb_disabled.border_color = Color(color.r, color.g, color.b, 0.3)
-	sb_disabled.shadow_size = 1
 	btn.add_theme_stylebox_override(&"normal", sb_normal)
 	btn.add_theme_stylebox_override(&"hover", sb_hover)
 	btn.add_theme_stylebox_override(&"pressed", sb_pressed)
