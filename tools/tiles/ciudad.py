@@ -11,6 +11,7 @@ from PIL import Image
 from generar import RAIZ, aparejo, azar, celdas, hx, malla
 
 W, H = 1750, 820
+CASA, MUEBLE, ARBOL = 1.5, 1.35, 1.35   # para que puertas y casas midan como las del emporio y su gente
 TIENDA = (362, 300, 1390, 520)          # hueco del local, en píxeles de esta imagen
 CALLE = 46                              # ancho de la calle que lo rodea
 CONTORNO = hx("2b1b35")[0]
@@ -27,13 +28,18 @@ MAGIA = hx("2f7f9e 6dc2ca 92e8c0 f5ffe8")
 
 
 class Pieza:
-    """Lienzo pequeño con transparencia. `base` = fila que pisa el suelo."""
+    """Lienzo pequeño con transparencia. `base` = fila que pisa el suelo.
 
-    def __init__(self, w, h):
-        self.w, self.h = w, h
+    Con `k` se dibuja más grande SIN estirar píxeles: las formas usan x, y (en medida de
+    diseño) y crecen; tejas, sillares y grano usan i, j (píxeles de verdad) y no cambian."""
+
+    def __init__(self, w, h, k=1):
+        self.k = k
+        self.w, self.h = w, h = int(np.ceil(w * k)), int(np.ceil(h * k))
         self.c = np.zeros((h, w, 3), np.uint8)
         self.a = np.zeros((h, w), bool)
-        self.x, self.y = malla(w, h)
+        self.i, self.j = malla(w, h)
+        self.x, self.y = (self.i, self.j) if k == 1 else (self.i / k, self.j / k)
         self.humo = []                                            # bocas de chimenea
 
     def pon(self, m, color):
@@ -91,23 +97,23 @@ def ventana(p, cx, y0, w=9, h=12, redonda=False, jardinera=False, magia=False):
     p.pon(marco, VIGA[0])
     t = 1 + (p.y < y0 + h * .75) + ((p.x - cx) + (p.y - y0 - h * .4) < 0)
     p.rampa(hueco, t, luz)
-    p.pon(hueco & ((p.x == int(cx)) | (p.y == int(y0 + h * .55))), VIGA[1])
+    p.pon(hueco & ((np.floor(p.x) == int(cx)) | (np.floor(p.y) == int(y0 + h * .55))), VIGA[1])
     if jardinera:
         b = p.caja(cx - w / 2 - 2, y0 + h + 1, cx + w / 2 + 2, y0 + h + 4)
         p.pon(b, VIGA[1])
         f = p.caja(cx - w / 2 - 2, y0 + h - 1, cx + w / 2 + 2, y0 + h + 1)
-        k = azar(p.x, p.y, 77)
+        k = azar(p.i, p.j, 77)
         p.pon(f, hx("3b7d4f")[0]); p.pon(f & (k > .5), hx("f8a692")[0]); p.pon(f & (k > .8), hx("f8e0a0")[0])
 
 
 def puerta(p, cx, base, color="753027 9a5038 bb6a42"):
     r = 7
     arco = lambda e: p.oval(cx, base - 14, r + e, r + e) | p.caja(cx - r - e, base - 14, cx + r + e, base)
-    p.rampa(arco(3), 2 + ((p.x + p.y) % 5 == 0) * 1 + (p.x < cx), SILLAR)
+    p.rampa(arco(3), 2 + ((p.i + p.j) % 5 == 0) * 1 + (p.x < cx), SILLAR)
     p.pon(arco(1), CONTORNO)
-    p.rampa(arco(0), 1 + (p.x < cx - 2) - (p.x % 4 == 0), color)
+    p.rampa(arco(0), 1 + (p.x < cx - 2) - (p.i % 4 == 0), color)
     p.pon(p.caja(cx + 3, base - 10, cx + 5, base - 8), LUZ[2])
-    p.rampa(p.caja(cx - r - 4, base - 2, cx + r + 4, base + 1), 3 - (p.y == base), SILLAR)
+    p.rampa(p.caja(cx - r - 4, base - 2, cx + r + 4, base + 1), 3 - (p.y >= base), SILLAR)
 
 
 def farolillo(p, x, y):
@@ -116,7 +122,7 @@ def farolillo(p, x, y):
 
 
 def hiedra(p, m, s):
-    k = azar(p.x // 2, p.y // 2, s)
+    k = azar(p.i // 2, p.j // 2, s)
     p.rampa(m & (k > .35), 1 + (azar(p.x, p.y, s + 1) * 2.4), "2f5753 3b7d4f 63ab3e 9ccb52")
 
 
@@ -128,18 +134,18 @@ def letrero(p, x, y, cual):
     for j, f in enumerate(dib):
         for i, c in enumerate(f):
             if c != ".":
-                p.c[y + 3 + j, x + 3 + i] = {"k": VIGA[0], "b": hx("4fa4b8")[0], "o": hx("d9783a")[0], "v": hx("6e3aa0")[0]}[c]
+                p.pon(p.caja(x + 3 + i, y + 3 + j, x + 4 + i, y + 4 + j), {"k": VIGA[0], "b": hx("4fa4b8")[0], "o": hx("d9783a")[0], "v": hx("6e3aa0")[0]}[c])
 
 
 def muro(p, x0, y0, x1, y1, tono, s, piedra=False):
     m = p.caja(x0, y0, x1, y1)
     if piedra:
-        p.rampa(m, sillares(p.x, p.y, s) - (p.x > x1 - (x1 - x0) * .2), SILLAR)
+        p.rampa(m, sillares(p.i, p.j, s) - (p.x > x1 - (x1 - x0) * .2), SILLAR)
     else:
-        t = 2 + (azar(p.x // 5, p.y // 3, s) > .9) - (azar(p.x // 4, p.y // 2, s + 1) > .92) - (p.x > x1 - (x1 - x0) * .18)
+        t = 2 + (azar(p.i // 5, p.j // 3, s) > .9) - (azar(p.i // 4, p.j // 2, s + 1) > .92) - (p.x > x1 - (x1 - x0) * .18)
         p.rampa(m, t, tono)
         z = p.caja(x0, y1 - 8, x1, y1)
-        p.rampa(z, sillares(p.x, p.y - y1 + 700, s, 10, 7), SILLAR)
+        p.rampa(z, sillares(p.i, p.j - int(y1 * p.k) + 700, s, 10, 7), SILLAR)
     p.pon(p.caja(x0, y0, x1, y0 + 4) & m, (p.c * .72).astype(np.uint8))       # sombra del alero
     return m
 
@@ -148,21 +154,21 @@ def vigas(p, x0, y0, x1, y1, n):
     for i in range(n + 1):
         x = int(x0 + (x1 - x0 - 3) * i / n)
         m = p.caja(x, y0, x + 3, y1 - 8)
-        p.rampa(m, 1 + (p.x == x) - (p.x == x + 2), VIGA)
-    p.rampa(p.caja(x0, y1 - 11, x1, y1 - 8), 1 + (p.y == y1 - 11), VIGA)
+        p.rampa(m, 1 + (p.x < x + 1) - (p.x >= x + 2), VIGA)
+    p.rampa(p.caja(x0, y1 - 11, x1, y1 - 8), 1 + (p.y < y1 - 10), VIGA)
 
 
 def chimenea(p, x, y, alto):
-    p.humo.append((x + 4, y - 4))
+    p.humo.append((int((x + 4) * p.k), int((y - 4) * p.k)))
     m = p.caja(x, y, x + 9, y + alto)
-    p.rampa(m, sillares(p.x, p.y, 5, 6, 4) - (p.x > x + 6), SILLAR); p.linea(m)
+    p.rampa(m, sillares(p.i, p.j, 5, *((6, 4) if p.k == 1 else (9, 6))) - (p.x > x + 6), SILLAR); p.linea(m)
     m = p.caja(x - 1, y - 3, x + 10, y + 1); p.rampa(m, 3 - (p.x > x + 6), SILLAR); p.linea(m)
 
 
-def cabana(s, w, tejado, tono):
+def cabana(s, w, tejado, tono, k=1):
     """Alero al frente: faldón ancho y curvo, con buhardilla."""
     ht, hm = 46, 36
-    p = Pieza(w + 24, ht + hm + 16)
+    p = Pieza(w + 24, ht + hm + 16, k)
     x0, x1, yt = 12, 12 + w, 12
     ya, base = yt + ht, yt + ht + hm
     chimenea(p, x1 - 24 if s % 2 else x0 + 14, 5, 24)
@@ -176,7 +182,7 @@ def cabana(s, w, tejado, tono):
     ancho = (w / 2 - 12) + 18 * k ** 1.8                       # faldón que se abre al bajar
     comba = 2 * np.cos((p.x - cx) / (w / 2) * np.pi / 2)
     m = (np.abs(p.x + .5 - cx) < ancho) & (p.y >= yt + 2 - comba) & (p.y < ya + 2 - comba + 2)
-    p.rampa(m, tejas(p.x, p.y, s) - (p.x > cx + ancho * .62) + (p.y < yt + 6), tejado)
+    p.rampa(m, tejas(p.i, p.j, s) - (p.x > cx + ancho * .62) + (p.y < yt + 6), tejado)
     p.linea(m)
     # buhardilla
     by = yt + 14
@@ -191,10 +197,10 @@ def cabana(s, w, tejado, tono):
     return p.cierra()
 
 
-def picuda(s, w, tejado, tono):
+def picuda(s, w, tejado, tono, k=1):
     """Hastial al frente: casa alta y puntiaguda, con el faldón huyendo hacia atrás."""
     alto, hm, fondo = int(w * .95), 32, 22
-    p = Pieza(w + 24, alto + hm + fondo + 12)
+    p = Pieza(w + 24, alto + hm + fondo + 12, k)
     cx, base = (w + 24) // 2, alto + hm + fondo + 4
     ya = base - hm
     d = np.abs(p.x + .5 - cx)
@@ -202,10 +208,10 @@ def picuda(s, w, tejado, tono):
     dentro = (d < w / 2 - 2) & (p.y >= linea) & (p.y < base)
     chimenea(p, cx + w // 4, ya - alto // 2 - fondo - 4, 26)
     tj = (d < w / 2 + 5) & (p.y >= linea - fondo) & (p.y < linea + 1)
-    p.rampa(tj, tejas(p.x, (p.y - linea + 300).astype(int), s) - (p.x > cx) * 1, tejado); p.linea(tj)
-    t = 2 + (azar(p.x // 5, p.y // 3, s) > .9) - (p.x > cx + w * .3)
+    p.rampa(tj, tejas(p.i, ((p.y - linea) * p.k + 300).astype(int), s) - (p.x > cx) * 1, tejado); p.linea(tj)
+    t = 2 + (azar(p.i // 5, p.j // 3, s) > .9) - (p.x > cx + w * .3)
     p.rampa(dentro, t, tono)
-    p.rampa(dentro & (p.y >= base - 8), sillares(p.x, p.y - base + 700, s, 10, 7), SILLAR)
+    p.rampa(dentro & (p.y >= base - 8), sillares(p.i, p.j - int(base * p.k) + 700, s, 10, 7), SILLAR)
     for m in (dentro & (np.abs(p.y - ya) < 2), dentro & (d < 1.6) & (p.y < ya - w * .45),
               dentro & (np.abs(d - w * .36) < 1.6) & (p.y > ya) & (p.y < base - 8)):
         p.rampa(m, 1, VIGA)
@@ -219,15 +225,15 @@ def picuda(s, w, tejado, tono):
     return p.cierra()
 
 
-def torre(s, w, alto, tejado, luna=False, entrada=True):
+def torre(s, w, alto, tejado, luna=False, entrada=True, k=1):
     ct = int(w * 1.45)
-    p = Pieza(w + 26, alto + ct + 18)
+    p = Pieza(w + 26, alto + ct + 18, k)
     cx, base = (w + 26) // 2, alto + ct + 12
     ya = base - alto
     u = (p.x + .5 - cx) / (w / 2)
     m = (np.abs(u) < 1) & (p.y >= ya - 2) & (p.y < base + 3 * np.sqrt(np.clip(1 - u ** 2, 0, 1)) - 2)
-    arco = (np.arcsin(np.clip(u, -1, 1)) * w / 2 + 400).astype(int)             # el sillar gira con el cilindro
-    p.rampa(m, sillares(arco, p.y, s) + np.select([u < -.75, u < -.1, u > .7, u > .3], [0, .8, -1.6, -.8], 0), SILLAR)
+    arco = (np.arcsin(np.clip(u, -1, 1)) * w / 2 * p.k + 400).astype(int)             # el sillar gira con el cilindro
+    p.rampa(m, sillares(arco, p.j, s) + np.select([u < -.75, u < -.1, u > .7, u > .3], [0, .8, -1.6, -.8], 0), SILLAR)
     p.pon(m & (p.y < ya + 5), (p.c * .7).astype(np.uint8))
     f = m & (np.abs(p.y - (ya + alto * .52) - 2 * np.sqrt(np.clip(1 - u ** 2, 0, 1))) < 2)
     p.rampa(f, 3 - (u > .3) * 2, tejado)
@@ -242,7 +248,7 @@ def torre(s, w, alto, tejado, luna=False, entrada=True):
     des = 5 * np.sin((1 - k) * 2.6) * (1 - k)                                   # punta torcida
     v = (p.x + .5 - cx - des) / r
     c = (np.abs(v) < 1) & (p.y >= yt) & (p.y < ya + 5 * np.sqrt(np.clip(1 - v ** 2, 0, 1)))
-    p.rampa(c, tejas((v * 26 + 200).astype(int), p.y, s) + np.select([v < -.7, v < -.05, v > .65, v > .3], [0, 1, -1.6, -.8], 0), tejado)
+    p.rampa(c, tejas((v * 26 * p.k + 200).astype(int), p.j, s) + np.select([v < -.7, v < -.05, v > .65, v > .3], [0, 1, -1.6, -.8], 0), tejado)
     p.linea(c)
     e = p.oval(cx, yt - 1, 4, 4); p.pon(e, LUZ[2])
     if luna:
@@ -252,14 +258,14 @@ def torre(s, w, alto, tejado, luna=False, entrada=True):
     return p.cierra()
 
 
-def seta(s, w, tejado):
+def seta(s, w, tejado, k=1):
     """Casa seta: sombrero abombado con lunares y tallo crema."""
     hc, hm = int(w * .62), 34
-    p = Pieza(w + 12, hc + hm + 12)
+    p = Pieza(w + 12, hc + hm + 12, k)
     cx, base = (w + 12) // 2, hc + hm + 6
     u = (p.x + .5 - cx) / (w * .31 + 3 * np.clip((p.y - base + 14) / 14, 0, 1))
     m = (np.abs(u) < 1) & (p.y > hc - 8) & (p.y < base)
-    p.rampa(m, 2 + (u < -.2) - (u > .45) - (azar(p.x // 2, p.y // 7, s) > .85), "b08a78 d3b494 efdcb6 fbf0d4")
+    p.rampa(m, 2 + (u < -.2) - (u > .45) - (azar(p.i // 2, p.j // 7, s) > .85), "b08a78 d3b494 efdcb6 fbf0d4")
     cy = hc * .78
     dx, dy = (p.x + .5 - cx) / (w / 2), (p.y + .5 - cy) / np.where(p.y < cy, cy - 4, hc * .3)
     c = dx ** 2 + dy ** 2 <= 1
@@ -276,28 +282,23 @@ def seta(s, w, tejado):
     return p.cierra()
 
 
-def academia():
+def academia(k=1):
     """El edificio grande de la plaza: nave con rosetón entre dos torres."""
-    p = Pieza(190, 176)
-    base = 170
-    for i, (t, x) in enumerate(((torre(11, 40, 92, TEJADOS[0], True), 0), (torre(14, 40, 92, TEJADOS[0]), 124))):
-        y = base + 3 - t.h + 3
-        z = np.zeros_like(p.a); z[y:y + t.h, x:x + t.w] = t.a[:p.h - y]
-        c = np.zeros_like(p.c); c[y:y + t.h, x:x + t.w] = t.c[:p.h - y]
+    izq, der = (torre(11, 40, 70, TEJADOS[0], True, k=k), torre(14, 40, 70, TEJADOS[0], k=k))
+    nave = picuda(4, 88, TEJADOS[3], MUROS[1], k=k)
+    p = Pieza(int(190 * k), max(izq.h, nave.h) + 4)
+    for q, x, y in ((izq, 0, p.h - izq.h), (der, p.w - der.w, p.h - der.h), (nave, (p.w - nave.w) // 2, p.h - nave.h + 2)):
+        z, c = np.zeros_like(p.a), np.zeros_like(p.c)
+        z[y:y + q.h, x:x + q.w] = q.a[:p.h - y]; c[y:y + q.h, x:x + q.w] = q.c[:p.h - y]
         p.pon(z, c)
-    q = picuda(4, 88, TEJADOS[3], MUROS[1])
-    y, x = base - q.h + 8, 95 - q.w // 2
-    z = np.zeros_like(p.a); z[y:y + q.h, x:x + q.w] = q.a[:p.h - y]
-    c = np.zeros_like(p.c); c[y:y + q.h, x:x + q.w] = q.c[:p.h - y]
-    p.pon(z, c)
     return p
 
 
 # ── mobiliario ───────────────────────────────────────────────────────────
 
-def farola():
-    p = Pieza(13, 36)
-    p.rampa(p.caja(5, 12, 8, 34), 2 - (p.x == 7) * 1, "2a2f4f 3b4470 656e97")
+def farola(k=1):
+    p = Pieza(13, 36, k)
+    p.rampa(p.caja(5, 12, 8, 34), 2 - (p.x >= 7) * 1, "2a2f4f 3b4470 656e97")
     p.rampa(p.caja(3, 32, 10, 35), 2 - (p.x > 7), "2a2f4f 3b4470 656e97")
     r = np.abs(p.x - 6) + np.abs(p.y - 7) * .75
     p.rampa(r < 5, 3 - (p.x > 6) - (p.y > 8), MAGIA)
@@ -382,8 +383,14 @@ def setitas():
     return p.cierra()
 
 
-def del_juego(n):
-    i = np.array(Image.open(SPR / f"{n}.png").convert("RGBA"))
+def arbol_grande(n, k):
+    """El árbol del patio, vuelto a trazar más alto (no estirado)."""
+    import sys
+    if str(RAIZ / "tools/objetos") not in sys.path:
+        sys.path.append(str(RAIZ / "tools/objetos"))
+    from patio import PATIO
+    g, _, w, h, base, ancho, alto, _ = PATIO[n]
+    i = g().pinta(int(w * k), int(h * k), int(base * k), ancho=ancho * k, alto=alto * k)
     ys, xs = np.where(i[..., 3] > 127)
     i = i[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
     p = Pieza(i.shape[1], i.shape[0]); p.pon(i[..., 3] > 127, i[..., :3])
@@ -588,7 +595,7 @@ def grafo():
     pts, idx, vec = [], {}, {}
 
     def nudo(x, y):
-        for cx, cy, rx, ry in ((876, 238, 46, 25), (500, 690, 20, 12), (1060, 702, 22, 12)):
+        for cx, cy, rx, ry in ((876, 238, 46, 25), (500, 690, 27, 15), (1060, 702, 29, 15)):
             d = np.hypot((x - cx) / rx, (y - cy) / ry)
             if d < 1:
                 x, y = cx + (x - cx) / max(d, .1), cy + ((y - cy) / max(d, .1) if d > .1 else ry)
@@ -681,36 +688,36 @@ def halo(g, cx, cy, color, r=22):
         g[m] = (g[m] * (1 - k) + color * k).astype(np.uint8)
 
 
-def pozo():
-    p = Pieza(34, 40)
-    p.rampa(p.oval(17, 30, 13, 8) | p.caja(4, 22, 30, 30), sillares(p.x, p.y, 2, 8, 5) - (p.x > 23), SILLAR)
+def pozo(k=1):
+    p = Pieza(34, 40, k)
+    p.rampa(p.oval(17, 30, 13, 8) | p.caja(4, 22, 30, 30), sillares(p.i, p.j, 2, 8, 5) - (p.x > 23), SILLAR)
     m = p.oval(17, 23, 13, 6); p.rampa(m, 3, SILLAR); p.linea(m); m = p.oval(17, 23, 9, 4); p.rampa(m, 1, MAGIA); p.linea(m)
     for x in (4, 27):
         p.rampa(p.caja(x, 10, x + 3, 24), 1, VIGA)
     d = np.abs(p.x + .5 - 17)
     m = (p.y > 1 + d * .45) & (p.y < 11 + d * .15) & (d < 16)
-    p.rampa(m, tejas(p.x, p.y, 4) - (p.x > 20), TEJADOS[2]); p.linea(m)
+    p.rampa(m, tejas(p.i, p.j, 4) - (p.x > 20), TEJADOS[2]); p.linea(m)
     return p.cierra()
 
 
-def menhir(s, h):
-    p = Pieza(18, h + 6)
+def menhir(s, h, k=1):
+    p = Pieza(18, h + 6, k)
     d = np.abs(p.x + .5 - 9 - (p.y - h) * (.06 if s % 2 else -.06))
     m = (d < 6.5 - 2.4 * (1 - p.y / h) ** 2) & (p.y > 2 + d * .5) & (p.y < h + 3)
-    p.rampa(m, 2 + (p.x < 7) - (p.x > 11) - (azar(p.x // 3, p.y // 4, s) > .8), SILLAR)
+    p.rampa(m, 2 + (p.x < 7) - (p.x > 11) - (azar(p.i // 3, p.j // 4, s) > .8), SILLAR)
     p.rampa(m & (p.y > h - 4), 1, "2f5753 468a58 74b060")
     y = h // 2
     for j, f in enumerate([["o.o", ".o.", "o.o", ".o."], [".o.", "ooo", ".o.", ".o."], ["oo.", ".o.", ".oo", ".o."]][s % 3]):
         for i, c in enumerate(f):
             if c == "o":
-                p.c[y - 2 + j, 8 + i] = MAGIA[2]
+                p.pon(p.caja(8 + i, y - 2 + j, 9 + i, y - 1 + j), MAGIA[2])
     return p.cierra()
 
 
-def obelisco():
-    p = Pieza(40, 72)
+def obelisco(k=1):
+    p = Pieza(40, 72, k)
     for y, a, b in ((58, 34, 10), (50, 26, 9)):
-        m = p.caja(20 - a // 2, y, 20 + a // 2, y + b); p.rampa(m, sillares(p.x, p.y, y, 9, 5) + (p.y < y + 2) - (p.x > 27), SILLAR); p.linea(m)
+        m = p.caja(20 - a // 2, y, 20 + a // 2, y + b); p.rampa(m, sillares(p.i, p.j, y, 9, 5) + (p.y < y + 2) - (p.x > 27), SILLAR); p.linea(m)
     d = np.abs(p.x + .5 - 20)
     m = (d < 5 + (p.y - 14) * .08) & (p.y > 14) & (p.y < 51)
     p.rampa(m, 3 - (p.x > 20) * 2, SILLAR)
@@ -720,9 +727,9 @@ def obelisco():
     return p.cierra()
 
 
-def gran_arbol():
+def gran_arbol(k=1):
     """El árbol viejo de la villa: copa de volúmenes, farolillos y una puerta en el tronco."""
-    p = Pieza(132, 132)
+    p = Pieza(132, 132, k)
     d = p.x + .5 - 66
     an = 13 + 11 * np.clip((p.y - 100) / 26, 0, 1) ** 2
     m = (np.abs(d) < an) & (p.y > 70) & (p.y < 126 + 2 * np.cos(d))
@@ -731,7 +738,7 @@ def gran_arbol():
     lob = [(66, 44, 42, 34), (32, 62, 27, 21), (100, 62, 27, 21), (48, 32, 26, 22), (88, 34, 25, 21), (66, 72, 30, 17), (66, 22, 22, 17)]
     for cx, cy, rx, ry in lob:
         dx, dy = (p.x + .5 - cx) / rx, (p.y + .5 - cy) / ry
-        rug = (azar(p.x // 3, p.y // 2, cx) - .5) * .22
+        rug = (azar(p.i // 3, p.j // 2, cx) - .5) * .22
         m = dx ** 2 + dy ** 2 + rug * .5 <= 1
         z = np.sqrt(np.clip(1 - dx ** 2 - dy ** 2, 0, 1))
         p.rampa(m, np.digitize(-.42 * dx - .62 * dy + .5 * z + rug, [-.15, .2, .55, .85]), "234a55 2f6f66 3f9a72 74c47c c8ec94")
@@ -748,8 +755,8 @@ def nenufar(s):
     return p
 
 
-def banco():
-    p = Pieza(24, 14)
+def banco(k=1):
+    p = Pieza(24, 14, k)
     p.rampa(p.caja(1, 2, 23, 6), 2 - (p.y > 4), VIGA); p.rampa(p.caja(0, 7, 24, 10), 2 - (p.y > 8), VIGA)
     p.rampa(p.caja(2, 10, 4, 13) | p.caja(20, 10, 22, 13), 0, VIGA)
     return p.cierra()
@@ -776,7 +783,7 @@ def componer():
         x0, x1 = int(x - p.w // 2), int(x + p.w // 2)
         if tipo == "casa":
             cuerpos.append((x0, base - p.h, x1, base))
-        libre[max(base - (min(p.h, 26) if tipo == "casa" else 9), 0):max(base + 4, 0), max(x0 - 2, 0):max(x1 + 2, 0)] = False
+        libre[max(base - (min(p.h, 38) if tipo == "casa" else 9), 0):max(base + 4, 0), max(x0 - 2, 0):max(x1 + 2, 0)] = False
 
     def tapa(x0, y0, x1, y1):
         """Cuánto se pisan dos cuerpos, sobre el más pequeño."""
@@ -789,22 +796,22 @@ def componer():
     # plazas
     c = {n: v[:2] for n, v in PLAZAS.items()}
     x, y = c["fuente"]
-    fija(158, x, academia()); fija(y + 18, x, fuente(), "fuente")
+    fija(158, x, academia(CASA)); fija(y + 18, x, fuente(), "fuente")
     fija(y + 2, x - 76, puesto(0), "p"); fija(y + 2, x + 76, puesto(1), "p")
     x, y = c["mercado"]
-    fija(y + 8, x, pozo(), "p")
+    fija(y + 8, x, pozo(MUEBLE), "p")
     for i, (dx, dy) in enumerate(((-72, 4), (-34, -22), (36, -24), (74, 2), (46, 38))):
         fija(y + dy, x + dx, puesto(i), "p")
-    fija(y + 34, x - 48, trastos(1), "p"); fija(y + 30, x - 8, banco(), "p")
+    fija(y + 34, x - 48, trastos(1), "p"); fija(y + 30, x - 8, banco(MUEBLE), "p")
     x, y = c["arbol"]
-    fija(y + 4, x, gran_arbol()); fija(y + 24, x - 34, banco(), "p"); fija(y + 24, x + 34, banco(), "p")
+    fija(y + 4, x, gran_arbol(CASA)); fija(y + 24, x - 34, banco(MUEBLE), "p"); fija(y + 24, x + 34, banco(MUEBLE), "p")
     x, y = c["piedras"]
     for i in range(9):
         a = i / 9 * 2 * np.pi + .35
-        fija(int(y + 4 + 27 * np.sin(a)), int(x + 48 * np.cos(a)), menhir(i, 24 + (i * 7) % 11), "p")
+        fija(int(y + 4 + 27 * np.sin(a)), int(x + 48 * np.cos(a)), menhir(i, 24 + (i * 7) % 11, MUEBLE), "p")
     circulo(g, x, y, 24)
     x, y = c["obelisco"]
-    fija(y + 8, x, obelisco(), "fuente"); fija(y + 20, x - 34, banco(), "p"); fija(y + 20, x + 34, banco(), "p")
+    fija(y + 8, x, obelisco(MUEBLE), "fuente"); fija(y + 20, x - 34, banco(MUEBLE), "p"); fija(y + 20, x + 34, banco(MUEBLE), "p")
     ex, ey, erx, ery = ESTANQUE
     for i in range(11):
         a, k = rng.random() * 6.28, .35 + .45 * rng.random()
@@ -819,13 +826,13 @@ def componer():
         s, tipo = int(rng.integers(1, 999)), tipos[rng.integers(len(tipos))]
         tj, mu = TEJADOS[rng.integers(6)], MUROS[rng.integers(3)]
         if tipo == "cabana":
-            p = cabana(s, int(rng.integers(66, 108)), tj, mu)
+            p = cabana(s, int(rng.integers(66, 100)), tj, mu, CASA)
         elif tipo == "picuda":
-            p = picuda(s, int(rng.integers(46, 72)), tj, mu)
+            p = picuda(s, int(rng.integers(46, 68)), tj, mu, CASA)
         elif tipo == "torre":
-            p = torre(s, int(rng.integers(28, 38)), int(rng.integers(50, 78)), tj, s % 2 == 0)
+            p = torre(s, int(rng.integers(28, 38)), int(rng.integers(44, 64)), tj, s % 2 == 0, k=CASA)
         elif tipo == "seta":
-            p = seta(s, int(rng.integers(50, 82)), TEJADOS[[0, 2, 1, 5][s % 4]])
+            p = seta(s, int(rng.integers(50, 82)), TEJADOS[[0, 2, 1, 5][s % 4]], CASA)
         else:
             p = huerto(s)
         for _ in range(320):
@@ -859,7 +866,7 @@ def componer():
             break
 
     # vegetación: arboledas densas lejos de las calles, arbustos y setitas en el resto
-    arbol = [del_juego(f"tree_{n}") for n in ("oak", "pine", "cherry", "birch")]
+    arbol = [arbol_grande(f"tree_{n}", ARBOL) for n in ("oak", "pine", "cherry", "birch")]
     menudo = [arbusto(0), arbusto(1), arbusto(2), setitas()]
     for _ in range(7000):
         x, y = int(rng.integers(4, W - 4)), int(rng.integers(12, H + 10))
@@ -878,12 +885,13 @@ def componer():
         libre[max(y - h - 1, 0):y + 5, max(x - w - 2, 0):x + w + 2] = False
 
     # farolas: al borde de calles y plazas, sin compás fijo
-    f, puestas = farola(), []
+    f, puestas = farola(MUEBLE), []
     tx0, ty0, tx1, ty1 = TIENDA
     for _ in range(6000):
         x, y = int(rng.integers(8, W - 8)), int(rng.integers(30, H - 4))
         en_tienda = tx0 - 8 < x < tx1 + 8 and ty0 - 6 < y < ty1 + 34
-        if en_tienda or not -5 < via[y, x] < -2:
+        en_plaza = any(((x - a) / rx) ** 2 + ((y - 14 - b) / ry) ** 2 < 1 for a, b, rx, ry in PLAZAS.values())
+        if en_tienda or en_plaza or not -5 < via[y, x] < -2:
             continue
         if all(np.hypot(x - a, (y - b) * 1.3) > 78 for a, b in puestas):
             puestas.append((x, y)); cosas.append((y, x, f, "farola"))

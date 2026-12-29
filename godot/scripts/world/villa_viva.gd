@@ -212,7 +212,7 @@ func _pintar_luz_calle() -> void:
 	for i in VillaDatos.FAROLAS.size():
 		var p: Vector2 = a_mundo(VillaDatos.FAROLAS[i])
 		var k: float = _noche * (0.5 + 0.05 * sin(_t * 3.0 + i * 2.0))
-		_foco(_luz_calle, p + Vector2(0, -56), 44.0, Color(0.55, 1.0, 0.9, k))
+		_foco(_luz_calle, p + Vector2(0, -76), 54.0, Color(0.55, 1.0, 0.9, k))
 		_foco(_luz_calle, p, 92.0, Color(0.35, 0.75, 0.75, k * 0.55))
 	for v in vecinos:   # quien sale de noche lleva candil
 		if v.spr.visible and v.spr.modulate.a > 0.5:
