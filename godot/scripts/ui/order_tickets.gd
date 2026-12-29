@@ -18,6 +18,7 @@ var _tickets: Dictionary = {}  # ActiveOrder -> Button
 var _mas: Button = null
 var _sucio: bool = true
 var _acum: float = 0.0
+var _estado_viejo: bool = false
 
 
 func _ready() -> void:
@@ -33,7 +34,7 @@ func _ready() -> void:
 	# esta fila sí reconstruía entero en cada `item_changed`, ~650 nodos creados
 	# y destruidos por recurso recolectado, y era la causa real de los tirones
 	# que durante un tiempo se le achacaron a las partículas (ver foot_dust.gd).
-	InventoryManager.item_changed.connect(func(_i, _q): _refrescar_estado())
+	InventoryManager.item_changed.connect(func(_i, _q): _estado_viejo = true)
 
 
 func _ensuciar() -> void:
@@ -48,6 +49,9 @@ func _process(delta: float) -> void:
 	if _acum >= REFRESCO:
 		_acum = 0.0
 		_refrescar_paciencia()
+		if _estado_viejo:
+			_estado_viejo = false
+			_refrescar_estado()
 
 
 ## Los pedidos ordenados como en la cola: primero los VIP, luego por llegada.
@@ -161,8 +165,8 @@ func _ticket(entry) -> Button:
 	return b
 
 
-## Verde si puedes entregarlo YA; apagado y sin clic si te falta material. Que
-## un ticket sin stock no responda importa: el clic entrega de verdad y consume.
+## Verde si puedes entregarlo YA. Si falta algo, el tooltip dice qué y quién lo
+## consigue, y el clic lo pone a fabricar o abre la lista de pedidos.
 func _refrescar_estado() -> void:
 	for entry in _tickets:
 		var b = _tickets[entry]
@@ -171,14 +175,14 @@ func _refrescar_estado() -> void:
 		var tengo: int = InventoryManager.get_item_count(entry.data.requested_item)
 		var falta: int = entry.data.requested_quantity
 		var puedo: bool = tengo >= falta and not entry.completed
-		b.disabled = not puedo
-		b.modulate = Color.WHITE if puedo else Color(1, 1, 1, 0.55)
-		_pintar(b, UIPalette.OK if puedo else _color_tier(int(entry.data.tier)))
+		var plan: Dictionary = Guia.plan(entry.data.requested_item, falta)
+		b.modulate = Color.WHITE if puedo or plan.paso == &"fabricar" else Color(1, 1, 1, 0.6)
+		_pintar(b, UIPalette.OK if puedo else UIPalette.GOLD if plan.paso == &"fabricar" else _color_tier(int(entry.data.tier)))
 		b.tooltip_text = "%s\n%d × %s  (tienes %d)\n+%d ⚜%s" % [
 			String(entry.data.display_name),
 			falta, entry.data.requested_item.display_name, tengo,
 			entry.data.coin_reward,
-			"" if puedo else "\n\nTe falta material.",
+			"\n\nClic: entregar" if puedo else "\n\n" + Guia.frase(plan) + ("\nClic: fabricar" if plan.paso == &"fabricar" else ""),
 		]
 
 
@@ -204,8 +208,11 @@ func _entregar(entry) -> void:
 	# El índice se busca AHORA: entre pintar el ticket y pulsarlo, la cola puede
 	# haber cambiado (otro pedido caducó, un worker entregó por su cuenta).
 	var idx: int = OrderManager.get_active_orders().find(entry)
-	if idx >= 0:
-		OrderManager.try_complete_at(idx)
+	if idx < 0 or OrderManager.try_complete_at(idx):
+		return
+	if Guia.fabricar(Guia.plan(entry.data.requested_item, entry.data.requested_quantity)) == 0:
+		UIManager.open(&"orders")
+	_refrescar_estado()
 
 
 func _pintar(b: Button, borde: Color) -> void:

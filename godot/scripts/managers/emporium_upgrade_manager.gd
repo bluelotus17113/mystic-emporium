@@ -30,6 +30,9 @@ const UPGRADES: Array = [
 	{"id": &"mastery", "name": "Maestría Arcana", "icon": "🔮",
 	 "desc": "+10% velocidad de crafteo (acumula)", "effect": &"craft",
 	 "per_level": 0.10, "base_cost": 600, "growth": 1.9, "max": 4, "req": &"speed"},
+	{"id": &"salon", "name": "Ampliar el local", "icon": "🏠",
+	 "desc": "Atiendes a un cliente más a la vez", "effect": &"aforo",
+	 "per_level": 1.0, "base_cost": 2500, "growth": 2.4, "max": 5, "req": &"prices"},
 ]
 
 var _levels: Dictionary = {}  # id(StringName) -> int
@@ -88,11 +91,16 @@ func buy(id: StringName) -> bool:
 
 ## Suma de bonificaciones de un efecto (per_level * nivel de cada nodo).
 func _sum_effect(effect: StringName) -> float:
-	var total: float = 0.0
+	var total: float = VillaManager.efecto(effect)
 	for u in UPGRADES:
 		if u["effect"] == effect:
 			total += float(u["per_level"]) * float(level_of(u["id"]))
 	return total
+
+
+## Clientes de más que caben a la vez.
+func aforo_extra() -> int:
+	return int(_sum_effect(&"aforo"))
 
 
 func sale_multiplier() -> float:

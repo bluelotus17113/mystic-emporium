@@ -88,6 +88,14 @@ func _ready() -> void:
 		var up_panel: Control = preload("res://scripts/ui/emporium_upgrade_panel.gd").new()
 		up_panel.name = "EmporiumUpgradePanel"
 		ui_canvas.add_child(up_panel)
+		var villa_panel: Control = preload("res://scripts/ui/villa_panel.gd").new()
+		villa_panel.name = "VillaPanel"
+		ui_canvas.add_child(villa_panel)
+		AlbumManager.encargo_cerrado.connect(func(quien: StringName, cap: int):
+			Tarjeta.mostrar(ui_canvas, AlbumManager.nombre(quien), [Historias.cierre(quien, cap)]))
+		IdleAutomationManager.ayuda_ganada.connect(func(k: StringName):
+			var g: Dictionary = IdleAutomationManager.GANAR[k]
+			Tarjeta.mostrar(ui_canvas, "Ayuda ganada: %s" % g.nombre, [g.hace, "Se enciende y se apaga con el engranaje de arriba."]))
 		var siege_hud: Control = preload("res://scripts/ui/siege_hud.gd").new()
 		siege_hud.name = "SiegeHUD"
 		ui_canvas.add_child(siege_hud)

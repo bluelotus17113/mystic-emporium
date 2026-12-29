@@ -65,7 +65,7 @@ func _rhythm_mult() -> float:
 
 
 func get_capacity() -> int:
-	return BASE_CAPACITY + get_tree().get_nodes_in_group("customer_chairs").size()
+	return BASE_CAPACITY + EmporiumUpgradeManager.aforo_extra() + get_tree().get_nodes_in_group("customer_chairs").size()
 
 
 func _find_free_chair() -> Node:
@@ -82,7 +82,13 @@ func generate_new_order() -> OrderData:
 		return null
 	var order_data: OrderData = null
 	var skin: StringName = _habitual_libre() if randf() < HABITUAL_CHANCE else &""
-	if skin != &"":
+	var con_encargo: Array = AlbumManager.con_encargo().filter(func(s): return not _dentro(s))
+	if not con_encargo.is_empty() and randf() < HABITUAL_CHANCE:
+		skin = con_encargo.pick_random()
+		order_data = _pedido_de_encargo(skin)
+		if order_data == null:
+			skin = &""
+	elif skin != &"":
 		order_data = _pedido_de(_find_item_by_id(AlbumManager.favorito(skin)))
 		order_data.display_name = "Lo de siempre, para %s" % AlbumManager.nombre(skin)
 	# ponytail: 40% procedurales si hay recetas unlocked, 60% catálogo fijo.
@@ -313,6 +319,9 @@ func try_complete_at(index: int) -> bool:
 	var needed: Array = [{"item": order.requested_item, "qty": order.requested_quantity}]
 	# Marcar antes de consumir para que cualquier signal en cascada vea el estado correcto.
 	entry.completed = true
+	var mejores: Array = [0, 0]
+	if InventoryManager.has_items(needed):
+		mejores = InventoryManager.apartar_mejores(order.requested_item, order.requested_quantity)
 	if not InventoryManager.consume_items(needed):
 		entry.completed = false  # rollback: no había stock suficiente
 		return false
@@ -327,6 +336,10 @@ func try_complete_at(index: int) -> bool:
 	if entry.customer != null and is_instance_valid(entry.customer) and entry.customer.has_method("get_coin_mult"):
 		pers_coin = entry.customer.get_coin_mult()
 		pers_rep = entry.customer.get_rep_mult()
+	# Lo bien hecho se paga: +25% por cada unidad buena y +60% por cada perfecta.
+	pers_coin *= 1.0 + (0.25 * mejores[0] + 0.6 * mejores[1]) / order.requested_quantity
+	if mejores[1] == order.requested_quantity:
+		rep_bonus += 1
 	var antes: int = InventoryManager.arcane_coins
 	InventoryManager.add_coins(int(order.coin_reward * coin_mult * pers_coin * EmporiumUpgradeManager.sale_multiplier()))
 	InventoryManager.add_reputation(int((order.reputation_reward + rep_bonus) * pers_rep * EmporiumUpgradeManager.rep_multiplier()))
@@ -337,6 +350,8 @@ func try_complete_at(index: int) -> bool:
 		StatsManager.apuntar_venta(AlbumManager.nombre(entry.skin), order.requested_item.display_name, cobrado)
 		var regala: bool = AlbumManager.record(entry.skin, order.requested_item, entry.customer.personality.id)
 		entry.customer.celebrar(_regalo_de(entry.skin) if regala else null)
+	if es_encargo(order):
+		AlbumManager.cerrar_encargo(entry.skin)
 	if counter_point != null:
 		VFXManager.play(VFXManager.FX.COINS, counter_point.global_position)
 	AudioManager.play_named(&"order_complete")
@@ -390,8 +405,9 @@ func _is_orderable(item: ItemData) -> bool:
 func _can_craft_now(item: ItemData, depth: int = 0) -> bool:
 	if item == null:
 		return false
-	# Material bruto: se consigue con generadores (siempre "producible").
-	if item.category == GameEnums.ItemCategory.PRIMARY:
+	# Se recoge en el patio y hay dónde. La categoría del ítem no sirve para saberlo:
+	# muchos de los que se fabrican vienen marcados como PRIMARY.
+	if Guia.hay_fuente(item):
 		return true
 	if depth > 6:
 		return false
@@ -411,6 +427,33 @@ func _can_craft_now(item: ItemData, depth: int = 0) -> bool:
 		if all_ok:
 			return true
 	return false
+
+
+func _dentro(skin: StringName) -> bool:
+	return _active.any(func(a): return a.skin == skin)
+
+
+## El encargo que toca en la historia de alguien: lo más valioso que ya sepas hacer
+## para su capítulo. Paga el doble. null si aún no puedes con ninguno.
+func _pedido_de_encargo(skin: StringName) -> OrderData:
+	var cap: int = AlbumManager.encargo(skin)
+	var pool: Array = RecipeManager.get_unlocked_recipes().filter(func(r):
+		return r.output_item != null and r.output_item.tier <= cap + 3 and _can_craft_now(r.output_item)).map(
+		func(r): return r.output_item)
+	if pool.is_empty():
+		return null
+	pool.sort_custom(func(a, b): return a.base_value > b.base_value)
+	var d: OrderData = _pedido_de(pool[absi(hash("%s%d" % [skin, cap])) % mini(4, pool.size())])
+	d.id = StringName("proc_encargo_%d_%s" % [cap, skin])
+	d.display_name = "Encargo de %s" % AlbumManager.nombre(skin)
+	d.requested_quantity = 1
+	d.coin_reward = int(d.requested_item.base_value * (1.0 + d.tier * 0.3) * 2.0)
+	d.reputation_reward += 2 * cap
+	return d
+
+
+static func es_encargo(o: OrderData) -> bool:
+	return o != null and String(o.id).begins_with("proc_encargo")
 
 
 ## Un conocido que no esté ya en la cola y cuyo pedido de siempre se pueda hacer.
@@ -542,6 +585,22 @@ func load_save_state(data: Dictionary) -> void:
 		# Respawnear cliente solo si la pipeline ya fue cableada y no estaba completed.
 		if not ao.completed and customer_scene != null and spawn_point != null:
 			_spawn_customer_for(ao)
+	queue_changed.emit()
+	_quitar_imposibles.call_deferred()   # con el patio y las estaciones ya puestos
+
+
+## Partidas de antes: había clientes pidiendo cosas que aún no se podían hacer. Se
+## van sin contar como pedido perdido.
+func _quitar_imposibles() -> void:
+	for a in _active.duplicate():
+		var i: ItemData = a.data.requested_item
+		if _can_craft_now(i) or InventoryManager.get_item_count(i) >= a.data.requested_quantity:
+			continue
+		_active.erase(a)
+		if is_instance_valid(a.customer):
+			a.customer.queue_free()
+		if is_instance_valid(a.chair):
+			a.chair.release()
 	queue_changed.emit()
 
 

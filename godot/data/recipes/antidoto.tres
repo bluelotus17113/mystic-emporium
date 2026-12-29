@@ -15,6 +15,6 @@ ingredient_quantities = [1, 1]
 output_item = ExtResource("4")
 output_quantity = 1
 crafting_time = 6
-required_station_type = 0
+required_station_type = 1
 unlocked_by_default = false
 tier = 2

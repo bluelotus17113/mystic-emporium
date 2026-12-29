@@ -769,6 +769,59 @@ def trastos(s):
     return p.cierra()
 
 
+# ── la villa por restaurar ───────────────────────────────────────────────
+# id -> a qué piezas toca, por (x, base). Se pinta la villa dos veces y el parche es la diferencia.
+RUINAS = {
+    "fuente": lambda x, b, p: (x, b) == (876, 250),
+    "cabana": lambda x, b, p: (x, b) == (388, 232),
+    "mercado": lambda x, b, p: 400 < x < 600 and 655 < b < 735 and p.h > 40,
+    "seta": lambda x, b, p: (x, b) == (722, 247),
+    "picuda": lambda x, b, p: (x, b) == (1088, 251),
+    "torre": lambda x, b, p: (x, b) == (627, 236),
+    "obelisco": lambda x, b, p: (x, b) == (1060, 708),
+    "academia": lambda x, b, p: (x, b) == (876, 158),
+}
+
+
+def arruina(p, s, cual):
+    """La misma pieza tras años de abandono: sin luz, con boquetes, tablones y maleza."""
+    q = Pieza(p.w, p.h); q.c, q.a = p.c.copy(), p.a.copy()
+    es = lambda r: q.a & (p.c[:, :, None] == r[None, None]).all(-1).any(-1)
+    vidrio, x, y = es(LUZ) | es(MAGIA), q.i, q.j
+    gris = q.c.mean(-1, keepdims=True)                            # el color se ha ido
+    oscuro = ~(p.c == CONTORNO).all(-1)
+    q.c[oscuro] = ((q.c * .5 + gris * np.array([.40, .42, .46])) * .86).clip(0, 255).astype(np.uint8)[oscuro]
+    if cual == "fuente":
+        q.pon(vidrio & (y > 34), hx("4b4458 5a5268 3f394c")[np.where(azar(x // 4, y // 2, s) > .7, 1, np.where(azar(x // 5, y // 2, s + 1) > .75, 2, 0))])
+        q.a &= ~(vidrio & (y > 24) & (y <= 40) & (np.abs(x - p.w / 2) > 13))     # sin chorros
+        q.pon(vidrio & (y <= 34) & q.a, hx("4b4458")[0])
+    else:
+        q.pon(vidrio, hx("241c33")[0])
+        tabla = vidrio & (((x + y) % 9 < 3) | ((x - y) % 13 < 3)) & (p.h > 60)
+        q.rampa(tabla, 1 + ((x + y) % 9 < 1), VIGA)
+    rng = np.random.default_rng(s)
+    if p.h > 90 and p.w > 60:                                     # boquetes: vigas y negrura
+        ys, xs = np.where(p.a & (y > p.h * .16) & (y < p.h * .62) & ~vidrio)
+        for _ in range(max(3, p.w // 38)):
+            k = rng.integers(len(xs)); cx, cy = xs[k], ys[k]
+            r = rng.integers(8, 14)
+            d = np.hypot(x - cx, (y - cy) * 1.25) + 5 * azar(x // 3, y // 3, s + cx)
+            m = p.a & (d < r + 3)
+            dentro = np.pad(p.a, 3)[6:, 3:-3] & np.pad(p.a, 3)[:-6, 3:-3] & np.pad(p.a, 3)[3:-3, 6:] & np.pad(p.a, 3)[3:-3, :-6]
+            m &= dentro
+            q.pon(m, hx("1d1628")[0]); q.linea(m)
+            q.rampa(m & (d < r + 1) & ((x - cx + 60) % 8 < 2), 1 + ((x - cx + 60) % 8 < 1), VIGA)
+    alto = 12 if p.h < 80 else 26                                  # la maleza sube desde el suelo
+    col = azar(x // 3, x * 0, s + 9)
+    abajo = p.a[::-1].argmax(0)
+    suelo = p.h - 1 - np.where(p.a.any(0), abajo, 0)
+    hiedra(q, p.a & (y > suelo - alto * (.25 + col)), s + 4)
+    hiedra(q, p.a & (azar(x // 7, y // 6, s + 5) > .93), s + 6)
+    q.pon(p.a & (p.c == CONTORNO).all(-1) & q.a & (azar(x // 7, y // 6, s + 5) <= .93), CONTORNO)
+    q.a &= p.a
+    return q
+
+
 # ── composición ──────────────────────────────────────────────────────────
 
 def componer():
@@ -906,15 +959,31 @@ def componer():
     capa = np.zeros((H, W, 3), np.uint8)
     agua = (g[:, :, None] == hx("4aa3c8 3a86b4 92d8ee")[None, None]).all(-1).any(-1)
     capa[agua, 1] = 1
+    rota, dueno = g.copy(), np.zeros((H, W), int)                 # la misma villa, con lo que está en ruinas
     for n, (base, x, p, tipo) in enumerate(cosas):
-        if tipo != "agua":
-            sombra(g, x, base, p.w * (.6 if tipo == "arbol" else 1.0))
-        if tipo in ("farola", "cristal", "fuente"):
-            halo(g, x, base - 4, MAGIA[2] if tipo != "cristal" else hx("c89bff")[0], 20 if tipo != "fuente" else 48)
+        cual = next((i for i, (_, f) in enumerate(RUINAS.items()) if tipo != "arbol" and f(x, base, p)), -1)
+        for z in (g, rota):
+            if tipo != "agua":
+                sombra(z, x, base, p.w * (.6 if tipo == "arbol" else 1.0))
+            if tipo in ("farola", "cristal", "fuente") and (z is g or cual < 0):
+                halo(z, x, base - 4, MAGIA[2] if tipo != "cristal" else hx("c89bff")[0], 20 if tipo != "fuente" else 48)
+        if cual >= 0:
+            marcado = np.zeros((H, W, 3), np.uint8); lleno = Pieza(p.w, p.h); lleno.c[:] = cual + 1; lleno.a = p.a
+            pega(marcado, lleno, x, base); dueno[marcado[..., 0] > 0] = cual + 1
+            if cual == 0:                                         # al apagarse, también pierde el resplandor
+                yy, xx = np.ogrid[:H, :W]; dueno[(np.hypot(xx - x, (yy - base + 4) * 1.5) < 49) & (dueno == 0)] = 1
         pega(g, p, x, base)
+        pega(rota, arruina(p, 40 + n % 97, list(RUINAS)[cual]) if cual >= 0 else p, x, base)
         marca(capa, p, x, base, tipo, n)
     print(f"villa: {sum(c[3] == 'casa' for c in cosas)} edificios, {len(puestas)} farolas, {len(cosas)} piezas")
-    return g.repeat(2, 0).repeat(2, 1), capa, datos(cosas)
+    parches, sitios = {}, {}
+    for i, n in enumerate(RUINAS):
+        m = (g != rota).any(-1) & (dueno == i + 1)
+        ys, xs = np.where(m); x0, y0, x1, y1 = xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
+        parches[n] = np.dstack([rota, m * 255]).astype(np.uint8)[y0:y1, x0:x1]; sitios[n] = (x0, y0, x1 - x0, y1 - y0)
+    guion = datos(cosas) + "## Lo que está en ruinas: dónde va el parche villa_ruina_<id>.png.\nconst RUINAS: Dictionary = {" + \
+        ", ".join(f'&"{n}": Rect2({", ".join(map(str, r))})' for n, r in sitios.items()) + "}\n"
+    return g.repeat(2, 0).repeat(2, 1), capa, guion, parches
 
 
 if __name__ == "__main__":

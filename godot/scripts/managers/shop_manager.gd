@@ -59,13 +59,13 @@ func try_buy(worker_type: int) -> void:
 	if scene == null:
 		purchase_failed.emit("Escena del worker no se pudo cargar. Reiniciá Godot.")
 		# Reembolsar las coins porque ya las gastamos arriba.
-		InventoryManager.add_coins(cost)
+		InventoryManager.devolver_monedas(cost)
 		print("[Shop] FAIL: scene is null for type %d (load failed)" % worker_type)
 		return
 	var instance = scene.instantiate()
 	if instance == null:
 		purchase_failed.emit("No se pudo instanciar el worker.")
-		InventoryManager.add_coins(cost)
+		InventoryManager.devolver_monedas(cost)
 		print("[Shop] FAIL: instantiate returned null for type %d" % worker_type)
 		return
 	spawn_container.add_child(instance)
@@ -159,7 +159,7 @@ func try_contratar(idx: int) -> void:
 	var scene: PackedScene = worker_scenes[tipo]
 	var inst = scene.instantiate() if scene != null else null
 	if inst == null:
-		InventoryManager.add_coins(precio)   # devolver lo cobrado
+		InventoryManager.devolver_monedas(precio)   # devolver lo cobrado
 		purchase_failed.emit("No se pudo instanciar el ayudante.")
 		return
 	spawn_container.add_child(inst)

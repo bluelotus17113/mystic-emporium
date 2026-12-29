@@ -25,6 +25,8 @@ var reputation: int = 0:
 
 ## item id (StringName) -> quantity
 var items: Dictionary = {}
+## item id -> [buenas, perfectas]: cuántas de las que hay salieron mejor que normales.
+var calidad: Dictionary = {}
 ## item id -> ItemData (cache for lookups)
 var item_lookup: Dictionary = {}
 
@@ -44,7 +46,8 @@ func add_reputation(amount: int) -> void:
 	reputation += amount
 
 
-func add_item(item: ItemData, qty: int = 1) -> bool:
+## `mejor`: 0 normal, 1 buena, 2 perfecta (ver ToqueMagico).
+func add_item(item: ItemData, qty: int = 1, mejor: int = 0) -> bool:
 	if item == null or qty <= 0:
 		return false
 	var current_total: int = get_total_count()
@@ -55,6 +58,9 @@ func add_item(item: ItemData, qty: int = 1) -> bool:
 	items[item.id] = new_qty
 	item_lookup[item.id] = item
 	_cached_total += qty
+	if mejor > 0:
+		var c: Array = calidad.get_or_add(item.id, [0, 0])
+		c[mejor - 1] += qty
 	item_changed.emit(item, new_qty)
 	return true
 
@@ -71,6 +77,13 @@ func remove_item(item: ItemData, qty: int = 1) -> bool:
 	else:
 		items[item.id] = new_qty
 	_cached_total -= qty
+	# Vender o usar de ingrediente gasta antes lo normal; lo perfecto, lo último.
+	if calidad.has(item.id):
+		var c: Array = calidad[item.id]
+		c[1] = mini(c[1], new_qty)
+		c[0] = mini(c[0], new_qty - c[1])
+		if c == [0, 0]:
+			calidad.erase(item.id)
 	item_changed.emit(item, new_qty)
 	return true
 
@@ -81,7 +94,25 @@ func get_item_count(item: ItemData) -> int:
 	return items.get(item.id, 0)
 
 
-## Vende qty unidades de un ítem por su base_value. Devuelve coins ganadas (0 si falla).
+## Aparta las mejores para un cliente: [buenas, perfectas]. Llamar justo antes de
+## quitar esas `qty` unidades con remove_item o consume_items.
+func apartar_mejores(item: ItemData, qty: int) -> Array:
+	var c: Array = calidad.get(item.id, [0, 0])
+	var p: int = mini(c[1], qty)
+	var b: int = mini(c[0], qty - p)
+	if p + b > 0:
+		c[1] -= p
+		c[0] -= b
+	return [b, p]
+
+
+## Lo que dan por una unidad fuera del mostrador: la mitad. A un cliente se le
+## cobra entre el triple y el quíntuple de esto.
+func precio_directo(item: ItemData) -> int:
+	return maxi(1, item.base_value / 2)
+
+
+## Vende qty unidades de un ítem por su precio_directo, sin bono de estrellas. Devuelve coins ganadas (0 si falla).
 func sell_item(item: ItemData, qty: int = 1) -> int:
 	if item == null or qty <= 0:
 		return 0
@@ -91,12 +122,13 @@ func sell_item(item: ItemData, qty: int = 1) -> int:
 	qty = min(qty, have)
 	if not remove_item(item, qty):
 		return 0
-	var gain: int = item.base_value * qty
-	add_coins(gain)
+	var gain: int = precio_directo(item) * qty
+	devolver_monedas(gain)
+	AudioManager.play_named(&"coin")
 	return gain
 
 
-## Vende todo el inventario por base_value. Devuelve coins totales ganadas.
+## Vende todo el inventario por su precio_directo. Devuelve coins totales ganadas.
 func sell_all() -> int:
 	var total: int = 0
 	for id in items.keys().duplicate():
@@ -135,6 +167,11 @@ func get_total_count() -> int:
 	return _cached_total
 
 
+## Monedas que no son ganancia (reembolsos, venta directa): sin multiplicar.
+func devolver_monedas(amount: int) -> void:
+	arcane_coins += amount
+
+
 func add_coins(amount: int) -> void:
 	# ponytail: el multiplicador de prestigio aplica solo a GANANCIA, no a gasto.
 	# Si en algún sitio se pasa amount negativo (refund), evitamos amplificarlo.
@@ -147,6 +184,7 @@ func add_coins(amount: int) -> void:
 func reset_for_prestige() -> void:
 	arcane_coins = STARTING_COINS
 	items.clear()
+	calidad.clear()
 	_cache_dirty = true
 	_cached_total = 0
 	reputation = 0
@@ -166,6 +204,7 @@ func get_save_state() -> Dictionary:
 	return {
 		"arcane_coins": arcane_coins,
 		"items": items.duplicate(),
+		"calidad": calidad.duplicate(true),
 		"max_capacity": max_capacity,
 		"reputation": reputation,
 	}
@@ -174,6 +213,10 @@ func get_save_state() -> Dictionary:
 func load_save_state(data: Dictionary) -> void:
 	arcane_coins = data.get("arcane_coins", STARTING_COINS)
 	items = data.get("items", {}).duplicate()
+	calidad.clear()
+	var cs: Dictionary = data.get("calidad", {})
+	for id in cs:
+		calidad[StringName(id)] = [int(cs[id][0]), int(cs[id][1])]
 	max_capacity = data.get("max_capacity", 200)
 	reputation = data.get("reputation", 0)
 	_cache_dirty = true

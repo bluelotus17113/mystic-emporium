@@ -596,7 +596,10 @@ func _menu_wardrobe() -> void:
 
 
 func _menu_toggle_orders() -> void:
-	IdleAutomationManager.auto_orders = not IdleAutomationManager.auto_orders
+	if not IdleAutomationManager.ganada(&"orders"):
+		NotificationManager.post("Auto-pedidos: %s para ganarlo." % IdleAutomationManager.GANAR[&"orders"].pide.to_lower())
+		return
+	IdleAutomationManager.set_auto(&"orders", not IdleAutomationManager.auto_orders)
 	var on: bool = IdleAutomationManager.auto_orders
 	say("🛎" if on else "🚫")
 	NotificationManager.post("Auto-pedidos %s." % ("activados" if on else "pausados"), NotificationManager.Kind.INFO)

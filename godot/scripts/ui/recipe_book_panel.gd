@@ -70,6 +70,7 @@ func _ready() -> void:
 func _on_visibility_changed() -> void:
 	# Animación de apertura: pop-in con escala y fade
 	if visible and not _was_visible:
+		_refilter()   # el catálogo llega después de este _ready
 		_animate_open()
 	_was_visible = visible
 
@@ -242,7 +243,7 @@ func _build_entry(recipe: RecipeData) -> Control:
 	top_orn.add_theme_font_size_override(&"font_size", 12)
 	container.add_child(top_orn)
 
-	# === Header: icono + drop cap + título ===
+	# === Header: icono + título ===
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override(&"separation", 12)
 	container.add_child(header)
@@ -263,31 +264,19 @@ func _build_entry(recipe: RecipeData) -> Control:
 	title_box.add_theme_constant_override(&"separation", 0)
 	header.add_child(title_box)
 
-	# Drop cap + título en línea horizontal
 	var title_row := HBoxContainer.new()
 	title_row.add_theme_constant_override(&"separation", 4)
 	title_box.add_child(title_row)
 
 	var stars: String = "★".repeat(recipe.tier)
 	var name_str: String = recipe.display_name if is_unlocked else "???"
-	# Drop cap = primera letra del nombre, grande
-	if is_unlocked and name_str.length() > 0:
-		var drop_cap := Label.new()
-		drop_cap.text = name_str.substr(0, 1)
-		drop_cap.add_theme_font_size_override(&"font_size", 26)
-		drop_cap.add_theme_color_override(&"font_color", Color(0.55, 0.18, 0.10, 1))
-		drop_cap.add_theme_color_override(&"font_outline_color", Color(0.95, 0.74, 0.30, 0.9))
-		drop_cap.add_theme_constant_override(&"outline_size", 3)
-		title_row.add_child(drop_cap)
-
 	var name_lbl := Label.new()
-	if is_unlocked:
-		name_lbl.text = "%s %s" % [stars, name_str.substr(1)]
-	else:
-		name_lbl.text = "%s  ???" % stars
-	name_lbl.add_theme_font_size_override(&"font_size", 17)
+	name_lbl.text = name_str
+	name_lbl.clip_text = true
+	name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_lbl.add_theme_font_size_override(&"font_size", 22)
 	name_lbl.add_theme_color_override(&"font_color",
-		Color(0.20, 0.10, 0.04, 1) if is_unlocked else Color(0.55, 0.40, 0.20, 0.85))
+		Color(0.20, 0.10, 0.04, 1) if is_unlocked else Color(0.36, 0.22, 0.10, 1))
 	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_lbl.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	title_row.add_child(name_lbl)
@@ -296,31 +285,31 @@ func _build_entry(recipe: RecipeData) -> Control:
 	var subtitle := Label.new()
 	var sym: String = STATION_SYMBOL.get(recipe.required_station_type, "✧")
 	var sname: String = STATION_NAME.get(recipe.required_station_type, "—")
-	subtitle.text = "  %s  %s  ·  ⏱ %.0fs" % [sym, sname, recipe.crafting_time]
-	subtitle.add_theme_font_size_override(&"font_size", 11)
+	subtitle.text = "%s  %s %s · %.0f s" % [stars, sym, sname, recipe.crafting_time]
+	subtitle.add_theme_font_size_override(&"font_size", 17)
 	subtitle.add_theme_color_override(&"font_color",
-		Color(0.50, 0.32, 0.15, 1) if is_unlocked else Color(0.55, 0.42, 0.25, 0.75))
+		Color(0.50, 0.32, 0.15, 1) if is_unlocked else Color(0.36, 0.22, 0.10, 1))
 	title_box.add_child(subtitle)
 
 	# Estado a la derecha
 	var state_label := Label.new()
-	state_label.add_theme_font_size_override(&"font_size", 11)
+	state_label.add_theme_font_size_override(&"font_size", 17)
 	state_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	if is_unlocked:
 		state_label.text = "✓ Conocida"
 		state_label.add_theme_color_override(&"font_color", Color(0.15, 0.40, 0.10, 1))
 	else:
-		state_label.text = "🔒 Oculta"
-		state_label.add_theme_color_override(&"font_color", Color(0.65, 0.45, 0.15, 1))
+		state_label.text = "Por aprender" if not RecipeManager.se_descubre(recipe) else "Por mezclar"
+		state_label.add_theme_color_override(&"font_color", Color(0.36, 0.22, 0.10, 1))
 	header.add_child(state_label)
 
 	# === Sección componentes ===
 	var ing_header := Label.new()
 	ing_header.text = "✥  Componentes  ✥"
 	ing_header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ing_header.add_theme_font_size_override(&"font_size", 11)
+	ing_header.add_theme_font_size_override(&"font_size", 17)
 	ing_header.add_theme_color_override(&"font_color",
-		Color(0.45, 0.25, 0.10, 0.85) if is_unlocked else Color(0.55, 0.42, 0.20, 0.55))
+		Color(0.45, 0.25, 0.10, 0.85) if is_unlocked else Color(0.36, 0.22, 0.10, 1))
 	container.add_child(ing_header)
 
 	var ing_box := HBoxContainer.new()
@@ -330,9 +319,14 @@ func _build_entry(recipe: RecipeData) -> Control:
 
 	if not is_unlocked:
 		var hidden := Label.new()
-		hidden.text = "Investiga más para revelar esta receta..."
-		hidden.add_theme_font_size_override(&"font_size", 11)
-		hidden.add_theme_color_override(&"font_color", Color(0.55, 0.42, 0.20, 0.85))
+		var estudio: ResearchData = ResearchManager.que_ensena(recipe)
+		hidden.text = "Investiga «%s»" % estudio.display_name if estudio != null else "Se descubre mezclando en: %s" % sname
+		hidden.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hidden.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if estudio == null:
+			ing_box.add_child(MesaMezcla.fila_pista(recipe))
+		hidden.add_theme_font_size_override(&"font_size", 17)
+		hidden.add_theme_color_override(&"font_color", Color(0.36, 0.22, 0.10, 1))
 		ing_box.add_child(hidden)
 	else:
 		var pairs: Array = recipe.get_ingredient_pairs()
@@ -368,7 +362,7 @@ func _build_ingredient(item: ItemData, qty: int) -> Control:
 	var qty_lbl := Label.new()
 	qty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	qty_lbl.text = "× %d" % qty
-	qty_lbl.add_theme_font_size_override(&"font_size", 11)
+	qty_lbl.add_theme_font_size_override(&"font_size", 17)
 	qty_lbl.add_theme_color_override(&"font_color", Color(0.20, 0.10, 0.04, 1))
 	box.add_child(qty_lbl)
 

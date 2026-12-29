@@ -536,8 +536,10 @@ def main():
         guarda(a, env / f"{n}.png")
     if not o.sin_ciudad:
         import ciudad
-        villa, capa, guion = ciudad.componer()
+        villa, capa, guion, ruinas = ciudad.componer()
         guarda(villa, fon / "city_plot.png"); guarda(capa, fon / "city_capa.png")
+        for n, a in ruinas.items():
+            guarda(a, env / f"villa_ruina_{n}.png")
         if o.salida == RAIZ / "godot/art":
             (RAIZ / "godot/scripts/world/villa_datos.gd").write_text(guion)
 

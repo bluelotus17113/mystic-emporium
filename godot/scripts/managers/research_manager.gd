@@ -16,6 +16,14 @@ func set_catalog(catalog: Array[ResearchData]) -> void:
 	_all_research = catalog.duplicate()
 
 
+## La investigación que enseña esta receta, o null si no hay ninguna.
+func que_ensena(receta: RecipeData) -> ResearchData:
+	for r in _all_research:
+		if r.recipe_to_unlock == receta or receta in r.extra_recipes_to_unlock:
+			return r
+	return null
+
+
 func set_item_catalog(catalog: Array[ItemData]) -> void:
 	_items_catalog = catalog.duplicate()
 

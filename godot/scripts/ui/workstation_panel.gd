@@ -32,6 +32,50 @@ func _ready() -> void:
 	WindowController.mode_changed.connect(_on_mode_changed)
 	_on_mode_changed(WindowController.is_compact())
 	_build_auto_button()
+	_toque = ToqueMagico.new()
+	craft_box.get_parent().add_child(_toque)
+	craft_box.get_parent().move_child(_toque, craft_box.get_index() + 1)
+	_mesa = MesaMezcla.new()
+	_scroll_caja().add_child(_mesa)
+	_mesa.hide()
+	_boton_mesa = Button.new()
+	_boton_mesa.icon = load("res://art/sprites/ui/glyph/mezcla.png")
+	_boton_mesa.focus_mode = Control.FOCUS_NONE
+	UIPalette.fuente(_boton_mesa)
+	_boton_mesa.pressed.connect(func(): _ver_mesa(not _mesa.visible))
+	status_label.get_parent().add_child(_boton_mesa)
+	visibility_changed.connect(func():
+		if not visible:
+			_toque.soltar())
+
+
+var _toque: ToqueMagico
+var _mesa: MesaMezcla
+var _boton_mesa: Button
+var _caja: VBoxContainer
+
+
+## El scroll solo admite un hijo: la lista y la mesa comparten una caja.
+func _scroll_caja() -> VBoxContainer:
+	if _caja == null:
+		_caja = VBoxContainer.new()
+		_caja.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_caja.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var s: Node = recipe_list.get_parent()
+		recipe_list.reparent(_caja)
+		s.add_child(_caja)
+	return _caja
+
+
+func _ver_mesa(si: bool) -> void:
+	_mesa.visible = si
+	recipe_list.visible = not si
+	_boton_mesa.text = "Volver a las recetas" if si else "Descubrir recetas (%d)" % RecipeManager.por_descubrir(active_station.station_type).size()
+	if si:
+		_mesa.abrir(active_station)
+	else:
+		_populate_recipes()
+
 
 
 func _build_auto_button() -> void:
@@ -84,6 +128,8 @@ func _on_mode_changed(is_compact: bool) -> void:
 func _on_workstation_clicked(station: Workstation) -> void:
 	active_station = station
 	_rebuild()
+	_ver_mesa(false)
+	_toque.mirar(station)
 	# Si el panel ya está abierto (cambiando de una estación a otra), refrescamos
 	# en el sitio: nada de cerrar/reabrir con animación (evita el parpadeo).
 	if not UIManager.is_open(PANEL_NAME):
@@ -156,6 +202,8 @@ func _rebuild() -> void:
 	_auto_button.text = "🤖 Auto: ON" if active_station.auto_craft_enabled else "⏸ Auto: OFF"
 	_auto_button.modulate = Color(0.85, 1, 0.85, 1) if active_station.auto_craft_enabled else Color(1, 0.85, 0.85, 1)
 	status_label.text = ""
+	_auto_button.visible = IdleAutomationManager.ganada(&"craft")
+	_boton_mesa.visible = active_station.station_type != GameEnums.StationType.ARCANE_LIBRARY
 	# Recetas de ESTA estación: sin esto la lista se quedaba con las de la estación
 	# anterior hasta el siguiente evento de crafteo (el "flash" del menú viejo).
 	_populate_recipes()
@@ -183,15 +231,17 @@ func _populate_recipes() -> void:
 		empty.modulate = Color(0.7, 0.7, 0.7, 1)
 		recipe_list.add_child(empty)
 		return
+	# Primero lo que se puede hacer ya.
+	recipes.sort_custom(func(a, b): return int(_can_afford(a)) > int(_can_afford(b)))
 	for recipe in recipes:
 		recipe_list.add_child(_build_recipe_row(recipe))
 
 
 func _build_recipe_row(recipe: RecipeData) -> Control:
-	# Card compacta: una sola fila, alto 48px. Si una receta no cabe en la lista
+	# Card compacta: una sola fila. Si una receta no cabe en la lista
 	# visible, mejor scroll de pocas que cards gigantes que obligan scroll siempre.
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(0, 48)
+	card.custom_minimum_size = Vector2(0, 72)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.clip_contents = true
 	card.tooltip_text = RecipeHints.tooltip_for(recipe)
@@ -208,7 +258,7 @@ func _build_recipe_row(recipe: RecipeData) -> Control:
 	margin.add_child(row)
 
 	var icon_rect := TextureRect.new()
-	icon_rect.custom_minimum_size = Vector2(36, 36)
+	icon_rect.custom_minimum_size = Vector2(48, 48)
 	icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -224,18 +274,20 @@ func _build_recipe_row(recipe: RecipeData) -> Control:
 
 	var name_label := Label.new()
 	name_label.text = "★".repeat(recipe.tier) + " " + recipe.display_name
-	name_label.add_theme_font_size_override(&"font_size", 14)
+	name_label.add_theme_font_size_override(&"font_size", 19)
 	name_label.clip_text = true
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	info.add_child(name_label)
 
-	var ingredients_label := Label.new()
-	ingredients_label.text = _ingredients_to_str(recipe)
-	ingredients_label.add_theme_font_size_override(&"font_size", 11)
-	ingredients_label.modulate = Color(0.85, 0.85, 0.95, 1)
-	ingredients_label.clip_text = true
-	ingredients_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	info.add_child(ingredients_label)
+	var piezas := HFlowContainer.new()
+	piezas.add_theme_constant_override(&"h_separation", 6)
+	info.add_child(piezas)
+	for pair in recipe.get_ingredient_pairs():
+		var hay: int = InventoryManager.get_item_count(pair.item)
+		piezas.add_child(MesaMezcla._icono(pair.item.icon, 28))
+		var l := MesaMezcla._texto_corto("%s/%d" % [NumFormat.short(hay), pair.qty])
+		l.add_theme_color_override(&"font_color", UIPalette.OK if hay >= pair.qty else UIPalette.WARN)
+		piezas.add_child(l)
 
 	var craft_button := Button.new()
 	craft_button.text = "🔨"
@@ -245,17 +297,6 @@ func _build_recipe_row(recipe: RecipeData) -> Control:
 	craft_button.pressed.connect(_on_craft_pressed.bind(recipe))
 	row.add_child(craft_button)
 	return card
-
-
-func _ingredients_to_str(recipe: RecipeData) -> String:
-	var parts: Array[String] = []
-	for pair in recipe.get_ingredient_pairs():
-		var item: ItemData = pair.item
-		if item == null:
-			continue
-		var have: int = InventoryManager.get_item_count(item)
-		parts.append("%s %d/%d" % [item.display_name, have, pair.qty])
-	return " · ".join(parts)
 
 
 func _can_afford(recipe: RecipeData) -> bool:

@@ -15,6 +15,7 @@ func _ready() -> void:
 	_close.pressed.connect(UIManager.close_active)
 	_grid.columns = COLS
 	visibility_changed.connect(func():
+		_dentro_de = &""
 		if visible:
 			_rebuild())
 	AlbumManager.album_updated.connect(func(_s):
@@ -29,9 +30,65 @@ func _all_skins() -> Array:
 	return out
 
 
+## La ficha de alguien por dentro: sus capítulos y el encargo que tiene pendiente.
+var _dentro_de: StringName = &""
+
+
+func _abrir(skin: StringName) -> void:
+	_dentro_de = skin
+	_rebuild()
+
+
+func _historia(skin: StringName) -> void:
+	_title.text = AlbumManager.nombre(skin) if AlbumManager.es_conocido(skin) else _pretty(skin)
+	_grid.columns = 1
+	var fila := HBoxContainer.new()
+	fila.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fila.add_theme_constant_override(&"separation", 20)
+	_grid.add_child(fila)
+	var izq := VBoxContainer.new()
+	fila.add_child(izq)
+	izq.add_child(MesaMezcla._icono(_portrait(skin), 192))
+	izq.add_child(_corazones(AlbumManager.trato(skin)))
+	var volver := Button.new()
+	volver.text = "Volver"
+	volver.focus_mode = Control.FOCUS_NONE
+	UIPalette.fuente(volver)
+	volver.pressed.connect(_abrir.bind(&""))
+	izq.add_child(volver)
+	var v := VBoxContainer.new()
+	v.custom_minimum_size.x = 640
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override(&"separation", 10)
+	fila.add_child(v)
+	var dibuja := func(t: String, c: Color) -> void:
+		var l := MesaMezcla._texto(t, c)
+		l.add_theme_font_size_override(&"font_size", 22)
+		v.add_child(l)
+	var fav: ItemData = OrderManager._find_item_by_id(AlbumManager.favorito(skin))
+	dibuja.call("%s · %d pedidos%s" % [AlbumManager.NOMBRE_TRATO[AlbumManager.trato(skin)], AlbumManager.get_count(skin),
+		" · Lo de siempre: %s" % fav.display_name if fav != null else ""], UIPalette.TEXT_DIM)
+	var abiertos: int = AlbumManager.trato(skin)
+	for cap in range(1, Historias.capitulos(skin) + 1):
+		if cap > abiertos:
+			dibuja.call("Capítulo %d: a las %d visitas (lleva %d)." % [cap, AlbumManager.TRATO[cap - 1], AlbumManager.get_count(skin)], UIPalette.TEXT_OFF)
+			continue
+		dibuja.call(Historias.relato(skin, cap), UIPalette.TEXT)
+		if cap <= AlbumManager.encargos_hechos(skin):
+			dibuja.call(Historias.cierre(skin, cap), UIPalette.OK)
+		elif cap == AlbumManager.encargo(skin):
+			dibuja.call("Volverá con un encargo especial. Entrégaselo para saber cómo acaba.", UIPalette.GOLD)
+		else:
+			dibuja.call("Antes hay que terminar el capítulo anterior.", UIPalette.TEXT_OFF)
+
+
 func _rebuild() -> void:
 	for c in _grid.get_children():
 		c.queue_free()
+	if _dentro_de != &"":
+		_historia(_dentro_de)
+		return
+	_grid.columns = COLS
 	var skins: Array = _all_skins()
 	_title.text = "📔 Álbum de Clientes  ·  %d/%d" % [AlbumManager.discovered_total(), skins.size()]
 	for skin in skins:
@@ -90,6 +147,13 @@ func _build_entry(skin: StringName) -> Control:
 
 	if discovered:
 		vb.add_child(_corazones(AlbumManager.trato(skin)))
+		card.tooltip_text += "\nClic para leer su historia"
+		if AlbumManager.encargo(skin) > 0:   # hay algo nuevo que leer
+			sb.border_color = UIPalette.GOLD
+			sb.set_border_width_all(3)
+		card.gui_input.connect(func(e: InputEvent):
+			if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+				_abrir.call_deferred(skin))
 	return card
 
 

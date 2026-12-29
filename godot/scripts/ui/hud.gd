@@ -90,6 +90,8 @@ func _ready() -> void:
 	_wire_zone_switcher()
 	_setup_action_button_hover()
 	_build_auto_chips()
+	$Root.add_child(Objetivo.new())
+	$Root.move_child($Root/Objetivo, 0)
 	_refresh_all()
 
 
@@ -227,15 +229,29 @@ func _build_auto_chips() -> void:
 		caja.add_child(btn)
 		_chip_buttons[c.key] = btn
 	auto_button.pressed.connect(_abrir_automatizacion)
+	IdleAutomationManager.ayuda_ganada.connect(func(_k): _refresh_auto_button())
 	_refresh_auto_button()
 
 
 func _abrir_automatizacion() -> void:
+	_pintar_ganadas()
 	# Justo debajo del botón, alineado con su borde izquierdo.
 	var r: Rect2 = auto_button.get_global_rect()
 	_auto_popup.popup(Rect2i(
 		Vector2i(int(r.position.x), int(r.end.y + 6)),
 		Vector2i(0, 0)))
+
+
+## Las que aún no se han ganado dicen qué falta, con candado.
+func _pintar_ganadas() -> void:
+	for c in _AUTO_CHIPS:
+		var g: Dictionary = IdleAutomationManager.GANAR[c.key]
+		var si: bool = IdleAutomationManager.ganada(c.key)
+		var btn: Button = _chip_buttons[c.key]
+		btn.disabled = not si
+		btn.icon = load("res://art/sprites/ui/glyph/%s.png" % (c.ico if si else "candado"))
+		btn.text = c.label if si else "%s %d/%d" % [c.label, mini(StatsManager.get_stat(g.stat), g.n), g.n]
+		btn.tooltip_text = g.hace if si else "%s para ganarla." % g.pide
 
 
 func _refresh_auto_button() -> void:

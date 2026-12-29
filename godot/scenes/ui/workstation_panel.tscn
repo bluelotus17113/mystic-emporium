@@ -26,14 +26,14 @@ corner_detail = 1
 anti_aliasing = false
 
 [node name="WorkstationPanel" type="PanelContainer"]
-custom_minimum_size = Vector2(440, 0)
+custom_minimum_size = Vector2(560, 0)
 anchors_preset = 4
 anchor_top = 0.5
 anchor_bottom = 0.5
 offset_left = 20.0
-offset_top = -300.0
-offset_right = 460.0
-offset_bottom = 300.0
+offset_top = -270.0
+offset_right = 580.0
+offset_bottom = 330.0
 grow_vertical = 2
 script = ExtResource("1_ws")
 
@@ -84,7 +84,7 @@ theme_override_constants/separation = 2
 [node name="CraftLabel" type="Label" parent="Margin/VBox/CraftProgressBox"]
 layout_mode = 2
 text = "⚗ Crafteando…"
-theme_override_font_sizes/font_size = 13
+theme_override_font_sizes/font_size = 18
 modulate = Color(1, 0.92, 0.55, 1)
 
 [node name="CraftBar" type="ProgressBar" parent="Margin/VBox/CraftProgressBox"]
@@ -112,5 +112,5 @@ theme_override_constants/separation = 4
 layout_mode = 2
 text = ""
 horizontal_alignment = 1
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 18
 modulate = Color(0.7, 0.95, 0.7, 1)

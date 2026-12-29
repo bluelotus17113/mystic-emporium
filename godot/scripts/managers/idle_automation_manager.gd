@@ -5,23 +5,51 @@ extends Node
 ## Cada N segundos evalúa el estado del juego y dispara acciones óptimas.
 
 signal automation_toggled(key: StringName, on: bool)
+signal ayuda_ganada(key: StringName)
+
+## Cada ayuda se gana haciendo eso mismo a mano unas cuantas veces.
+const GANAR: Dictionary = {
+	&"craft": {"stat": "items_crafted_total", "n": 10, "pide": "Fabrica 10 cosas a mano", "nombre": "Fabricar sola",
+		"hace": "Cuando un cliente pide algo y hay materiales, las estaciones lo fabrican."},
+	&"orders": {"stat": "orders_completed", "n": 8, "pide": "Entrega 8 pedidos a mano", "nombre": "Entregar sola",
+		"hace": "Lo que ya está hecho se entrega sin que pulses. También despacha encargos mientras no estás."},
+	&"upgrade": {"stat": "upgrades_done", "n": 3, "pide": "Mejora 3 veces algo", "nombre": "Mejorar sola",
+		"hace": "Con monedas de sobra, sube de nivel lo más barato."},
+	&"research": {"stat": "research_completed", "n": 2, "pide": "Completa 2 investigaciones", "nombre": "Investigar sola",
+		"hace": "Al acabar una investigación, empieza la siguiente que puedas pagar."},
+	&"buy_workers": {"stat": "workers_hired", "n": 3, "pide": "Contrata a 3 ayudantes", "nombre": "Contratar sola",
+		"hace": "Si se acumulan pedidos y sobran monedas, contrata a alguien. Empieza apagado."},
+}
+var ganadas: Array[StringName] = []
 
 const TICK_INTERVAL: float = 1.5
 const UPGRADE_RESERVE_RATIO: float = 1.5  ## Solo mejora si coins >= cost * 1.5
 const WORKER_AUTO_BUY_RESERVE: int = 50    ## Coins reserva tras compra
 
-@export var auto_craft: bool = true
-@export var auto_research: bool = true
-@export var auto_upgrade: bool = true
+@export var auto_craft: bool = false
+@export var auto_research: bool = false
+@export var auto_upgrade: bool = false
 @export var auto_buy_workers: bool = false
-@export var auto_orders: bool = true  ## ProtagonistAI ya hace esto, exponemos toggle.
+@export var auto_orders: bool = false  ## ProtagonistAI ya hace esto, exponemos toggle.
 
 var _tick_timer: float = 0.0
 var _items_for_orders: Dictionary = {}  # item_id -> {qty: int, max_tier: int}
 
 
 func _ready() -> void:
-	pass
+	(func(): StatsManager.stat_changed.connect(_al_contar)).call_deferred()
+
+
+func _al_contar(stat: StringName, valor: int) -> void:
+	for k in GANAR:
+		if GANAR[k].stat == String(stat) and valor >= GANAR[k].n and not ganada(k):
+			ganadas.append(k)
+			set_auto(k, k != &"buy_workers")   # gastar en gente lo decide quien juega
+			ayuda_ganada.emit(k)
+
+
+func ganada(key: StringName) -> bool:
+	return key in ganadas
 
 
 func _process(delta: float) -> void:
@@ -215,6 +243,7 @@ func _drive_worker_purchase() -> void:
 # ---------- Public toggles ----------
 
 func set_auto(key: StringName, on: bool) -> void:
+	on = on and ganada(key)
 	match key:
 		&"craft": auto_craft = on
 		&"research": auto_research = on
@@ -241,10 +270,13 @@ func get_save_state() -> Dictionary:
 		"upgrade": auto_upgrade,
 		"buy_workers": auto_buy_workers,
 		"orders": auto_orders,
+		"ganadas": ganadas.map(func(k): return String(k)),
 	}
 
 
 func load_save_state(data: Dictionary) -> void:
+	# Las partidas de antes ya tenían todas las ayudas: se quedan con ellas.
+	ganadas.assign(data.get("ganadas", GANAR.keys()).map(func(k): return StringName(k)))
 	auto_craft = data.get("craft", true)
 	auto_research = data.get("research", true)
 	auto_upgrade = data.get("upgrade", true)

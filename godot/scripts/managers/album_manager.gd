@@ -4,6 +4,7 @@ extends Node
 ## carácter y su pedido de siempre se quedan fijos y vuelve a por él.
 
 signal album_updated(skin: StringName)
+signal encargo_cerrado(skin: StringName, capitulo: int)
 
 const NOMBRES: Dictionary = {
 	&"npc_aldeano": "Tomás", &"npc_aventurero_novato": "Iker", &"npc_aventurero_veterano": "Brunilda",
@@ -67,6 +68,31 @@ func es_conocido(skin: StringName) -> bool:
 ## 0 (de paso) a 3 (amigo): cuántos corazones tiene.
 func trato(skin: StringName) -> int:
 	return TRATO.filter(func(n: int) -> bool: return get_count(skin) >= n).size()
+
+
+## Capítulo cuyo encargo está pendiente (1 a 3), o 0. Cada corazón abre el suyo.
+func encargo(skin: StringName) -> int:
+	if not fichas.has(skin):
+		return 0
+	var hechos: int = encargos_hechos(skin)
+	return hechos + 1 if hechos < mini(trato(skin), Historias.capitulos(skin)) else 0
+
+
+func encargos_hechos(skin: StringName) -> int:
+	return int(fichas.get(skin, {}).get("encargos", 0))
+
+
+func con_encargo() -> Array:
+	return fichas.keys().filter(func(s): return encargo(s) > 0)
+
+
+func cerrar_encargo(skin: StringName) -> void:
+	var cap: int = encargo(skin)
+	if cap == 0:
+		return
+	fichas[skin]["encargos"] = cap
+	album_updated.emit(skin)
+	encargo_cerrado.emit(skin, cap)
 
 
 func favorito(skin: StringName) -> StringName:

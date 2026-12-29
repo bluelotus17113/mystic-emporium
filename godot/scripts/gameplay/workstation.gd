@@ -26,6 +26,12 @@ var _current_recipe: RecipeData = null
 var _is_crafting: bool = false
 var _craft_timer: float = 0.0
 var _queue: Array[RecipeData] = []
+## Toque mágico (ver ToqueMagico): calidad de lo que se está haciendo.
+var calidad: int = 0
+var tocado: bool = false      ## ya se dio el toque a esta tanda
+var en_toque: bool = false    ## alguien está con el gesto: el crafteo le espera
+var _tanda: int = 0           ## cuántos de la cola heredan la calidad
+const ESPERA_TOQUE: float = 8.0
 var _steam: GPUParticles2D = null
 ## Override por-estación del auto-craft. Cuando IdleAutomationManager itera
 ## stations, se salta las que tengan esto en false. El toggle global de
@@ -222,7 +228,7 @@ func _process(delta: float) -> void:
 	_craft_timer += delta
 	var total: float = _total_craft_time()
 	craft_progress.emit(_current_recipe, clamp(_craft_timer / total, 0.0, 1.0))
-	if _craft_timer >= total:
+	if _craft_timer >= total + (ESPERA_TOQUE if en_toque else 0.0):
 		_finish_craft()
 
 
@@ -295,16 +301,40 @@ func _begin_craft(recipe: RecipeData) -> void:
 	craft_started.emit(recipe)
 
 
+## La calidad vale para lo que está en marcha y lo igual que ya espere en cola.
+func dar_toque(cual: int) -> void:
+	en_toque = false
+	if not _is_crafting or tocado:
+		return
+	tocado = true
+	calidad = cual
+	_tanda = 0
+	for r in _queue:
+		if r != _current_recipe:
+			break
+		_tanda += 1
+
+
+## Cuántas de esta receta hay en marcha o en cola.
+func haciendo(receta: RecipeData) -> int:
+	return int(_current_recipe == receta) + _queue.count(receta)
+
+
+func carga() -> int:
+	return int(_is_crafting) + _queue.size()
+
+
 func get_queue_size() -> int:
 	return _queue.size()
 
 
 func _finish_craft() -> void:
 	if _current_recipe != null and _current_recipe.output_item != null:
-		InventoryManager.add_item(_current_recipe.output_item, _current_recipe.output_quantity)
+		InventoryManager.add_item(_current_recipe.output_item, _current_recipe.output_quantity, calidad)
 		StatsManager.bump("items_crafted_total", _current_recipe.output_quantity)
 		# Feedback: se ve QUÉ salió del caldero (cierra el bucle a la vista).
-		FloatingText.spawn(self, "+%d %s" % [_current_recipe.output_quantity, _current_recipe.output_item.display_name], Color(0.82, 0.68, 1.0))
+		FloatingText.spawn(self, "+%d %s%s" % [_current_recipe.output_quantity, _current_recipe.output_item.display_name,
+			["", " · buena", " · perfecta"][calidad]], [Color(0.82, 0.68, 1.0), UIPalette.OK, UIPalette.GOLD][calidad])
 	var finished: RecipeData = _current_recipe
 	_current_recipe = null
 	_is_crafting = false
@@ -317,9 +347,22 @@ func _finish_craft() -> void:
 	_play_finish_pop()
 	craft_completed.emit(finished)
 	# Encadenar la cola manual: el siguiente crafteo (ya pagado) arranca solo.
+	en_toque = false
+	if _tanda > 0 and not _queue.is_empty():
+		_tanda -= 1
+	else:
+		calidad = 0
+		tocado = false
+		_tanda = 0
 	if not _queue.is_empty():
 		_begin_craft(_queue.pop_front())
 		queue_changed.emit(_queue.size())
+
+
+## Un respingo al darle un toque.
+func golpecito() -> void:
+	_play_finish_pop()
+	AudioManager.play_named(&"forge" if station_type == GameEnums.StationType.MYSTIC_FORGE else &"bubble")
 
 
 func _play_finish_pop() -> void:
@@ -350,6 +393,7 @@ func get_state_dict() -> Dictionary:
 		"craft_timer": _craft_timer,
 		"auto_craft": auto_craft_enabled,
 		"queue": queue_ids,
+		"calidad": [calidad, int(tocado), _tanda],
 	}
 
 
@@ -358,6 +402,10 @@ func apply_state_dict(d: Dictionary) -> void:
 	crafting_time_multiplier = float(d.get("time_mult", 1.0))
 	upgrade_cost = int(d.get("upgrade_cost", upgrade_cost))
 	auto_craft_enabled = bool(d.get("auto_craft", true))
+	var cal: Array = d.get("calidad", [0, 0, 0])
+	calidad = int(cal[0])
+	tocado = bool(int(cal[1]))
+	_tanda = int(cal[2])
 	if bool(d.get("crafting", false)):
 		var rid: String = d.get("recipe_id", "")
 		if rid != "":

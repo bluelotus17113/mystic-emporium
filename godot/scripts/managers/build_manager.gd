@@ -557,7 +557,7 @@ func _try_demolish() -> void:
 	# Objetos multi-celda: usar la celda central para lookups y liberar todo el área.
 	var center: Vector2i = _center_of.get(node, grid_pos)
 	var refund: int = int(_grid_cost_lookup.get(center, 30) * DEMOLISH_REFUND_RATIO)
-	InventoryManager.add_coins(refund)
+	InventoryManager.devolver_monedas(refund)
 	GridManager.remove_area(node)
 	_grid_cost_lookup.erase(center)
 	_grid_buildable_lookup.erase(center)

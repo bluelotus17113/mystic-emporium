@@ -34,31 +34,9 @@ const KIND_COLOR: Dictionary = {
 	4: Color(1.0, 0.85, 0.30, 1),
 }
 
-var _current_icon: TextureRect = null
-
-
-func _ensure_current_icon() -> void:
-	if _current_icon != null and is_instance_valid(_current_icon):
-		return
-	_current_icon = TextureRect.new()
-	_current_icon.custom_minimum_size = Vector2(40, 40)
-	_current_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_current_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_current_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	current_box.add_child(_current_icon)
-	current_box.move_child(_current_icon, 0)
-
-
-func _update_current_icon(tex: Texture2D) -> void:
-	_ensure_current_icon()
-	_current_icon.texture = tex
-	_current_icon.visible = tex != null
-
-
 func _ready() -> void:
 	UIManager.register_panel(PANEL_NAME, self)
 	close_button.pressed.connect(UIManager.close_active)
-	deliver_button.pressed.connect(OrderManager.try_complete_current)
 	OrderManager.order_generated.connect(_on_order_generated)
 	OrderManager.order_completed.connect(_on_order_completed)
 	OrderManager.order_expired.connect(_on_order_expired)
@@ -84,6 +62,7 @@ const _STATS: int = 1
 const _ACTIVOS: int = 2
 const _HISTORIAL: int = 4
 const _DIARIO: int = 8
+const _CUENTAS: int = 16   ## solo los «3/5» y los botones: es lo que más cambia
 const _TODO: int = 15
 
 var _pendiente: int = 0
@@ -111,6 +90,9 @@ func _process(_delta: float) -> void:
 	elif _pendiente & _STATS:
 		_pendiente &= ~_STATS
 		_rebuild_stats()
+	elif _pendiente & _CUENTAS:
+		_pendiente &= ~_CUENTAS
+		_refresh_progress()
 	if _pendiente == 0:
 		set_process(false)
 
@@ -137,8 +119,7 @@ func _on_queue_changed() -> void:
 
 
 func _on_item_changed(_item: ItemData, _qty: int) -> void:
-	if visible:
-		_refresh_progress()
+	_marcar(_CUENTAS)
 
 
 func _rebuild() -> void:
@@ -293,76 +274,123 @@ func _rebuild_active() -> void:
 			continue
 		var vieja = _filas_activas[e]         # sin tipar: puede estar liberado
 		if is_instance_valid(vieja):
-			active_box.remove_child(vieja)
+			vieja.get_parent().remove_child(vieja)
 			vieja.queue_free()
 		_filas_activas.erase(e)
-	var order: OrderData = OrderManager.get_current_order()
-	if order == null or order.requested_item == null:
-		current_label.text = "(no hay pedido activo)"
-		current_progress.text = ""
-		deliver_button.disabled = true
-		_update_current_icon(null)
-	else:
-		current_label.text = "%s × %s  →  +%d⚜  +%d★" % [
-			order.display_name, order.requested_item.display_name, order.coin_reward, order.reputation_reward
-		]
-		_update_current_icon(order.requested_item.icon)
-		_refresh_progress()
-	# Mostrar el resto de orders activas como mini filas debajo, reutilizando.
-	var shown_main: bool = false
-	var pos: int = 1                      # 0 es current_box
+	current_box.visible = active_list.is_empty()
+	current_label.text = "Nadie espera ahora mismo."
+	current_progress.text = ""
+	deliver_button.hide()
+	var pos: int = 0
 	for a in active_list:
-		if a == null or a.data == null or a.data == order and not shown_main:
-			shown_main = true
+		if a == null or a.data == null or a.data.requested_item == null:
 			continue
 		var crudo_a = _filas_activas.get(a)
 		var fila: Control = crudo_a if is_instance_valid(crudo_a) else null
 		if fila == null:
 			fila = _build_active_row(a)
 			_filas_activas[a] = fila
-			active_box.add_child(fila)
-		active_box.move_child(fila, mini(pos, active_box.get_child_count() - 1))
+			_lista_activos().add_child(fila)
+		_lista_activos().move_child(fila, mini(pos, _lista_activos().get_child_count() - 1))
 		pos += 1
+	_lista_activos()
+	_scroll_activos.visible = pos > 0
+	_scroll_activos.custom_minimum_size.y = mini(pos, 3) * 124
+	_refresh_progress()
 
 
+var _scroll_activos: ScrollContainer = null
+
+
+func _lista_activos() -> VBoxContainer:
+	if _scroll_activos == null:
+		_scroll_activos = ScrollContainer.new()
+		_scroll_activos.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		active_box.add_child(_scroll_activos)
+		var v := VBoxContainer.new()
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.add_theme_constant_override(&"separation", 8)
+		_scroll_activos.add_child(v)
+	return _scroll_activos.get_child(0)
+
+
+## Un pedido que se explica solo: quién, qué, con qué se hace, qué falta y el botón
+## que lo resuelve. Lo que cambia lo pone `_poner_al_dia`.
 func _build_active_row(active_order) -> Control:
+	var o: OrderData = active_order.data
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override(&"separation", 6)
-	var icon := TextureRect.new()
-	icon.custom_minimum_size = Vector2(28, 28)
-	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	if active_order.data.requested_item != null:
-		icon.texture = active_order.data.requested_item.icon
-	row.add_child(icon)
-	var tier: int = int(active_order.data.tier)
-	if tier >= 2:
-		var crown := Label.new()
-		crown.text = "👑" if tier >= 4 else "★"
-		crown.add_theme_font_size_override(&"font_size", 14)
-		row.add_child(crown)
-	var info := Label.new()
-	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info.text = "%d × %s" % [active_order.data.requested_quantity, active_order.data.requested_item.display_name]
-	info.add_theme_font_size_override(&"font_size", 13)
-	info.clip_text = true
-	info.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	row.add_child(info)
-	# Stock
-	var have: int = InventoryManager.get_item_count(active_order.data.requested_item)
-	var stock := Label.new()
-	stock.text = "%d/%d" % [have, active_order.data.requested_quantity]
-	stock.add_theme_font_size_override(&"font_size", 12)
-	stock.modulate = Color(0.6, 0.95, 0.6, 1) if have >= active_order.data.requested_quantity else Color(0.9, 0.9, 0.6, 1)
-	row.add_child(stock)
-	# Reward
-	var reward := Label.new()
-	reward.text = "+%d⚜" % active_order.data.coin_reward
-	reward.add_theme_font_size_override(&"font_size", 12)
-	reward.modulate = Color(1.0, 0.92, 0.55, 1)
-	row.add_child(reward)
+	row.custom_minimum_size.y = 104
+	row.add_theme_constant_override(&"separation", 12)
+	row.add_child(MesaMezcla._icono(o.requested_item.icon, 64))
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override(&"separation", 3)
+	row.add_child(v)
+	var encargo: bool = OrderManager.es_encargo(o)
+	var t := MesaMezcla._texto("%s: %d × %s" % ["Encargo de " + AlbumManager.nombre(active_order.skin) if encargo
+		else AlbumManager.nombre(active_order.skin), o.requested_quantity, o.requested_item.display_name],
+		UIPalette.GOLD if encargo else UIPalette.TEXT)
+	t.add_theme_font_size_override(&"font_size", 20)
+	v.add_child(t)
+	var piezas := HBoxContainer.new()
+	piezas.add_theme_constant_override(&"separation", 10)
+	v.add_child(piezas)
+	var receta: RecipeData = Guia.receta_de(o.requested_item)
+	var cuentas: Array = []
+	for x in (receta.get_ingredient_pairs() if receta != null else []):
+		var i := MesaMezcla._icono(x.item.icon, 30)
+		i.mouse_filter = Control.MOUSE_FILTER_PASS
+		piezas.add_child(i)
+		var l := MesaMezcla._texto_corto("")
+		piezas.add_child(l)
+		cuentas.append([l, x, i])
+	var falta := MesaMezcla._texto("", UIPalette.TEXT_DIM)
+	v.add_child(falta)
+	var der := VBoxContainer.new()
+	der.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_child(der)
+	var paga := HBoxContainer.new()
+	paga.alignment = BoxContainer.ALIGNMENT_CENTER
+	paga.add_child(MesaMezcla._icono(load("res://art/sprites/ui/res_coin.png"), 24))
+	paga.add_child(MesaMezcla._texto_corto(NumFormat.short(o.coin_reward)))
+	der.add_child(paga)
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(150, 48)
+	b.focus_mode = Control.FOCUS_NONE
+	UIPalette.fuente(b)
+	b.pressed.connect(_resolver.bind(active_order))
+	der.add_child(b)
+	row.set_meta(&"partes", {"cuentas": cuentas, "falta": falta, "boton": b, "receta": receta})
 	return row
+
+
+func _poner_al_dia(a, row: Control) -> void:
+	var d: Dictionary = row.get_meta(&"partes")
+	var plan: Dictionary = Guia.plan(a.data.requested_item, a.data.requested_quantity)
+	var veces: int = maxi(1, ceili(float(plan.falta) / d.receta.output_quantity)) if d.receta != null else 1
+	for c in d.cuentas:
+		var hay: int = InventoryManager.get_item_count(c[1].item)
+		var pide: int = c[1].qty * veces
+		c[0].text = "%d/%d" % [hay, pide]
+		c[0].add_theme_color_override(&"font_color", UIPalette.OK if hay >= pide else UIPalette.WARN)
+		c[2].tooltip_text = "%s: %s" % [c[1].item.display_name, Guia.frase(Guia.plan(c[1].item, pide))]
+	d.falta.text = Guia.frase(plan)
+	d.falta.add_theme_color_override(&"font_color", UIPalette.OK if plan.paso in [&"listo", &"fabricar", &"esperar"] else UIPalette.WARN)
+	d.boton.text = {&"listo": "Entregar", &"fabricar": "Fabricar", &"esperar": "Ver", &"recoger": "Ir al patio",
+		&"construir": "Construir", &"aprender": "Ver cómo"}[plan.paso]
+
+
+func _resolver(a) -> void:
+	var plan: Dictionary = Guia.plan(a.data.requested_item, a.data.requested_quantity)
+	match plan.paso:
+		&"listo":
+			OrderManager.try_complete_at(OrderManager.get_active_orders().find(a))
+		&"fabricar":
+			Guia.fabricar(plan)
+			_refresh_progress()
+		_:
+			Guia.ir(plan)
 
 
 # ---------- Historial ----------
@@ -447,9 +475,6 @@ func _build_history_row(e: Dictionary) -> Control:
 
 
 func _refresh_progress() -> void:
-	var order: OrderData = OrderManager.get_current_order()
-	if order == null or order.requested_item == null:
-		return
-	var have: int = InventoryManager.get_item_count(order.requested_item)
-	current_progress.text = "Stock: %d / %d" % [have, order.requested_quantity]
-	deliver_button.disabled = have < order.requested_quantity
+	for a in _filas_activas:
+		if is_instance_valid(_filas_activas[a]):
+			_poner_al_dia(a, _filas_activas[a])

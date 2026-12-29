@@ -11,14 +11,17 @@ const ENV := "res://art/sprites/environment/%s.png"
 const CAPA: Texture2D = preload("res://art/sprites/tiles/city_capa.png")
 const GENTE_DIA: int = 20
 const GENTE_NOCHE: int = 6
+## Con la villa en ruinas pasea menos gente; cada arreglo trae a un vecino.
+const GENTE_POCA: int = 12
 const PALOMARES: Array[Vector2] = [Vector2(566, 286), Vector2(1190, 287), Vector2(1060, 546), Vector2(560, 548)]
 ## Fila de la hoja de personaje (quieto; +1 = andando) según a dónde mira.
 const FILA: Dictionary = {"down": 0, "up": 2, "right": 4, "left": 4}
 const VECINOS: Array[String] = [
-	"npc_aldeano", "npc_comerciante", "npc_nino_curioso", "npc_mago_iniciado", "npc_druida",
-	"npc_elfo_bosque", "npc_halfling", "npc_anciano_sabio", "npc_cocinero", "npc_doctor",
-	"npc_enano_forjador", "npc_sacerdote", "npc_hada_visitante", "npc_bardo", "cat_anim",
-	"npc_nino_curioso", "npc_aldeano", "npc_archimago", "npc_periodista", "npc_caballero",
+	"npc_aldeano", "npc_nino_curioso", "npc_halfling", "npc_cocinero", "npc_sacerdote", "cat_anim",
+	"npc_bardo", "npc_aldeano", "npc_doctor", "npc_enano_forjador", "npc_caballero", "npc_nino_curioso",
+	# Los que vuelven, uno por proyecto y en el mismo orden que VillaManager.PROYECTOS.
+	"npc_hada_visitante", "npc_anciano_sabio", "npc_comerciante", "npc_druida",
+	"npc_mago_iniciado", "npc_periodista", "npc_archimago", "npc_elfo_bosque",
 ]
 const VENDEDORES: Array[String] = ["npc_comerciante", "npc_cocinero", "npc_halfling", "npc_druida", "npc_enano_forjador"]
 
@@ -82,6 +85,59 @@ func _ready() -> void:
 	_puestos_y_adornos()
 	_palomas()
 	_luces()
+	for id in VillaDatos.RUINAS:
+		var r := _sprite(load(ENV % ("villa_ruina_%s" % id)), 1, 1, -17)
+		r.centered = false
+		r.scale = Vector2(2, 2)
+		r.position = a_mundo(VillaDatos.RUINAS[id].position)
+		_ruinas[id] = r
+	_al_dia()
+	VillaManager.restaurado.connect(_restaurar)
+	SaveManager.game_loaded.connect(func(_s): _al_dia())
+
+
+var _ruinas: Dictionary = {}   ## id -> parche de edificio en ruinas
+var _fuente: Sprite2D
+
+
+func _al_dia() -> void:
+	for id in _ruinas:
+		_ruinas[id].visible = not VillaManager.esta(id)
+		_ruinas[id].modulate.a = 1.0
+	_fuente.visible = VillaManager.esta(&"fuente")
+
+
+## El parche se deshace entre polvo y chispas y queda lo de debajo, ya arreglado.
+func _restaurar(id: StringName) -> void:
+	var r: Sprite2D = _ruinas[id]
+	var caja := Rect2(r.position, r.texture.get_size() * 2.0)
+	for dorado in [false, true]:
+		var p := CPUParticles2D.new()
+		p.one_shot = true
+		p.explosiveness = 0.7
+		p.amount = 70 if dorado else 50
+		p.lifetime = 1.8
+		p.z_index = -8
+		p.position = caja.get_center()
+		p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+		p.emission_rect_extents = caja.size * 0.5
+		p.direction = Vector2.UP
+		p.spread = 60.0
+		p.gravity = Vector2(0, -20 if dorado else 40)
+		p.initial_velocity_min = 20.0
+		p.initial_velocity_max = 80.0
+		p.scale_amount_min = 4.0
+		p.scale_amount_max = 6.0 if dorado else 14.0
+		p.color = Color("ffe08a") if dorado else Color("9a93ab")
+		add_child(p)
+		p.emitting = true
+		p.finished.connect(p.queue_free)
+	AudioManager.play_named(&"level_up")
+	if id == &"fuente":
+		_fuente.visible = true
+	var tw := create_tween()
+	tw.tween_property(r, "modulate:a", 0.0, 1.2)
+	tw.tween_callback(r.hide)
 
 
 func _recortar_calles() -> void:
@@ -144,6 +200,7 @@ func _puestos_y_adornos() -> void:
 	f.position = a_mundo(VillaDatos.FUENTE)
 	f.offset = Vector2(0, -31)   # el mismo encaje que ciudad.pega()
 	_tiras.append([f, 8.0, 0.0])
+	_fuente = f
 	for i in VillaDatos.HUMO.size():
 		var h := _sprite(load(ENV % "villa_humo"), 8, 1, -14)
 		h.scale = Vector2(2, 2)
@@ -245,12 +302,12 @@ func _process(delta: float) -> void:
 	for x in _tiras:
 		(x[0] as Sprite2D).frame_coords = Vector2i(int(_t * x[1] + x[2]) % (x[0] as Sprite2D).hframes, 0)
 	for s in _vendedores:   # al anochecer se cierran los puestos
-		s.visible = _noche < 0.75
+		s.visible = _noche < 0.75 and (s.position.y < a_mundo(Vector2(0, 640)).y or VillaManager.esta(&"mercado"))
 	var fachada := get_tree().get_first_node_in_group("fachada_emporio") as FachadaEmporio
 	_z_sur = FachadaEmporio.Z_TEJADO + 1 if fachada != null and fachada.tapado > 0.0 else -9
 	var salen: int = roundi(lerpf(GENTE_DIA, GENTE_NOCHE, _noche))
 	for i in vecinos.size():
-		_mover_vecino(vecinos[i], i < salen, delta)
+		_mover_vecino(vecinos[i], i < salen and (i < GENTE_POCA or VillaManager.esta(VillaManager.PROYECTOS[i - GENTE_POCA].id)), delta)
 	for p in palomas:
 		_mover_paloma(p, delta)
 	for i in _mariposas.size():
@@ -298,7 +355,8 @@ func _mover_vecino(v: Vecino, sale: bool, delta: float) -> void:
 			if VillaDatos.PARADAS.has(v.en):
 				v.a = -1
 				v.mira = VillaDatos.PARADAS[v.en]
-				v.espera = randf_range(7.0, 14.0)
+				# En las paradas de dos se espera más, a ver si viene alguien.
+				v.espera = randf_range(7.0, 14.0) * (2.0 if _pareja(v.en) >= 0 else 1.0)
 			else:
 				_elegir_destino(v)
 	var anda: bool = v.a >= 0
@@ -316,13 +374,10 @@ func _punto(v: Vecino, i: int) -> Vector2:
 func _elegir_destino(v: Vecino) -> void:
 	var opciones: Array = _vecindad[v.en].filter(func(j): return j != v.de and not _ocupadas.has(j))
 	var paradas: Array = opciones.filter(func(j): return VillaDatos.PARADAS.has(j))
-	if not paradas.is_empty() and v.de >= 0 and not VillaDatos.PARADAS.has(v.de) and randf() < 0.45:
-		v.a = paradas.pick_random()
-		# Si ya hay alguien esperando conversación, mejor a su lado.
-		for j in paradas:
-			var o: int = _pareja(j)
-			if o >= 0 and _ocupadas.has(o):
-				v.a = j
+	# Si ya hay alguien esperando conversación, se va siempre a su lado.
+	var con_alguien: Array = paradas.filter(func(j): return _pareja(j) >= 0 and _ocupadas.has(_pareja(j)))
+	if not paradas.is_empty() and v.de >= 0 and not VillaDatos.PARADAS.has(v.de) and (randf() < 0.45 or not con_alguien.is_empty()):
+		v.a = (paradas if con_alguien.is_empty() else con_alguien).pick_random()
 		_ocupadas[v.a] = v
 		return
 	opciones = opciones.filter(func(j): return not VillaDatos.PARADAS.has(j))

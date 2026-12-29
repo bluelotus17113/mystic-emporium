@@ -114,27 +114,31 @@ func _build_row(item: ItemData, name_str: String, qty: int) -> Control:
 
 	var name_lbl := Label.new()
 	name_lbl.text = "%s ×%d" % [name_str, qty]
+	var cal: Array = InventoryManager.calidad.get(item.id, [0, 0]) if item != null else [0, 0]
+	if cal[0] + cal[1] > 0:
+		name_lbl.text += "\n" + ", ".join([["%d perfectas" % cal[1], cal[1]], ["%d buenas" % cal[0], cal[0]]].filter(
+			func(x): return x[1] > 0).map(func(x): return x[0]))
 	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_lbl.add_theme_font_size_override(&"font_size", 22)
 	row.add_child(name_lbl)
 
 	if item != null and item.base_value > 0:
 		var price_lbl := Label.new()
-		price_lbl.text = "%d⚜" % item.base_value
+		price_lbl.text = "%d⚜" % InventoryManager.precio_directo(item)
 		price_lbl.add_theme_font_size_override(&"font_size", 18)
 		price_lbl.modulate = Color(1, 0.92, 0.55, 0.85)
 		row.add_child(price_lbl)
 
 		var sell_one := Button.new()
 		sell_one.text = "×1"
-		sell_one.tooltip_text = "Vender 1 (+%d⚜)" % item.base_value
+		sell_one.tooltip_text = "Vender 1 (+%d⚜). A un cliente le cobras bastante más." % InventoryManager.precio_directo(item)
 		sell_one.add_theme_font_size_override(&"font_size", 18)
 		sell_one.pressed.connect(_on_sell_one.bind(item))
 		row.add_child(sell_one)
 
 		var sell_stack := Button.new()
 		sell_stack.text = "Todo"
-		sell_stack.tooltip_text = "Vender ×%d (+%d⚜)" % [qty, item.base_value * qty]
+		sell_stack.tooltip_text = "Vender ×%d (+%d⚜)" % [qty, InventoryManager.precio_directo(item) * qty]
 		sell_stack.add_theme_font_size_override(&"font_size", 18)
 		sell_stack.pressed.connect(_on_sell_stack.bind(item))
 		row.add_child(sell_stack)
