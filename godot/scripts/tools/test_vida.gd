@@ -16,6 +16,7 @@ func _ready() -> void:
 	_ausencia()
 	_calendario()
 	await _venta()
+	await _letreros()
 	await _pesca()
 	print("\n[test] %s (%d fallos)\n" % ["TODO OK" if _fallos == 0 else "CON FALLOS", _fallos])
 	get_tree().quit(0 if _fallos == 0 else 1)
@@ -106,6 +107,38 @@ func _venta() -> void:
 	_ok("trajo su regalo", int(AlbumManager.fichas[&"npc_bardo"].regalos) == 1)
 	await get_tree().create_timer(2.5).timeout
 	_ok("celebra y se va", not is_instance_valid(c) or c.state == GameEnums.WorkerState.LEAVING)
+
+
+func _letreros() -> void:
+	OrderManager.reset_for_prestige()
+	var pedido: Dictionary = {"is_procedural": true, "id": "p", "item_id": "hierba_lunar", "slot": 0}
+	OrderManager.load_save_state({"active": [pedido, pedido.duplicate()]})
+	var o: Array = OrderManager.get_active_orders()
+	_ok("cada cual en su sitio del mostrador", o.size() == 2 and o[0].counter_slot != o[1].counter_slot)
+	# Cuatro más, todos encima unos de otros y uno hablando.
+	for i in 4:
+		var c: Node = OrderManager.customer_scene.instantiate()
+		OrderManager.spawn_point.get_parent().add_child(c)
+		c.skin_name = &"npc_rey"
+		c.setup(o[0].data, OrderManager.counter_point, OrderManager.exit_point)
+	var gente: Array = get_tree().get_nodes_in_group("customers")
+	for i in gente.size():
+		gente[i].set_physics_process(false)
+		gente[i].visible = true
+		gente[i].global_position = Vector2(-300 + i * 9, i * 11)
+	gente[0]._bocadillo("Contigo da gusto.")
+	await get_tree().create_timer(1.2).timeout
+	var pisados: int = 0
+	var cajas: Array = gente.map(func(c):
+		var r: Rect2 = c.label.get_global_rect()
+		return r.merge(c._globo.get_global_rect()) if is_instance_valid(c._globo) else r)
+	for i in cajas.size():
+		for j in i:
+			pisados += int(cajas[i].intersects(cajas[j]))
+	_ok("los letreros no se pisan", pisados == 0 and gente.size() >= 6, "%d de %d clientes" % [pisados, gente.size()])
+	for c in gente:
+		c.queue_free()
+	OrderManager.reset_for_prestige()
 
 
 func _pesca() -> void:

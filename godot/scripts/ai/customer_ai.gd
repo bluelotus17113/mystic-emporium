@@ -81,6 +81,7 @@ var state: GameEnums.WorkerState = GameEnums.WorkerState.ARRIVING
 var counter_offset: Vector2 = Vector2.ZERO
 
 var _patience_remaining: float = 0.0
+var _globo: Label = null   ## bocadillo que está diciendo ahora mismo
 
 
 ## Paciencia que le queda, de 1 (recién llegado) a 0 (se marcha). La usa la fila
@@ -120,7 +121,6 @@ func setup(p_order: OrderData, p_counter: Node2D, p_exit: Node2D) -> void:
 	_assign_personality()
 	_patience_remaining = patience_seconds * personality.patience_mult
 	move_speed *= personality.speed_mult
-	modulate = personality.color
 	_apply_skin()
 	_update_label()
 	# 60% de los clientes curiosean 1-2 puntos de la recepción antes de pedir.
@@ -138,6 +138,7 @@ func _apply_skin() -> void:
 	var spr: AnimatedSprite2D = get_node_or_null("AnimatedSprite2D")
 	if spr == null:
 		return
+	spr.modulate = personality.color   # solo a él: en el nodo teñía también el letrero
 	var frames: SpriteFrames = _build_sprite_frames(String(skin_name))
 	if frames == null:
 		return
@@ -330,6 +331,9 @@ func _create_patience_bar() -> void:
 
 
 func _process(delta: float) -> void:
+	# Los coloca el primero de la lista, una vez por fotograma y para todos.
+	if get_tree().get_first_node_in_group("customers") == self:
+		_repartir_letreros(get_tree(), delta)
 	if state == GameEnums.WorkerState.WAITING and not _has_expired:
 		_patience_remaining -= delta
 		_maybe_react(delta)
@@ -477,7 +481,46 @@ func _update_label() -> void:
 	label.text = "%s%d × %s" % [prefix, order.requested_quantity, order.requested_item.display_name]
 	if AlbumManager.es_conocido(skin_name):
 		label.text = "%s\n%s" % [AlbumManager.nombre(skin_name), label.text]
-		label.position.y = -136.0
+
+
+## Dónde empieza el letrero sin nadie cerca: siempre acaba justo sobre la barra de paciencia.
+func _base_letrero() -> float:
+	return -80.0 - label.size.y
+
+
+func _alto_letrero() -> float:
+	return label.position.y if label != null else -100.0
+
+
+## Reparte los letreros de todos los clientes para que no se pisen: el que está más
+## cerca de la cámara se queda en su sitio y los de detrás suben lo que haga falta.
+static func _repartir_letreros(arbol: SceneTree, delta: float) -> void:
+	var gente: Array = arbol.get_nodes_in_group("customers").filter(func(c):
+		return c.label != null and c.visible and (c.label.visible or is_instance_valid(c._globo)))
+	gente.sort_custom(func(a, b):
+		return a.global_position.y > b.global_position.y if not is_equal_approx(a.global_position.y, b.global_position.y) \
+				else a.get_instance_id() < b.get_instance_id())
+	var puestos: Array[Rect2] = []
+	for c in gente:
+		c.label.reset_size()
+		var tam: Vector2 = c.label.size
+		var alto: float = 32.0 if is_instance_valid(c._globo) else 0.0
+		var ancho: float = maxf(tam.x, c._globo.get_minimum_size().x if alto > 0.0 else 0.0)
+		var y: float = c._base_letrero()
+		var r := Rect2(c.global_position + Vector2(-ancho * 0.5, y - alto), Vector2(ancho, tam.y + alto))
+		var choca: bool = true
+		while choca:
+			choca = false
+			for p in puestos:
+				if r.intersects(p):
+					r.position.y = p.position.y - r.size.y - 2.0
+					choca = true
+		puestos.append(r)
+		y = r.position.y + alto - c.global_position.y
+		# Se desliza en vez de saltar cuando alguien pasa por delante.
+		c.label.position = Vector2(-tam.x * 0.5, lerpf(c.label.position.y, y, 1.0 - exp(-12.0 * delta)))
+		if alto > 0.0:
+			c._globo.position.y = c.label.position.y - 32.0
 
 
 func _show_greeting() -> void:
@@ -504,7 +547,8 @@ func _saludos_de_conocido() -> Array:
 func _bocadillo(texto: String) -> void:
 	var bubble := Label.new()
 	bubble.text = texto
-	bubble.position = Vector2(-160, -168)   # por encima del nombre y el pedido
+	bubble.position = Vector2(-160, _alto_letrero() - 32.0)
+	_globo = bubble
 	bubble.size = Vector2(320, 28)
 	bubble.add_theme_font_size_override(&"font_size", 20)
 	bubble.z_index = 26

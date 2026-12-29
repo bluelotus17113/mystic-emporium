@@ -8,6 +8,7 @@ func _ready() -> void:
 	if not OS.get_cmdline_user_args().has("--testarboles"):
 		queue_free()
 		return
+	CalendarManager._hora_forzada = 0.5   # a mediodía: de noche no hay sombras que medir
 	await get_tree().create_timer(3.0).timeout
 	var fallos: int = 0
 

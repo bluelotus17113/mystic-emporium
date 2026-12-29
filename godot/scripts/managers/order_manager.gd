@@ -159,7 +159,7 @@ func _next_free_slot() -> int:
 	var used: Array[int] = []
 	for a in _active:
 		used.append(a.counter_slot)
-	for i in MAX_ACTIVE_ORDERS:
+	for i in get_capacity():
 		if not used.has(i):
 			return i
 	return 0
@@ -184,7 +184,9 @@ func _spawn_customer_for(entry: ActiveOrder) -> void:
 		entry.chair = chair
 		target_point = chair
 	else:
-		counter_offset = Vector2(0, (entry.counter_slot - 1) * 28.0)
+		# Repartidos ante el mostrador: izquierda, derecha y cada vez más afuera.
+		var lado: float = -1.0 if entry.counter_slot % 2 == 0 else 1.0
+		counter_offset = Vector2(lado * (30.0 + 52.0 * floorf(entry.counter_slot / 2.0)), 4.0)
 	if entry.skin == &"":
 		entry.skin = _alguien(entry.data.tier)
 	c.set("skin_name", entry.skin)
@@ -532,7 +534,7 @@ func load_save_state(data: Dictionary) -> void:
 			continue
 		var ao := ActiveOrder.new()
 		ao.data = order_data
-		ao.counter_slot = int(entry.get("slot", _next_free_slot()))
+		ao.counter_slot = _next_free_slot()   # los guardados antiguos los traen repetidos
 		ao.completed = bool(entry.get("completed", false))
 		ao.skin = StringName(entry.get("skin", ""))
 		_active.append(ao)
