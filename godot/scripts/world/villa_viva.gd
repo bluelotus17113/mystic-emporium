@@ -51,6 +51,7 @@ var _vendedores: Array[Sprite2D] = []
 var _tiras: Array = []           ## [sprite, fps, desfase]
 var _calle: Node2D
 var _noche: float = 0.0
+var _z_sur: int = -9             ## capa de quien pasa por delante del edificio
 var _t: float = 0.0
 var _luz_calle: Node2D
 var _luz_sala: Node2D
@@ -245,6 +246,8 @@ func _process(delta: float) -> void:
 		(x[0] as Sprite2D).frame_coords = Vector2i(int(_t * x[1] + x[2]) % (x[0] as Sprite2D).hframes, 0)
 	for s in _vendedores:   # al anochecer se cierran los puestos
 		s.visible = _noche < 0.75
+	var fachada := get_tree().get_first_node_in_group("fachada_emporio") as FachadaEmporio
+	_z_sur = FachadaEmporio.Z_TEJADO + 1 if fachada != null and fachada.tapado > 0.0 else -9
 	var salen: int = roundi(lerpf(GENTE_DIA, GENTE_NOCHE, _noche))
 	for i in vecinos.size():
 		_mover_vecino(vecinos[i], i < salen, delta)
@@ -303,7 +306,7 @@ func _mover_vecino(v: Vecino, sale: bool, delta: float) -> void:
 	v.spr.frame_coords = Vector2i(int(v.t * (v.vel * 0.38 if anda else 2.5)) % 4, FILA[v.mira] + int(anda))
 	v.spr.position = a_mundo(v.pos).round()
 	# Por la acera de abajo se pasa por delante del edificio; por las demás, por detrás.
-	v.spr.z_index = -9 if v.pos.y > 519.0 else -16
+	v.spr.z_index = _z_sur if v.pos.y > 519.0 else -16
 
 
 func _punto(v: Vecino, i: int) -> Vector2:
@@ -380,7 +383,7 @@ func _mover_paloma(p: Paloma, delta: float) -> void:
 			p.pos = p.casa
 	else:
 		p.spr.modulate.a = move_toward(p.spr.modulate.a, 1.0, delta)
-		p.spr.z_index = -9 if p.pos.y > 519.0 else -16
+		p.spr.z_index = _z_sur if p.pos.y > 519.0 else -16
 		var ciclo: float = fposmod(p.t, 5.0)
 		p.spr.frame = 1 if (ciclo > 1.0 and ciclo < 2.6 and int(ciclo * 5.0) % 2 == 0) else 0
 		if ciclo > 4.2:

@@ -219,7 +219,7 @@ def picuda(s, w, tejado, tono):
     return p.cierra()
 
 
-def torre(s, w, alto, tejado, luna=False):
+def torre(s, w, alto, tejado, luna=False, entrada=True):
     ct = int(w * 1.45)
     p = Pieza(w + 26, alto + ct + 18)
     cx, base = (w + 26) // 2, alto + ct + 12
@@ -231,7 +231,8 @@ def torre(s, w, alto, tejado, luna=False):
     p.pon(m & (p.y < ya + 5), (p.c * .7).astype(np.uint8))
     f = m & (np.abs(p.y - (ya + alto * .52) - 2 * np.sqrt(np.clip(1 - u ** 2, 0, 1))) < 2)
     p.rampa(f, 3 - (u > .3) * 2, tejado)
-    puerta(p, cx, base)
+    if entrada:
+        puerta(p, cx, base)
     ventana(p, cx, ya + 10, 10, 14, magia=True)
     if alto > 70:
         ventana(p, cx - w // 4, ya + int(alto * .52) + 5, 6, 9)
@@ -578,8 +579,8 @@ def marca(k, p, cx, base, tipo, n):
 
 # Dónde se para la gente: (x, y, hacia dónde mira). Seguidos de dos en dos, charlan.
 PARADAS = [(812, 246, "up"), (940, 246, "up"), (864, 266, "right"), (890, 266, "left"), (596, 274, "right"), (622, 274, "left"),
-           (1120, 274, "right"), (1146, 274, "left"), (600, 534, "right"), (626, 534, "left"), (1000, 534, "right"), (1026, 534, "left"),
-           (700, 281, "down"), (1230, 535, "up"), (460, 536, "up"), (338, 440, "right"), (1412, 380, "left")]
+           (1120, 274, "right"), (1146, 274, "left"), (600, 540, "right"), (626, 540, "left"), (1000, 540, "right"), (1026, 540, "left"),
+           (700, 281, "down"), (1230, 540, "up"), (460, 540, "up"), (338, 440, "right"), (1412, 380, "left")]
 
 
 def grafo():
@@ -601,7 +602,7 @@ def grafo():
             vec[a].add(b); vec[b].add(a)
 
     x0, y0, x1, y1 = TIENDA
-    x0, y0, x1, y1 = x0 - 24, y0 - 25, x1 + 22, y1 + 14
+    x0, y0, x1, y1 = x0 - 24, y0 - 25, x1 + 22, y1 + 20
     esquinas = [(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)]
     anillo = []
     for (a, b), (c, d) in zip(esquinas, esquinas[1:]):
@@ -640,6 +641,8 @@ def datos(cosas):
     sitio = lambda t: [(int(x), int(b)) for b, x, p, q in cosas if t(p, q) and dentro(x, b)]
     from paredes import velas                                     # (paredes ya importa de aquí)
     llamas = [(x0 + 2 * x, -184) for x0, sala, w in ((-1875, "taller", 560), (-780, "recepcion", 480)) for x in velas(sala, w)]
+    import fachada
+    luces, tiros = fachada.focos(fachada.pinta()[1])
     return f"""class_name VillaDatos
 ## Lo escribe tools/tiles/ciudad.py junto a city_plot.png. No editar a mano.
 ## Todo en píxeles de la imagen: mundo = ORIGEN + 2 * punto.
@@ -653,6 +656,13 @@ const FAROLAS: Array[Vector2] = {v2(sitio(lambda p, q: q == "farola"))}
 const PUESTOS: Array[Vector2] = {v2(sitio(lambda p, q: q == "p" and p.h == 52))}
 ## Estas ya van en mundo: la base de cada llama.
 const VELAS: Array[Vector2] = {v2(llamas)}
+## El emporio por fuera (fachada.py), en mundo: esquina del dibujo, fila que pisa, luces y chimeneas.
+const FACHADA := Vector2({fachada.ORIGEN[0]}, {fachada.ORIGEN[1]})
+const FACHADA_SUR: int = {fachada.SUR}
+const FACHADA_BASE: int = {fachada.BASE}
+const UMBRAL := Vector2({fachada.ORIGEN[0]}, {fachada.ORIGEN[1] + 2 * (fachada.NORTE - fachada.CAMINO)})
+const FACHADA_LUCES: Array[Vector2] = {v2(luces)}
+const FACHADA_HUMO: Array[Vector2] = {v2(tiros)}
 const FUENTE := Vector2({PLAZAS["fuente"][0]}, {PLAZAS["fuente"][1] + 18})
 """
 
@@ -878,7 +888,7 @@ def componer():
         if all(np.hypot(x - a, (y - b) * 1.3) > 78 for a, b in puestas):
             puestas.append((x, y)); cosas.append((y, x, f, "farola"))
     # frente a la tienda: cristales y puestos sueltos
-    for i, (x, y) in enumerate(((408, 291), (612, 286), (735, 292), (1036, 288), (1163, 292), (1342, 287),
+    for i, (x, y) in enumerate(((408, 291), (612, 286), (735, 292), (1036, 288), (1204, 291), (1342, 287),
                                 (446, 562), (668, 566), (832, 560), (958, 567), (1204, 561), (1322, 566), (344, 372), (1406, 470))):
         cosas.append((y, x, cristales(i) if i % 3 else cristales(i, "234a55 4098aa 6dc2ca 92e8c0 f5ffe8"), "cristal"))
     for i, (x, y) in enumerate(((512, 290), (1262, 291), (742, 567), (1128, 568))):

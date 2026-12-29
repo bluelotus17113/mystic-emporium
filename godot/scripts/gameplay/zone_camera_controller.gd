@@ -19,6 +19,10 @@ const EDGE_SCROLL_SPEED: float = 900.0  ## world units / seg (compensado por zoo
 const ZOOM_STEP: float = 1.12
 const MIN_ZOOM: float = 0.25
 const MAX_ZOOM: float = 2.5
+const EXTERIOR_ZOOM: float = 0.74
+const EXTERIOR_POS := Vector2(-850, -20)
+const EXTERIOR_MAX := Vector2(3400, 1580)  ## lo más que cabe sin ver el borde de la villa
+const TABIQUE_X: float = -768.0            ## entre el taller y la recepción
 
 var _current_index: int = 1  ## arranca en Taller (centro)
 var _tween: Tween = null
@@ -32,6 +36,8 @@ var _zone_half_size: Vector2 = Vector2.ZERO
 ## borde y la cámara se va sola del mapa: lo que se captura ya no es lo que ve
 ## quien juega. Las herramientas de diagnóstico lo apagan.
 var pan_por_borde: bool = true
+## Cámara alejada del edificio: FachadaEmporio le pone el tejado encima.
+var exterior: bool = false
 var _raton_dentro: bool = true  ## fuera de la ventana no hay paneo por borde
 
 
@@ -92,6 +98,7 @@ func toggle_follow() -> void:
 func follow_node(node: Node2D) -> void:
 	if node == null:
 		return
+	exterior = false
 	follow_target = node
 	follow_protagonist = true
 	if _tween != null and _tween.is_valid():
@@ -188,6 +195,8 @@ const VIAJE_ACERCAR_DUR: float = 0.75
 
 func _goto_index(i: int) -> void:
 	if i == _current_index:
+		if exterior:
+			_saltar_a(i, false)
 		return
 	var telon: Node = get_tree().get_first_node_in_group("zone_curtain")
 	var hay_telon: bool = telon != null and telon.has_method("viajar")
@@ -219,6 +228,7 @@ func _viaje_largo(i: int, telon: Node) -> void:
 
 func _saltar_a(i: int, instantaneo: bool) -> void:
 	_current_index = i
+	exterior = false
 	var z: Dictionary = ZONES[i]
 	if _tween != null and _tween.is_valid():
 		_tween.kill()
@@ -271,18 +281,54 @@ func get_current_zone() -> Dictionary:
 	return ZONES[_current_index]
 
 
-## Zoom con la rueda, solo en el patio: el edificio tiene su encuadre fijo.
-## Cancela el follow si estaba.
+## Zoom con la rueda. En el patio es libre; el edificio tiene dos encuadres: la sala
+## y, al alejar, el emporio entero por fuera. Cancela el follow si estaba.
 func _zoom_by(factor: float) -> void:
-	if get_current_zone().name != &"natural":
-		return
 	if _tween != null and _tween.is_running():
 		return  # viaje o acercamiento en marcha: se pelearían por el zoom
+	if get_current_zone().name != &"natural":
+		if factor < 1.0 and not exterior and not BuildManager.is_active():
+			salir_fuera()
+		elif factor > 1.0 and exterior:
+			_entrar_por(get_global_mouse_position().x)
+		return
 	if is_following():
 		stop_follow()
 	var z: float = clampf(zoom.x * factor, MIN_ZOOM, MAX_ZOOM)
 	zoom = Vector2(z, z)
 	_clamp_to_zone_bounds()
+
+
+## Aleja hasta que cabe el edificio entero sin pasarse del borde de la villa.
+func salir_fuera() -> void:
+	follow_target = null
+	follow_protagonist = false
+	exterior = true
+	var vp: Vector2 = get_viewport_rect().size
+	var z: float = maxf(EXTERIOR_ZOOM, maxf(vp.x / EXTERIOR_MAX.x, vp.y / EXTERIOR_MAX.y))
+	if _tween != null and _tween.is_valid():
+		_tween.kill()
+	_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(self, "position", EXTERIOR_POS, 0.6)
+	_tween.tween_property(self, "zoom", Vector2(z, z), 0.6)
+
+
+## Vuelve a la sala que queda bajo esa x del mundo.
+func _entrar_por(x: float) -> void:
+	goto_zone(&"taller" if x < TABIQUE_X else &"recepcion")
+
+
+## Desde fuera, un clic en el emporio entra. Va en _input para que no llegue a los
+## muebles y ayudantes que hay debajo del tejado.
+func _input(event: InputEvent) -> void:
+	if not exterior or not event is InputEventMouseButton or event.button_index != MOUSE_BUTTON_LEFT:
+		return
+	var encima: Control = get_viewport().gui_get_hovered_control()
+	if encima != null and encima.mouse_filter == Control.MOUSE_FILTER_STOP:
+		return
+	if event.pressed:
+		_entrar_por(get_global_mouse_position().x)
+	get_viewport().set_input_as_handled()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -293,7 +339,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_1: goto_zone(&"natural")
 			KEY_2: goto_zone(&"taller")
 			KEY_3: goto_zone(&"recepcion")
-	# Rueda = zoom (solo en el patio, lo decide _zoom_by).
+	# Rueda = zoom (qué hace en cada zona lo decide _zoom_by).
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			_zoom_by(ZOOM_STEP)

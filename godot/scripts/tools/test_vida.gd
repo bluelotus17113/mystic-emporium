@@ -20,6 +20,7 @@ func _ready() -> void:
 	await _puerta()
 	await _pesca()
 	await _villa()
+	await _tejado()
 	print("\n[test] %s (%d fallos)\n" % ["TODO OK" if _fallos == 0 else "CON FALLOS", _fallos])
 	get_tree().quit(0 if _fallos == 0 else 1)
 
@@ -253,3 +254,26 @@ func _villa() -> void:
 	await get_tree().create_timer(4.0).timeout   # el telón de nubes
 	_ok("desde el patio no se ve", not villa.is_visible_in_tree())
 	CalendarManager._hora_forzada = hora
+
+
+## Al alejar la rueda dentro del local se ve por fuera; al acercar o pulsar, se vuelve.
+func _tejado() -> void:
+	var cam: Node = get_tree().get_first_node_in_group("zone_camera")
+	var f := get_tree().get_first_node_in_group("fachada_emporio") as FachadaEmporio
+	cam._saltar_a(1, true)
+	await get_tree().create_timer(1.2).timeout
+	_ok("dentro no hay tejado", not cam.exterior and f.tapado == 0.0 and f.is_visible_in_tree())
+	cam._zoom_by(0.9)
+	await get_tree().create_timer(1.2).timeout
+	var vista: Rect2 = Rect2(cam.position, Vector2.ZERO).grow_individual(
+			cam.get_viewport_rect().size.x / cam.zoom.x / 2, cam.get_viewport_rect().size.y / cam.zoom.y / 2,
+			cam.get_viewport_rect().size.x / cam.zoom.x / 2, cam.get_viewport_rect().size.y / cam.zoom.y / 2)
+	_ok("al alejar se tapa", cam.exterior and f.tapado == 1.0, cam.zoom)
+	_ok("cabe el edificio y no se ve el borde de la villa", vista.encloses(Rect2(-1900, -300, 2100, 550))
+			and Rect2(-2600, -820, 3500, 1640).encloses(vista), vista)
+	cam._entrar_por(-300.0)
+	await get_tree().create_timer(1.2).timeout
+	_ok("se entra a la sala señalada", not cam.exterior and f.tapado == 0.0 and cam.get_current_zone().name == &"recepcion")
+	cam.salir_fuera()
+	cam.goto_zone(&"recepcion")
+	_ok("pedir la misma sala también entra", not cam.exterior)

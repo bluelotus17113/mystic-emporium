@@ -253,9 +253,45 @@ def abrir(a, cx, base, w, h):
     return np.hstack(tira)
 
 
-def remate(p, m, x, y, r):
-    """Canto superior de los muros que se ven desde arriba: losas claras."""
-    p.rampa(m, np.where((x % 15 == 0) | (y % 15 == 0), 0, 2 + np.round((azar(x // 15, y // 15, 8) - .5) * 1.7)), r)
+def muros_cortados(p, nombre, fx0, fy0, fx1, fy1, postes):
+    """Muros laterales y sur, cortados a media altura: hoja de piedra por fuera (la de la
+    fachada), forro de la sala por dentro, y los postes y ventanas de esa misma fachada."""
+    import fachada
+    W, H = p.w, p.h
+    taller = nombre == "taller"
+    forro = "3c4468 5d668e 7b84ac 989fc2 bcc2de" if taller else "3f1f42 5c2a50 7a3658 96486a c98a72"
+    fuera = np.minimum(np.minimum(p.x, W - 1 - p.x), H - 1 - p.y)
+    abajo = (H - 1 - p.y <= p.x) & (H - 1 - p.y <= W - 1 - p.x)
+    largo = np.where(abajo, p.x, p.y)
+    m = (p.caja(0, fy0 - 3, fx0 - 2, H) | p.caja(fx1 + 3, fy0 - 3, W, H) | p.caja(0, fy1 + 3, W, H))
+    hoja = m & (fuera <= 6)
+    if not taller:                                                          # el tabique con el taller es interior por los dos lados
+        tab = hoja & (p.x <= 6) & ~abajo
+        p.rampa(tab, 2 + (p.y // 9 % 2) - (p.y % 9 == 0) * 2, "3c4468 5d668e 7b84ac 989fc2 bcc2de")
+        hoja &= ~tab
+    k = largo // 14
+    p.rampa(hoja, np.where(largo % 14 == 0, 0, 2 + np.round((azar(k, abajo, 8) - .5) * 1.6) + (fuera <= 2)), SILLAR)
+    p.rampa(m & (fuera > 6), 2 + (largo % 10 < 1) * -1 + (azar(largo // 10, 1, 3) > .7), forro)
+    p.pon(m & (fuera == 6), CONTORNO)
+    # ventanas de la fachada, cortadas: se ve el canto del vidrio
+    x0 = 0 if taller else 547
+    for a, b in fachada.VENTANAS:
+        a, b = a - fachada.IZQ - x0, b - fachada.IZQ - x0
+        if a < fx0 or b > fx1:
+            continue
+        q = p.caja(a - 3, H - 8, b + 3, H); p.rampa(q, 2 + (p.y < H - 6), ROBLE); p.linea(q)
+        p.rampa(p.caja(a, H - 5, b, H - 3), 2 + ((p.x - a) % 9 < 3), "4b6cc0 6f9ce2 9cc8f0 d6ecfa")
+    # listón de remate por dentro
+    for m, k in ((p.caja(fx0 - 2, fy0 - 3, fx0, fy1 + 3), 1), (p.caja(fx1 + 1, fy0 - 3, fx1 + 3, fy1 + 3), 3), (p.caja(fx0 - 2, fy1 + 1, fx1 + 3, fy1 + 3), 3)):
+        p.rampa(m, k, ROBLE)
+    for m in (p.caja(fx0 - 3, fy0 - 3, fx0 - 2, fy1 + 4), p.caja(fx1 + 3, fy0 - 3, fx1 + 4, fy1 + 4), p.caja(fx0 - 3, fy1 + 3, fx1 + 4, fy1 + 4)):
+        p.pon(m, CONTORNO)
+    # postes serrados: los del muro norte se repiten enfrente, y dos a cada lado
+    alto = fy1 - fy0
+    for x, y in [(x + 4, H - 6) for x in postes[1:-1]] + [(x, fy0 + alto * i // 3) for x in (6, W - 7) for i in (1, 2)]:
+        m = p.caja(x - 6, y - 5, x + 6, y + 6); p.rampa(m, 3 - (p.x > x + 3) - (p.y > y + 3), ROBLE); p.linea(m)
+        d = np.maximum(np.abs(p.x + .5 - x), np.abs(p.y - y))
+        p.pon((d >= 2) & (d < 3), hx(ROBLE)[2]); p.pon(d < 1, hx(ROBLE)[1])
 
 
 def velas(nombre, W):
@@ -330,19 +366,12 @@ def pinta(a, nombre, fx0, fy0, fx1, fy1):
     for x in velas(nombre, W):
         aplique(p, x, 22)
     p.rampa(p.caja(0, fy0 - 2, W, fy0), 1 - (p.y == fy0 - 1), ROBLE)          # rodapié
-    # muros laterales e inferior, vistos por su canto
-    r = "3c4468 5d668e 7b84ac 989fc2 bcc2de" if taller else "4a2c34 70443c 8f5a48 b07a5c d2a07a"
-    for m, (ex, ey) in ((p.caja(0, fy0 - 3, fx0, H), (0, 5)), (p.caja(fx1 + 1, fy0 - 3, W, H), (3, 5)), (p.caja(0, fy1 + 1, W, H), (7, H - fy1 - 1 - 15))):
-        remate(p, m, p.x + ex, p.y + ey, r)
-    for m, k in ((p.caja(fx0 - 2, fy0 - 3, fx0, fy1 + 3), 1), (p.caja(fx1 + 1, fy0 - 3, fx1 + 3, fy1 + 3), 3), (p.caja(fx0 - 2, fy1 + 1, fx1 + 3, fy1 + 3), 3)):
-        p.rampa(m, k, ROBLE)
-    for m in (p.caja(fx0 - 3, fy0 - 3, fx0 - 2, fy1 + 4), p.caja(fx1 + 3, fy0 - 3, fx1 + 4, fy1 + 4), p.caja(fx0 - 3, fy1 + 3, fx1 + 4, fy1 + 4)):
-        p.pon(m, CONTORNO)
+    muros_cortados(p, nombre, fx0, fy0, fx1, fy1, postes)
     for x in (0, W - 1):
         p.pon(p.x == x, CONTORNO)
     p.pon((p.y == 0) | (p.y == H - 1), CONTORNO)
     for x, y in ((0, H - 14), (W - 14, H - 14), (0, fy0 - 4), (W - 14, fy0 - 4)):          # remates de esquina
-        m = p.caja(x, y, x + 14, y + 14); p.rampa(m, 3 + (p.y < y + 3) - (p.x > x + 10) - (p.y > y + 10), r); p.linea(m)
+        m = p.caja(x, y, x + 14, y + 14); r = SILLAR; p.rampa(m, 3 + (p.y < y + 3) - (p.x > x + 10) - (p.y > y + 10), r); p.linea(m)
         q = np.abs(p.x + .5 - x - 7) + np.abs(p.y + .5 - y - 7); p.pon(q < 4.4, CONTORNO); p.rampa(q < 3.2, 2 + (p.x < x + 7), ORO if not taller else "3a2058 6e3aa0 9d6dff e4ccff")
     m = ~p.caja(fx0, fy0, fx1 + 1, fy1 + 1)
     a[m, :3] = p.c[m]; a[m, 3] = 255

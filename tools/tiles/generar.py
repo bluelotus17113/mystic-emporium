@@ -527,7 +527,11 @@ def main():
     import paredes
     guarda(paredes.abrir(sala, sala.shape[1] // 2, 44, 28, 31), env / "puerta_recepcion.png")   # base = la de portada()
     guarda(sala, fon / "recepcion_background.png")
+    import fachada
     import vida
+    fuera = fachada.pinta()[0]
+    for n, q in (("emporio_fachada", fuera), ("emporio_corte", fachada.corte(fuera)), ("emporio_umbral", fachada.umbral())):
+        guarda(np.dstack([q.c, q.a * 255]).astype(np.uint8), fon / f"{n}.png")
     for n, a in vida.todas().items():
         guarda(a, env / f"{n}.png")
     if not o.sin_ciudad:

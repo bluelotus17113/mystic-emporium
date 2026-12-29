@@ -17,7 +17,7 @@ const SECTIONS: Array = [
 		["1 / 2 / 3", "Saltar a Natural / Taller / Recepción"],
 		["Q / A", "Zona anterior"],
 		["E / D", "Zona siguiente"],
-		["Rueda ratón", "Acercar y alejar en el Patio"],
+		["Rueda ratón", "Acercar y alejar (desde el local, verlo por fuera)"],
 		["Click derecho", "Arrastrar la vista en el Patio"],
 		["Borde de pantalla", "Mover la vista en el Patio"],
 		["Click en el estanque", "Pescar; otro clic cuando pique"],
