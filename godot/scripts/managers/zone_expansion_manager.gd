@@ -22,6 +22,8 @@ const NATURAL_LEVELS: Array = [
 	{"width": 3150.0, "height": 1760.0, "cost": 10000,  "label": "Fronda"},
 	{"width": 3600.0, "height": 2050.0, "cost": 25000,  "label": "Selva"},
 	{"width": 4000.0, "height": 2400.0, "cost": 60000, "label": "Bosque Ancestral"},
+	{"width": 4900.0, "height": 3100.0, "cost": 120000, "label": "Faldas de la Montaña"},
+	{"width": 5760.0, "height": 3840.0, "cost": 220000, "label": "Isla Entera"},
 ]
 
 
@@ -30,9 +32,15 @@ const NATURAL_LEVELS: Array = [
 ## direcciones, muy a la izquierda de la tienda. NO se solapa con el edificio
 ## (x≈-1843..0). Es el LÍMITE FÍSICO; lo que se compra por niveles es el claro
 ## usable de dentro (`natural_rect`), no esto.
-const MAP_RIGHT_X: float = -5600.0
-const MAP_W: float = 3840.0   # 120 cols × 16px × 2
-const MAP_H: float = 2304.0   # 72 rows × 16px × 2
+const MAP_RIGHT_X: float = -4640.0
+const MAP_W: float = 5760.0   # 180 cols × 16px × 2
+const MAP_H: float = 3840.0   # 120 rows × 16px × 2
+## La pradera del centro: el mapa entero de antes de que hubiera biomas. Todo lo
+## guardado cae aquí dentro, así que no puede moverse ni perder tierra.
+const PRADERA := Rect2(-9440.0, -1152.0, 3840.0, 2304.0)
+
+func pradera_rect() -> Rect2:
+	return PRADERA
 
 func map_rect() -> Rect2:
 	return Rect2(MAP_RIGHT_X - MAP_W, -MAP_H * 0.5, MAP_W, MAP_H)

@@ -725,7 +725,7 @@ func _pick_wander_point() -> Vector2:
 	# 4) Punto libre.
 	var min_p: Vector2 = zone_rect.position + Vector2(PLAYABLE_MARGIN, PLAYABLE_MARGIN)
 	var max_p: Vector2 = zone_rect.position + zone_rect.size - Vector2(PLAYABLE_MARGIN, PLAYABLE_MARGIN)
-	return Vector2(randf_range(min_p.x, max_p.x), randf_range(min_p.y, max_p.y))
+	return Isla.a_tierra(Vector2(randf_range(min_p.x, max_p.x), randf_range(min_p.y, max_p.y)))
 
 
 func _pick_poi_node(zone_rect: Rect2) -> Array:
@@ -890,7 +890,7 @@ func _siege_combat(delta: float) -> bool:
 
 ## Avanza hacia `goal` esquivando obstáculos (mismo steering ligero que workers/ogros).
 func _combat_drive(goal: Vector2, delta: float) -> void:
-	var desired: Vector2 = (Estanque.rodear(global_position, goal) - global_position).normalized()
+	var desired: Vector2 = (Isla.rodear(global_position, goal) - global_position).normalized()
 	var move_dir: Vector2 = desired
 	if _pavoid_time > 0.0:
 		_pavoid_time -= delta
@@ -989,7 +989,7 @@ func _complete_delivery_and_return() -> void:
 
 
 func _move_toward(target_pos: Vector2) -> void:
-	velocity = (Estanque.rodear(global_position, target_pos) - global_position).normalized() * move_speed
+	velocity = (Isla.rodear(global_position, target_pos) - global_position).normalized() * move_speed
 	move_and_slide()
 
 
@@ -1005,4 +1005,4 @@ func _clamp_to_rect(pos: Vector2, r: Rect2) -> Vector2:
 		return pos
 	var min_p: Vector2 = r.position + Vector2(PLAYABLE_MARGIN, PLAYABLE_MARGIN)
 	var max_p: Vector2 = r.position + r.size - Vector2(PLAYABLE_MARGIN, PLAYABLE_MARGIN)
-	return Vector2(clamp(pos.x, min_p.x, max_p.x), clamp(pos.y, min_p.y, max_p.y))
+	return Isla.a_tierra(Vector2(clamp(pos.x, min_p.x, max_p.x), clamp(pos.y, min_p.y, max_p.y)))

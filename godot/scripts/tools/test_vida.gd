@@ -19,6 +19,7 @@ func _ready() -> void:
 	await _letreros()
 	await _puerta()
 	await _pesca()
+	_isla()
 	await _villa()
 	await _tejado()
 	_recetas()
@@ -29,6 +30,8 @@ func _ready() -> void:
 	await _restaurar()
 	_pedido_explicado()
 	_partida_nueva()
+	_gestos()
+	await _reacciones()
 	print("\n[test] %s (%d fallos)\n" % ["TODO OK" if _fallos == 0 else "CON FALLOS", _fallos])
 	get_tree().quit(0 if _fallos == 0 else 1)
 
@@ -189,6 +192,53 @@ func _puerta() -> void:
 			y = c.global_position.y
 	_ok("sale a la calle y desaparece", not is_instance_valid(c) and OrderManager.get_active_count() == 0, "%.1f s" % t)
 	_ok("nunca con la puerta cerrada ni por el mostrador", cerrada == 0 and mesa == 0, [cerrada, mesa])
+
+
+## La isla y sus biomas: nada de lo guardado queda en el agua, y se anda sin cruzar roca.
+func _isla() -> void:
+	var pradera: Rect2 = ZoneExpansionManager.pradera_rect()
+	_ok("la pradera no se ha movido", pradera == Rect2(-9440, -1152, 3840, 2304)
+			and ZoneExpansionManager.map_center() == pradera.get_center())
+	var mal: Array = []
+	for celda in BuildManager._grid_buildable_lookup:
+		var p: Vector2 = GridManager.grid_to_world(celda)
+		if not Isla.firme(p):
+			mal.append([BuildManager._grid_buildable_lookup[celda], p])
+	_ok("todo lo colocado pisa tierra", mal.is_empty(), mal)
+	var secas: int = 0
+	for y in 72:
+		for x in 120:
+			var p: Vector2 = pradera.position + (Vector2(x, y) + Vector2(0.5, 0.5)) * 32.0
+			secas += int(Isla.firme(p) == Estanque.es_agua(p))
+	_ok("en la pradera solo falta el estanque", secas == 0, secas)
+	var hay: Dictionary = {}
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for l in ["b", "n", "d", "c", "."]:
+		hay[Isla.bioma(Isla.sembrar(rng, l, 1, 0.0)[0])] = true
+	_ok("cinco biomas", hay.size() == 5, hay.keys())
+	var vida: Node = get_tree().root.find_child("BiomeLife", true, false)
+	_ok("los biomas están poblados", vida != null and vida.plantados > 50, vida.plantados if vida else "sin instalar")
+	# Paseos al azar entre biomas: llegan, y sin pisar nada que no sea firme.
+	var no_llega: int = 0
+	var mojados: Dictionary = {}
+	var t0: int = Time.get_ticks_msec()
+	for i in 60:
+		var a: Vector2 = Isla.sembrar(rng, ["b", "n", "d", "c", "."][i % 5], 1, 0.0)[0]
+		var b: Vector2 = Isla.sembrar(rng, ["d", "c", "n", ".", "b"][(i / 5) % 5], 1, 0.0)[0]
+		var pasos: int = 0
+		while a.distance_to(b) > 10.0 and pasos < 2000:
+			a = a.move_toward(Isla.rodear(a, b), 8.0)
+			if not Isla.firme(a):
+				mojados[Isla.celda(a)] = [i, char(Isla.letra(a))]
+			pasos += 1
+		no_llega += int(pasos >= 2000)
+	_ok("se llega andando a cualquier bioma", no_llega == 0, "%d de 60 no, %d ms" % [no_llega, Time.get_ticks_msec() - t0])
+	_ok("sin cruzar agua ni roca", mojados.is_empty(), mojados)
+	for n in ZoneExpansionManager.NATURAL_LEVELS.size():
+		var r: Rect2 = ZoneExpansionManager.natural_rect(n)
+		if not (Isla.firme(Isla.a_tierra(r.position)) and Isla.firme(Isla.a_tierra(r.end))):
+			_ok("a_tierra en el nivel %d" % n, false)
 
 
 func _pesca() -> void:
@@ -483,3 +533,82 @@ func _partida_nueva() -> void:
 	var limpio = load("res://scripts/managers/idle_automation_manager.gd").new()
 	_ok("una partida nueva empieza a mano", limpio.ganadas.is_empty() and not limpio.auto_orders and not limpio.auto_craft)
 	limpio.free()
+
+
+## Los seis gestos: bien hechos dan perfecta, sin tocar nada dan normal y todos acaban.
+func _gestos() -> void:
+	for tipo in ToqueMagico.VERBO:
+		var g: Gestos.Gesto = Gestos.para(tipo)
+		var t: float = _jugar(g, true)
+		_ok("%s: bien hecho sale perfecta" % ToqueMagico.VERBO[tipo], g.suma() >= 5 and t < 9.0, [g.puntos, snappedf(t, 0.1)])
+		g = Gestos.para(tipo)
+		g.raton = Vector2(3, 3)
+		t = _jugar(g, false)
+		_ok("%s: sin hacer nada sale normal" % ToqueMagico.VERBO[tipo], g.hecho() and g.suma() < 3, [g.puntos, snappedf(t, 0.1)])
+
+
+func _jugar(g: Gestos.Gesto, bien: bool) -> float:
+	var t: float = 0.0
+	while not g.hecho() and t < 20.0:
+		if bien:
+			if g is Gestos.Remover:
+				g.mueve(g.tam * 0.5 + Vector2.from_angle(g.chispa) * g.RADIO)
+			elif g is Gestos.Martillar and g.golpes[g.puntos.size()] - g.t < 0.02:
+				g.pulsa(true, false)
+			elif g is Gestos.Runas and not g.mostrando():
+				g.elige(g.orden[g.puntos.size()])
+			elif g is Gestos.Trazar:
+				g.mueve(Vector2(g.x, g.curva(g.x)))
+			elif g is Gestos.Invocar:
+				g.pulsa(g.radio < g.anillo, false)
+			elif g is Gestos.Enfocar:
+				g.mueve(Vector2(10.0 + g.foco * (g.tam.x - 20.0), 20.0))
+				if absf(g.lente - g.foco) < 0.02:
+					g.pulsa(true, false)
+		if g.hecho():
+			break
+		g.avanza(1.0 / 60.0)
+		t += 1.0 / 60.0
+	return t
+
+
+## Quien vuelve sale a saludar, compra en la tienda y no está en dos sitios a la vez.
+func _reacciones() -> void:
+	var cam: Node = get_tree().get_first_node_in_group("zone_camera")
+	cam.goto_zone(&"taller")
+	var villa := get_tree().get_first_node_in_group("villa_viva") as VillaViva
+	OrderManager.reset_for_prestige()
+	VillaManager.load_save_state({})
+	var fiestas: Array = [0]
+	VillaManager.completada.connect(func(): fiestas[0] += 1)
+	var hora: float = CalendarManager._hora_forzada
+	CalendarManager._hora_forzada = 0.98   # de noche también tiene que verse
+	CalendarManager.time_of_day = 0.98
+	villa._process(0.1)
+	var hada = villa.vecinos.filter(func(v): return v.skin == "npc_hada_visitante")[0]
+	InventoryManager.arcane_coins = 1000000
+	VillaManager.restaurar(&"fuente")
+	_ok("quien vuelve sale a celebrarlo", hada.alegre > 0.0 and hada.spr.visible and hada.pos.distance_to(VillaDatos.FUENTE) < 90.0, hada.pos)
+	for paso in 20:
+		villa._process(0.1)
+	_ok("de noche no se desvanece celebrando", hada.spr.modulate.a == 1.0)
+	CalendarManager._hora_forzada = 0.5
+	CalendarManager.time_of_day = 0.5
+	for paso in 100:
+		villa._process(0.1)
+	_ok("y luego se va a pasear", hada.alegre <= 0.0 and hada.a >= 0 or hada.espera > 0.0)
+	_ok("un clic en alguien lo saluda", villa.tocar(VillaViva.a_mundo(hada.pos) - Vector2(0, 20)) and hada.alegre > 0.0)
+	_ok("un clic en la hierba, no", not villa.tocar(Vector2(99999, 0)))
+	var cuantas: int = 0
+	for k in 400:
+		cuantas += int(OrderManager._alguien(1) == &"npc_hada_visitante")
+	_ok("compra a menudo", cuantas > 70 and cuantas < 190, "%d de 400" % cuantas)
+	for p in VillaManager.PROYECTOS:
+		VillaManager.restaurar(p.id)
+	_ok("al completarla hay fiesta, una vez", fiestas[0] == 1 and villa._fiesta > 0.0 and VillaManager.entera())
+	_ok("todos tienen saludo", VillaManager.PROYECTOS.all(func(p): return VillaManager.saludo(p.vecino) != ""))
+	for paso in 300:
+		villa._process(0.1)
+	_ok("la fiesta se acaba", villa._fiesta <= 0.0)
+	VillaManager.load_save_state({})
+	CalendarManager._hora_forzada = hora

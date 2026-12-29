@@ -2,7 +2,7 @@
 """Verifica la geometría de la expansión del Patio Natural.
 
 Lee las constantes directamente del GDScript (sin copiarlas aquí) y comprueba
-5 afirmaciones sobre los rects de los 8 niveles. Si mañana cambian los números
+5 afirmaciones sobre los rects de los niveles. Si mañana cambian los números
 en zone_expansion_manager.gd, este script sigue diciendo la verdad.
 """
 
@@ -47,8 +47,8 @@ def parse_gdscript(path: str) -> dict:
             }
         )
 
-    if len(levels) != 8:
-        raise ValueError(f"Se esperaban 8 niveles, se encontraron {len(levels)}")
+    if len(levels) < 2:
+        raise ValueError(f"Faltan niveles: solo hay {len(levels)}")
 
     return {
         "MAP_RIGHT_X": map_right_x,
@@ -126,7 +126,7 @@ def main() -> None:
     print()
 
     # === 1. CENTRADOS ===
-    print("─── 1. ¿Están centrados los 8 rects? ───")
+    print("─── 1. ¿Están centrados todos los rects? ───")
     all_centered = True
     for i, r in rects:
         c = r.get_center()
@@ -167,7 +167,7 @@ def main() -> None:
     print()
 
     # === 3. DENTRO DE LA ISLA ===
-    print("─── 3. ¿Los 8 caben en el mapa con margen? ───")
+    print("─── 3. ¿Todos caben en el mapa con margen? ───")
     all_inside = True
     for i, r in rects:
         violations = []
@@ -217,7 +217,7 @@ def main() -> None:
     toca_top = abs(gap_top - margin) <= tol
     toca_bottom = abs(gap_bottom - margin) <= tol
 
-    print(f"  Nivel 7 declara {raw_w:.0f}×{raw_h:.0f}")
+    print(f"  El último declara {raw_w:.0f}×{raw_h:.0f}")
     print(f"  Máximo usable:       {max_w:.0f}×{max_h:.0f}")
     print(f"  Rect efectivo:       {last.w:.0f}×{last.h:.0f}")
     print(f"  Recortado:           W={'sí' if recortado_w else 'no'}, H={'sí' if recortado_h else 'no'}")

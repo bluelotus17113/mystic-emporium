@@ -20,13 +20,13 @@ static func es_celda(celda: Vector2i) -> bool:
 
 
 static func es_agua(pos: Vector2) -> bool:
-	return es_celda(Vector2i(((pos - ZoneExpansionManager.map_rect().position) / CELDA).floor()))
+	return es_celda(Vector2i(((pos - ZoneExpansionManager.pradera_rect().position) / CELDA).floor()))
 
 
 ## A dónde caminar AHORA para llegar a `hacia` sin mojarse: el propio destino si
 ## el camino está despejado, o el siguiente punto de la orilla si no.
 static func rodear(desde: Vector2, hacia: Vector2) -> Vector2:
-	var centro: Vector2 = ZoneExpansionManager.map_rect().position + CENTRO * CELDA
+	var centro: Vector2 = ZoneExpansionManager.pradera_rect().position + CENTRO * CELDA
 	var radio: Vector2 = RADIO * CELDA
 	# En este espacio la elipse es un círculo de radio 1.
 	var p: Vector2 = (desde - centro) / radio
@@ -40,7 +40,7 @@ static func rodear(desde: Vector2, hacia: Vector2) -> Vector2:
 
 
 static func centro() -> Vector2:
-	return ZoneExpansionManager.map_rect().position + CENTRO * CELDA
+	return ZoneExpansionManager.pradera_rect().position + CENTRO * CELDA
 
 
 ## Tierra firme junto al agua, en la dirección de quien pregunta: así llega recto.

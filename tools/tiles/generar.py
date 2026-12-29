@@ -536,6 +536,8 @@ def main():
         guarda(a, env / f"{n}.png")
     if not o.sin_ciudad:
         import ciudad
+        import isla
+        guarda(isla.escribe_datos(), fon / "isla.png")
         villa, capa, guion, ruinas = ciudad.componer()
         guarda(villa, fon / "city_plot.png"); guarda(capa, fon / "city_capa.png")
         for n, a in ruinas.items():

@@ -459,7 +459,7 @@ def trazo(d, semi, pts):
         np.minimum(z, np.hypot(x - a[0] - t * v[0], y - a[1] - t * v[1]) - semi, out=z)
 
 
-def radial(dx, dy, s, r="857e98 9a93ab aca5ba c0bacb"):
+def radial(dx, dy, s, r="8f88a2 9a93ab a59eb4 b0a9be"):
     """Pavimento en anillos alrededor del centro de una plaza."""
     d = np.hypot(dx, dy)
     f = (d // 9).astype(int)
@@ -468,7 +468,7 @@ def radial(dx, dy, s, r="857e98 9a93ab aca5ba c0bacb"):
     k = np.floor(a).astype(int) % n
     r = hx(r)
     c = r[np.clip(np.round(1.5 + (azar(k, f, s) - .5) * 1.8).astype(int), 0, 3)]
-    c[(d % 9 < 1) | ((a % 1) * 2 * np.pi * np.maximum(d, 1) / n < 1.1)] = hx("645e78")[0]
+    c[(d % 9 < 1) | ((a % 1) * 2 * np.pi * np.maximum(d, 1) / n < 1.1)] = hx("7a738e")[0]
     return c
 
 
@@ -490,13 +490,13 @@ def suelo():
     calle = np.minimum(calle, fuera - CALLE + 6 + 3 * np.sin(x / 37) + 3 * np.sin(y / 29)) + onda * .6
     senda = senda + onda * .6
     # hierba con matas, flores y manchas de sombra
-    r = hx("35694c 41805a 4d9562 6fb56c a5d47c")
+    r = hx("3d6b56 4a8262 548f69 6ca577 a5d47c")
     man = np.sin(x / 47 + np.sin(y / 31) * 2) + np.sin(y / 37 + np.sin(x / 53) * 2)
     g = r[np.where(man > .8, 1, 2)]
     u, v, k = x % 9, y % 7, azar(x // 9, y // 7, 4)
     brizna = ((v == 3) & ((u == 2) | (u == 6))) | ((v == 4) & ((u == 3) | (u == 5))) | ((v == 5) & (u == 4))
-    g[(k > .72) & brizna & (v < 5)] = r[3]; g[(k > .72) & brizna & (v == 5)] = r[0]
-    prado = .035 + .11 * (np.sin(x / 71 + 2) + np.sin(y / 43 + x / 90) > 1.1)              # corros de flores
+    g[(k > .93) & brizna & (v < 5)] = r[3]; g[(k > .93) & brizna & (v == 5)] = r[1]
+    prado = .003 + .09 * (np.sin(x / 71 + 2) + np.sin(y / 43 + x / 90) > 1.1)              # corros de flores
     fl = (k < prado) & (np.abs(u - 4) + np.abs(v - 3) == 1)
     g[fl] = hx("f8a692 f5ffe8 c89bff")[(azar(x // 9, y // 7, 8) * 3).astype(int)][fl]
     g[(k < prado) & (u == 4) & (v == 3)] = hx("f0c060")[0]
@@ -512,9 +512,9 @@ def suelo():
     g[seca] = ti[seca]
     # adoquín malva apagado, para que la tienda y la gente destaquen
     ident, canto, luz = celdas(x, y, 11, 9, jit=.45, s=3)
-    q = hx("5a5470 6b6582 7c7693 8f89a4")
+    q = hx("6b6582 756f8c 7e7895 88829e")
     a = q[np.clip(np.round(1 + ident * 1.4 + np.where(np.abs(luz) > .26, np.sign(luz), 0) * .8), 0, 3).astype(int)]
-    a[canto < .13] = hx("48425c")[0]
+    a[canto < .13] = hx("605a77")[0]
     a[(canto < .13) & (np.sin(x / 29 + 1) + np.sin(y / 23 + x / 61) > .9)] = hx("4a6b58")[0]
     g[(calle < 1.4) & (agua > 1)] = r[0]
     g[calle < 0] = a[calle < 0]
@@ -524,7 +524,7 @@ def suelo():
     g[pte] = hx("8a5a3a b87f4b c68e58")[np.where(x % 5 == 0, 0, 1 + (azar(x // 5, 0, 3) > .5))][pte]
     g[pte & (via > -3)] = hx("753027")[0]; g[pte & (via > -1)] = CONTORNO
     # acera de losa: se deshace en adoquín por fuera, sin bordillo recto
-    l = aparejo(x, y, "857e98 9a93ab aca5ba c0bacb", "645e78", 22, 11, varia=.8, s=6)
+    l = aparejo(x, y, "948da6 9d96ae a59eb4 aea7bc", "827b96", 22, 11, varia=.8, s=6)
     roto = CALLE - 16 + 10 * azar((x + (y // 11 % 2) * 11) // 22, y // 11, 15)
     acera = (fuera < roto) & (fuera >= 0) & (calle < -1)
     g[acera] = l[acera]
@@ -866,18 +866,25 @@ def componer():
     x, y = c["obelisco"]
     fija(y + 8, x, obelisco(MUEBLE), "fuente"); fija(y + 20, x - 34, banco(MUEBLE), "p"); fija(y + 20, x + 34, banco(MUEBLE), "p")
     ex, ey, erx, ery = ESTANQUE
-    for i in range(11):
+    for i in range(11):                                            # se tiran los 11 dados: mueven todo lo que viene detrás
         a, k = rng.random() * 6.28, .35 + .45 * rng.random()
+        if i > 5:
+            continue
         cosas.append((int(ey + ery * k * np.sin(a)), int(ex + erx * k * np.cos(a)), nenufar(i), "agua"))
 
     # las plazas y el estanque se tienen que ver: cuentan como cuerpo
     cuerpos += [(a - rx + 8, b - ry - 6, a + rx - 8, b + ry - 4) for a, b, rx, ry in (*PLAZAS.values(), ESTANQUE)]
 
     # casas: cada una busca un sitio con hierba bajo los pies y calle ante la puerta
+    # Pocas y con aire: de los sitios que salen se usan los de la villa por restaurar y los
+    # que queden lejos de otra casa. Lo descartado se queda en claro de hierba.
+    fijas = [(388, 232), (722, 247), (1088, 251), (627, 236)]
+    centros = fijas + [(876, 158), (1230, 150)]
+    huertos = 0
     tipos = ["cabana"] * 5 + ["picuda"] * 5 + ["seta"] * 3 + ["torre"] * 2 + ["huerto"]
     for _ in range(300):
         s, tipo = int(rng.integers(1, 999)), tipos[rng.integers(len(tipos))]
-        tj, mu = TEJADOS[rng.integers(6)], MUROS[rng.integers(3)]
+        tj, mu = TEJADOS[(0, 1, 3)[rng.integers(6) % 3]], MUROS[rng.integers(3)]
         if tipo == "cabana":
             p = cabana(s, int(rng.integers(66, 100)), tj, mu, CASA)
         elif tipo == "picuda":
@@ -885,7 +892,7 @@ def componer():
         elif tipo == "torre":
             p = torre(s, int(rng.integers(28, 38)), int(rng.integers(44, 64)), tj, s % 2 == 0, k=CASA)
         elif tipo == "seta":
-            p = seta(s, int(rng.integers(50, 82)), TEJADOS[[0, 2, 1, 5][s % 4]], CASA)
+            p = seta(s, int(rng.integers(50, 82)), TEJADOS[[0, 2][s % 2]], CASA)
         else:
             p = huerto(s)
         for _ in range(320):
@@ -908,6 +915,15 @@ def componer():
             if tapa(x0, y - p.h, x1, y) > .13:
                 continue
             fija(y, x, p, "casa")
+            if (x, y) not in fijas:
+                lejos = min(np.hypot(x - a, (y - b) * 1.2) for a, b in centros)
+                if lejos < (90 if tipo == "huerto" else 205) or (tipo == "huerto" and huertos >= 3):
+                    cosas.pop()
+                    break
+                if tipo == "huerto":
+                    huertos += 1
+                else:
+                    centros.append((x, y))
             if tipo != "huerto" and 0 < x < W - 8:                # caminito de losas hasta la calle
                 for j in range(y + 5, min(y + 46, H - 5), 6):
                     if via[j, x] < 1:
@@ -918,21 +934,23 @@ def componer():
                     libre[j - 2:j + 8, x - 9:x + 10] = False
             break
 
-    # vegetación: arboledas densas lejos de las calles, arbustos y setitas en el resto
+    # vegetación: arboledas de una sola especie, algún arbusto a su sombra y el resto, hierba
     arbol = [arbol_grande(f"tree_{n}", ARBOL) for n in ("oak", "pine", "cherry", "birch")]
     menudo = [arbusto(0), arbusto(1), arbusto(2), setitas()]
     for _ in range(7000):
         x, y = int(rng.integers(4, W - 4)), int(rng.integers(12, H + 10))
         bosque = np.sin(x / 83 + 1) + np.sin(y / 61 + x / 140)
-        grande = rng.random() < (.7 if bosque > .7 else .3)
-        p = arbol[int(rng.integers(4)) if rng.random() < .4 else int(x // 210 + y // 170) % 4] if grande else menudo[rng.integers(4)]
+        if bosque < .75 and rng.random() < .985:
+            continue
+        grande = rng.random() < .8
+        p = arbol[int(x // 290 + y // 260 * 2) % 4] if grande else menudo[rng.integers(4)]
         w, h = (9, 8) if grande else (p.w // 2, 6)                # las copas sí se solapan
         z = libre[max(y - h, 0):y + 3, max(x - w, 0):x + w]
         if not z.size or not z.all() or (grande and 500 < y < acera + p.h - 14 and TIENDA[0] - CALLE < x < TIENDA[2] + CALLE):
             continue
         if grande and tapa(x - p.w // 2, y - p.h, x + p.w // 2, y) > .16:
             continue
-        if not grande and rng.random() < .45:
+        if not grande and rng.random() < .8:
             continue
         cosas.append((y, x, p, "arbol"))
         libre[max(y - h - 1, 0):y + 5, max(x - w - 2, 0):x + w + 2] = False
@@ -946,13 +964,12 @@ def componer():
         en_plaza = any(((x - a) / rx) ** 2 + ((y - 14 - b) / ry) ** 2 < 1 for a, b, rx, ry in PLAZAS.values())
         if en_tienda or en_plaza or not -5 < via[y, x] < -2:
             continue
-        if all(np.hypot(x - a, (y - b) * 1.3) > 78 for a, b in puestas):
+        if all(np.hypot(x - a, (y - b) * 1.3) > 150 for a, b in puestas):
             puestas.append((x, y)); cosas.append((y, x, f, "farola"))
     # frente a la tienda: cristales y puestos sueltos
-    for i, (x, y) in enumerate(((408, 291), (612, 286), (735, 292), (1036, 288), (1204, 291), (1342, 287),
-                                (446, 562), (668, 566), (832, 560), (958, 567), (1204, 561), (1322, 566), (344, 372), (1406, 470))):
+    for i, (x, y) in enumerate(((408, 291), (1342, 287), (446, 562), (1322, 566))):
         cosas.append((y, x, cristales(i) if i % 3 else cristales(i, "234a55 4098aa 6dc2ca 92e8c0 f5ffe8"), "cristal"))
-    for i, (x, y) in enumerate(((512, 290), (1262, 291), (742, 567), (1128, 568))):
+    for i, (x, y) in enumerate(((512, 290), (1128, 568))):
         cosas.append((y, x, puesto(i + 1), "p"))
 
     cosas.sort(key=lambda c: c[0])

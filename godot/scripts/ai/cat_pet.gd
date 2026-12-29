@@ -461,9 +461,9 @@ func _pick_wander() -> void:
 	var rect: Rect2 = GridManager.get_zone_rect_at(home_position)
 	if rect.size == Vector2.ZERO:
 		rect = Rect2(home_position - Vector2(90, 60), Vector2(180, 120))
-	_wander_target = Vector2(
+	_wander_target = Isla.a_tierra(Vector2(
 		randf_range(rect.position.x + 30.0, rect.end.x - 30.0),
-		randf_range(rect.position.y + 60.0, rect.end.y - 24.0))
+		randf_range(rect.position.y + 60.0, rect.end.y - 24.0)))
 
 
 func _squash() -> void:

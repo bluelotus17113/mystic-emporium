@@ -110,7 +110,7 @@ func request_start() -> bool:
 func _start() -> void:
 	_compute_difficulty()
 	var rect: Rect2 = _natural_rect()
-	base_position = Vector2(rect.end.x - 90.0, rect.get_center().y)
+	base_position = Isla.a_tierra(Vector2(rect.end.x - 90.0, rect.get_center().y))
 	_wave = 0
 	_alive = 0
 	_in_break = false
@@ -180,9 +180,9 @@ func _spawn_ogre() -> void:
 	var e := SiegeEnemy.new()
 	e.add_to_group("natural_visual")
 	world.add_child(e)
-	e.global_position = Vector2(
+	e.global_position = Isla.a_tierra(Vector2(
 		spawn_x,
-		randf_range(rect.position.y + 40.0, rect.end.y - 40.0))
+		randf_range(rect.position.y + 40.0, rect.end.y - 40.0)))
 	e.setup(base_position,
 		_wave_hp * float(v["hp"]),
 		randf_range(float(v["smin"]), float(v["smax"])),
@@ -215,9 +215,9 @@ func _spawn_boss() -> void:
 	var e := SiegeEnemy.new()
 	e.add_to_group("natural_visual")
 	world.add_child(e)
-	e.global_position = Vector2(
+	e.global_position = Isla.a_tierra(Vector2(
 		maxf(map.position.x + 30.0, rect.position.x - APPROACH_MARGIN),
-		rect.get_center().y)
+		rect.get_center().y))
 	var boss_hp: float = (320.0 + _wave_hp * 3.0) * _diff
 	e.setup(base_position, boss_hp, 21.0, _wave_dmg * 2.2, _wave_reward * 8)
 	var walk: String = BOSS_WALK if ResourceLoader.exists(BOSS_WALK) else ""

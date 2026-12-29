@@ -57,6 +57,22 @@ const SFX_PATHS: Dictionary = {
 	&"ogre_die": "res://audio/sfx/ogre_die.wav",
 	&"siege_victory": "res://audio/sfx/siege_victory.wav",
 	&"siege_defeat": "res://audio/sfx/siege_defeat.wav",
+	# Toque, mezclas y villa (tools/sonidos_oficio.py)
+	&"toque_caldero": "res://audio/sfx/toque_caldero.wav",
+	&"toque_forja": "res://audio/sfx/toque_forja.wav",
+	&"toque_runa": "res://audio/sfx/toque_runa.wav",
+	&"toque_pluma": "res://audio/sfx/toque_pluma.wav",
+	&"toque_invocar": "res://audio/sfx/toque_invocar.wav",
+	&"toque_lente": "res://audio/sfx/toque_lente.wav",
+	&"toque_fallo": "res://audio/sfx/toque_fallo.wav",
+	&"toque_buena": "res://audio/sfx/toque_buena.wav",
+	&"toque_perfecta": "res://audio/sfx/toque_perfecta.wav",
+	&"mezcla_nada": "res://audio/sfx/mezcla_nada.wav",
+	&"mezcla_cerca": "res://audio/sfx/mezcla_cerca.wav",
+	&"mezcla_nueva": "res://audio/sfx/mezcla_nueva.wav",
+	&"villa_restaura": "res://audio/sfx/villa_restaura.wav",
+	&"villa_cohete": "res://audio/sfx/villa_cohete.wav",
+	&"villa_hola": "res://audio/sfx/villa_hola.wav",
 	# Ambient loops (para usar con loop_mode forward, no como one-shot)
 	&"ambient_birds": "res://audio/sfx/ambient_birds.wav",
 	&"ambient_wind": "res://audio/sfx/ambient_wind.wav",
@@ -78,7 +94,7 @@ var _ambient_tweens: Dictionary = {}    # sfx_name -> Tween
 
 # ---- ducking: jingles que bajan la música momentáneamente ----
 const DUCK_SFX: Array[StringName] = [&"achievement_unlock", &"order_complete",
-	&"level_up", &"research_complete"]
+	&"level_up", &"research_complete", &"mezcla_nueva", &"villa_restaura"]
 const DUCK_DB: float = -8.0
 var _duck_tween: Tween = null
 
@@ -218,6 +234,27 @@ func play_named(sfx_name: StringName, pitch_variation: float = 0.06) -> void:
 		play_sfx(stream, pitch_variation)
 		if sfx_name in DUCK_SFX:
 			_duck_music()
+
+
+## Lo mismo en un tono exacto: para notas que van en escala.
+func play_tono(sfx_name: StringName, tono: float = 1.0, extra_db: float = 0.0) -> void:
+	var stream: AudioStream = _sfx_cache.get(sfx_name)
+	for p in _sfx_pool:
+		if stream != null and not p.playing:
+			p.stream = stream
+			p.pitch_scale = tono
+			p.volume_db = sfx_master_volume_db + extra_db
+			p.play()
+			return
+
+
+## Pone una música hasta que se llame a on_zone_changed o cambie la hora.
+func poner_musica(key: StringName) -> void:
+	_crossfade_to_track(key)
+
+
+func quitar_musica() -> void:
+	_crossfade_to_track(_resolve_music_key())
 
 
 ## Devuelve el stream en versión loop (para posicionales/ambientes).

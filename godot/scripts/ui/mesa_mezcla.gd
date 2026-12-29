@@ -174,16 +174,16 @@ func mezclar() -> void:
 		&"nueva":
 			_mensaje.text = "¡Has descubierto %s! Ya está en el recetario, y aquí tienes la primera." % d.receta.display_name
 			_mensaje.add_theme_color_override(&"font_color", UIPalette.GOLD)
-			AudioManager.play_named(&"achievement_unlock")
+			AudioManager.play_named(&"mezcla_nueva", 0.0)
 			VFXManager.play(VFXManager.FX.CRAFT_DONE, estacion.global_position)
 			_elegidos.clear()
 		&"cerca":
 			_mensaje.text = "Burbujea: %d de %d ingredientes son de una receta. Apuntado abajo." % [d.bien, d.total]
 			_mensaje.add_theme_color_override(&"font_color", UIPalette.OK)
-			AudioManager.play_named(&"bubble")
+			AudioManager.play_named(&"mezcla_cerca")
 		_:
 			_mensaje.text = "Nada. Recuperas los ingredientes."
 			_mensaje.add_theme_color_override(&"font_color", UIPalette.TEXT_DIM)
-			AudioManager.play_beep(220.0, 0.12, -16.0)
-	estacion.golpecito()
+			AudioManager.play_named(&"mezcla_nada")
+	estacion.golpecito(false)
 	refrescar()

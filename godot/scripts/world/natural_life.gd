@@ -61,15 +61,13 @@ func _ready() -> void:
 	_mapa = get_tree().get_first_node_in_group("biome_map")
 	_sembrado = BuildManager.patio_sembrado
 	_scatter_props()
-	BuildManager.patio_sembrado = 2
+	BuildManager.patio_sembrado = 3
 
 
 func _nature_rect() -> Rect2:
-	# Límites reales del mapa (autoritativo), con un margen. Así la vida se
-	# reparte por TODO el patio, no solo cerca del inicio.
-	var full: Rect2 = ZoneExpansionManager.map_rect()
-	if full.size == Vector2.ZERO:
-		return Rect2()
+	# La pradera del centro, con un margen. Los biomas de alrededor se siembran
+	# aparte (BiomeLife): si no, lo de aquí se movería de sitio al crecer la isla.
+	var full: Rect2 = ZoneExpansionManager.pradera_rect()
 	var m := Vector2(full.size.x * 0.05, full.size.y * 0.06)
 	return Rect2(full.position + m, full.size - m * 2.0)
 
@@ -95,6 +93,8 @@ func _scatter_props() -> void:
 	_vida_del_estanque(rng)
 	if _sembrado < 2:
 		_plantar_bosque(rng)
+	if _sembrado < 3:
+		_plantar_bosque_viejo()
 
 
 ## Contenedor con y_sort_enabled: los árboles se ordenan por Y con la
@@ -162,7 +162,7 @@ func _plantar_arbol(parent: Node, especie: StringName, pos: Vector2) -> void:
 ## Celda libre, en tierra y fuera de las sendas.
 func _hay_sitio(pos: Vector2) -> bool:
 	return not GridManager.is_cell_occupied(GridManager.world_to_grid(pos)) \
-			and not (Estanque.es_agua(pos) or _mapa.es_senda(pos))
+			and Isla.firme(pos) and not _mapa.es_senda(pos)
 
 
 ## Nenúfares sobre el agua y libélulas alrededor.
@@ -209,6 +209,15 @@ func _plantar_bosque(rng: RandomNumberGenerator) -> void:
 			continue
 		puestos.append(pos)
 		_plantar_arbol(parent, [&"pino", &"pino", &"roble", &"abedul"][rng.randi() % 4], pos)
+
+
+## El bosque del oeste, el de fuera de la pradera. Árboles talables como los demás.
+func _plantar_bosque_viejo() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261229
+	for pos in Isla.sembrar(rng, "b", 46, 100.0):
+		if not ZoneExpansionManager.pradera_rect().has_point(pos):
+			_plantar_arbol(_visual_parent(), [&"pino", &"roble", &"roble", &"abedul"][rng.randi() % 4], pos)
 
 
 ## Maleza/props menores dispersos por debajo de la banda de árboles.
@@ -281,7 +290,7 @@ func _random_point(rng: RandomNumberGenerator) -> Vector2:
 		p = Vector2(
 			rng.randf_range(_rect.position.x + 40.0, _rect.end.x - 40.0),
 			rng.randf_range(_rect.position.y + 70.0, _rect.end.y - 30.0))
-		if not Estanque.es_agua(p):
+		if Isla.firme(p):
 			break
 	return p
 

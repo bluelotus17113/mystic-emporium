@@ -112,6 +112,9 @@ func _ready() -> void:
 	var nlife := NaturalLife.new()
 	nlife.name = "NaturalLife"
 	add_child(nlife)
+	var blife := BiomeLife.new()
+	blife.name = "BiomeLife"
+	add_child(blife)
 	add_child(Pesca.new())
 	# Directo, no diferido: el save reinstancia lo construido al final de este
 	# mismo _ready(), y si las sombras aún no existen esas torretas y estaciones
@@ -627,7 +630,7 @@ func _spawn_position_for_worker() -> Vector2:
 			p = Vector2(
 				randf_range(rect.position.x + 60.0, rect.end.x - 60.0),
 				randf_range(rect.position.y + 80.0, rect.end.y - 60.0))
-			if not Estanque.es_agua(p):
+			if Isla.firme(p):
 				break
 		return p
 	# Fallback: cerca del protagonista o el centro del mundo.

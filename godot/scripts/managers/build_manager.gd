@@ -512,7 +512,7 @@ func _try_drop_moving() -> void:
 
 ## ¿La celda vale para este buildable? (libre + dentro de zona permitida)
 func _cell_ok_for(b: BuildableData, grid_pos: Vector2i) -> bool:
-	if GridManager.is_cell_occupied(grid_pos) or Estanque.es_agua(GridManager.grid_to_world(grid_pos)):
+	if GridManager.is_cell_occupied(grid_pos) or not Isla.firme(GridManager.grid_to_world(grid_pos)):
 		return false
 	var zone: GameEnums.ZoneType = GridManager.get_zone_type(grid_pos)
 	if zone == GameEnums.ZoneType.NONE:
@@ -585,7 +585,7 @@ func _is_valid_placement(grid_pos: Vector2i) -> bool:
 	if _current_buildable.allowed_zone != GameEnums.ZoneType.NONE:
 		if zone != _current_buildable.allowed_zone:
 			return false
-	if not _pared_coherente(grid_pos) or Estanque.es_agua(GridManager.grid_to_world(grid_pos)):
+	if not _pared_coherente(grid_pos) or not Isla.firme(GridManager.grid_to_world(grid_pos)):
 		return false
 	return true
 
@@ -617,8 +617,8 @@ func _placement_error(grid_pos: Vector2i) -> String:
 		if _current_buildable.decoration_category == &"wall":
 			return "Esto se cuelga: llevalo a la franja de pared, arriba."
 		return "Ahí está la pared. Solo se cuelgan cuadros y adornos de pared."
-	if Estanque.es_agua(GridManager.grid_to_world(grid_pos)):
-		return "Ahí hay agua."
+	if not Isla.firme(GridManager.grid_to_world(grid_pos)):
+		return "Ahí hay roca." if Isla.letra(GridManager.grid_to_world(grid_pos)) == Isla.ROCA else "Ahí hay agua."
 	return ""
 
 

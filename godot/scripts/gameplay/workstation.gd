@@ -360,9 +360,10 @@ func _finish_craft() -> void:
 
 
 ## Un respingo al darle un toque.
-func golpecito() -> void:
+func golpecito(suena: bool = true) -> void:
 	_play_finish_pop()
-	AudioManager.play_named(&"forge" if station_type == GameEnums.StationType.MYSTIC_FORGE else &"bubble")
+	if suena:
+		AudioManager.play_named(&"forge" if station_type == GameEnums.StationType.MYSTIC_FORGE else &"bubble")
 
 
 func _play_finish_pop() -> void:

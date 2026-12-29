@@ -31,6 +31,14 @@ func _ready() -> void:
 	UIPalette.fuente(ver)
 	ver.pressed.connect(_ver)
 	cab.add_child(ver)
+	_otra = Button.new()
+	_otra.text = "Repetir la fiesta"
+	_otra.focus_mode = Control.FOCUS_NONE
+	UIPalette.fuente(_otra)
+	_otra.pressed.connect(func():
+		await _ver()
+		(get_tree().get_first_node_in_group("villa_viva") as VillaViva).fiesta(1.0))
+	cab.add_child(_otra)
 	var x := Button.new()
 	x.text = "×"
 	x.focus_mode = Control.FOCUS_NONE
@@ -54,7 +62,11 @@ func _ready() -> void:
 			_precios())
 
 
+var _otra: Button
+
+
 func _montar() -> void:
+	_otra.visible = VillaManager.entera()
 	_titulo.text = "La villa: %d de %d" % [VillaManager.hechos.size(), VillaManager.PROYECTOS.size()]
 	_botones.clear()
 	for c in _lista.get_children():

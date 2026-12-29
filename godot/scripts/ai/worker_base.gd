@@ -922,7 +922,7 @@ func _move_to_point(pos: Vector2, delta: float) -> void:
 ## de la pared hacia el lado que lo acerca al objetivo (con compromiso temporal
 ## para rodear sin oscilar). Es una evasión ligera, sin navmesh.
 func _drive_to(pos: Vector2, speed: float, delta: float) -> void:
-	var desired: Vector2 = (Estanque.rodear(global_position, pos) - global_position).normalized()
+	var desired: Vector2 = (Isla.rodear(global_position, pos) - global_position).normalized()
 	var move_dir: Vector2 = desired
 	if _avoid_time > 0.0:
 		_avoid_time -= delta
@@ -1074,9 +1074,9 @@ func _pick_wander_target() -> void:
 
 static func _recortar(p: Vector2, r: Rect2, margen: float) -> Vector2:
 	var m: float = minf(margen, minf(r.size.x, r.size.y) * 0.5 - 1.0)
-	return Vector2(
+	return Isla.a_tierra(Vector2(
 		clampf(p.x, r.position.x + m, r.end.x - m),
-		clampf(p.y, r.position.y + m, r.end.y - m))
+		clampf(p.y, r.position.y + m, r.end.y - m)))
 
 
 func _release_target() -> void:

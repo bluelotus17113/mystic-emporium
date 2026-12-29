@@ -326,12 +326,22 @@ func _input(event: InputEvent) -> void:
 	var encima: Control = get_viewport().gui_get_hovered_control()
 	if encima != null and encima.mouse_filter == Control.MOUSE_FILTER_STOP:
 		return
-	if event.pressed:
+	if event.pressed and not _saluda(get_global_mouse_position()):
 		_entrar_por(get_global_mouse_position().x)
 	get_viewport().set_input_as_handled()
 
 
+## Un clic en un vecino de la villa es para él, no para entrar.
+func _saluda(donde: Vector2) -> bool:
+	var villa := get_tree().get_first_node_in_group("villa_viva") as VillaViva
+	return villa != null and villa.is_visible_in_tree() and villa.tocar(donde)
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
+			and _saluda(get_global_mouse_position()):
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_Q, KEY_A: prev_zone()

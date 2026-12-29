@@ -82,7 +82,7 @@ func generate_new_order() -> OrderData:
 		return null
 	var order_data: OrderData = null
 	var skin: StringName = _habitual_libre() if randf() < HABITUAL_CHANCE else &""
-	var con_encargo: Array = AlbumManager.con_encargo().filter(func(s): return not _dentro(s))
+	var con_encargo: Array = AlbumManager.con_encargo().filter(func(s): return not esta_dentro(s))
 	if not con_encargo.is_empty() and randf() < HABITUAL_CHANCE:
 		skin = con_encargo.pick_random()
 		order_data = _pedido_de_encargo(skin)
@@ -429,7 +429,7 @@ func _can_craft_now(item: ItemData, depth: int = 0) -> bool:
 	return false
 
 
-func _dentro(skin: StringName) -> bool:
+func esta_dentro(skin: StringName) -> bool:
 	return _active.any(func(a): return a.skin == skin)
 
 
@@ -464,12 +464,19 @@ func _habitual_libre() -> StringName:
 	return &"" if libres.is_empty() else libres.pick_random()
 
 
+const VECINO_CHANCE: float = 0.3
+
+
 ## Quién viene a por un pedido cualquiera: alguien que no esté ya dentro.
 func _alguien(tier: int) -> StringName:
 	var dentro: Array = _active.map(func(a): return a.skin)
 	var grupo: Array = (CustomerAI.VIP_POOL if tier >= 2 else CustomerAI.NPC_POOL).map(
 		func(p: String) -> StringName: return StringName(p.get_file().get_basename()))
 	var libres: Array = grupo.filter(func(s): return s not in dentro)
+	# Los vecinos que han vuelto a la villa compran aquí a menudo.
+	var vecinos: Array = VillaManager.vueltos().filter(func(s): return s not in dentro)
+	if not vecinos.is_empty() and randf() < VECINO_CHANCE:
+		return vecinos.pick_random()
 	return (grupo if libres.is_empty() else libres).pick_random()
 
 

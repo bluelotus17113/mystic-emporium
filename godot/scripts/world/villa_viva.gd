@@ -13,7 +13,7 @@ const GENTE_DIA: int = 20
 const GENTE_NOCHE: int = 6
 ## Con la villa en ruinas pasea menos gente; cada arreglo trae a un vecino.
 const GENTE_POCA: int = 12
-const PALOMARES: Array[Vector2] = [Vector2(566, 286), Vector2(1190, 287), Vector2(1060, 546), Vector2(560, 548)]
+const PALOMARES: Array[Vector2] = [Vector2(566, 286), Vector2(1060, 546)]
 ## Fila de la hoja de personaje (quieto; +1 = andando) según a dónde mira.
 const FILA: Dictionary = {"down": 0, "up": 2, "right": 4, "left": 4}
 const VECINOS: Array[String] = [
@@ -37,6 +37,9 @@ class Vecino:
 	var mira: String = "down"
 	var t: float = 0.0
 	var bocadillo: Sprite2D
+	var alegre: float = 0.0   ## segundos que le quedan de dar saltos
+	var saludado: float = 0.0
+	var skin: String
 
 class Paloma:
 	var spr: Sprite2D
@@ -91,8 +94,13 @@ func _ready() -> void:
 		r.scale = Vector2(2, 2)
 		r.position = a_mundo(VillaDatos.RUINAS[id].position)
 		_ruinas[id] = r
+	_guirnalda = Node2D.new()
+	_guirnalda.z_index = -13
+	_guirnalda.draw.connect(_pintar_guirnalda)
+	add_child(_guirnalda)
 	_al_dia()
 	VillaManager.restaurado.connect(_restaurar)
+	VillaManager.completada.connect(func(): fiesta(4.0))
 	SaveManager.game_loaded.connect(func(_s): _al_dia())
 
 
@@ -105,6 +113,7 @@ func _al_dia() -> void:
 		_ruinas[id].visible = not VillaManager.esta(id)
 		_ruinas[id].modulate.a = 1.0
 	_fuente.visible = VillaManager.esta(&"fuente")
+	_guirnalda.queue_redraw()
 
 
 ## El parche se deshace entre polvo y chispas y queda lo de debajo, ya arreglado.
@@ -132,12 +141,178 @@ func _restaurar(id: StringName) -> void:
 		add_child(p)
 		p.emitting = true
 		p.finished.connect(p.queue_free)
-	AudioManager.play_named(&"level_up")
+	AudioManager.play_named(&"villa_restaura", 0.0)
+	_celebrar(id, caja)
 	if id == &"fuente":
 		_fuente.visible = true
 	var tw := create_tween()
 	tw.tween_property(r, "modulate:a", 0.0, 1.2)
 	tw.tween_callback(r.hide)
+
+
+# --- Alegrías ----------------------------------------------------------------
+
+const FRASES: Array[String] = ["¡Buenas!", "Qué bien huele hoy tu tienda.", "Luego me paso.", "¿Has visto las palomas?",
+	"Da gusto pasear por aquí.", "¡Hola, vecindad!", "Hoy el caldero suena contento.", "Me han hablado de tus pociones."]
+var _desde_dentro: Array[String] = []   ## quien está comprando no puede estar también en la calle
+var _fiesta: float = 0.0
+var _prox_cohete: float = 0.0
+var _guirnalda: Node2D
+
+
+## Quien vuelve sale a la puerta, da las gracias y lo celebran los que andan cerca.
+func _celebrar(id: StringName, caja: Rect2) -> void:
+	var p: Dictionary = VillaManager.proyecto(id)
+	var puerta: Vector2 = (Vector2(caja.get_center().x, caja.end.y) - VillaDatos.ORIGEN) / 2.0
+	for v in vecinos:
+		if v.skin == String(p.vecino):
+			_dejar_parada(v)
+			var cerca: int = _calle_cerca(puerta)
+			v.en = cerca
+			v.de = -1
+			v.a = -1
+			v.espera = 0.0
+			v.pos = _punto(v, cerca)
+			v.spr.modulate.a = 1.0
+			v.spr.visible = true
+			v.alegre = 6.0
+			_decir(v, VillaManager.saludo(p.vecino), 6.0)
+		elif v.spr.visible and v.pos.distance_to(puerta) < 260.0:
+			v.alegre = randf_range(2.5, 4.0)
+
+
+func _calle_cerca(p: Vector2) -> int:
+	var mejor: int = 0
+	for i in VillaDatos.PUNTOS.size():
+		if not _vecindad[i].is_empty() and not VillaDatos.PARADAS.has(i) \
+				and VillaDatos.PUNTOS[i].distance_squared_to(p) < VillaDatos.PUNTOS[mejor].distance_squared_to(p):
+			mejor = i
+	return mejor
+
+
+## Clic en alguien de la calle: se para, saluda y dice algo.
+func tocar(donde: Vector2) -> bool:
+	for v in vecinos:
+		if not v.spr.visible or v.spr.modulate.a < 0.5 or not Rect2(a_mundo(v.pos) - Vector2(22, 58), Vector2(44, 64)).has_point(donde):
+			continue
+		if v.saludado <= 0.0:
+			v.saludado = 3.0
+			v.alegre = 1.8
+			var suyo: String = VillaManager.saludo(StringName(v.skin))
+			if v.skin == "cat_anim":
+				_decir(v, "Miau.", 2.5)
+			else:
+				var quien: String = AlbumManager.nombre(StringName(v.skin))
+				_decir(v, "%s: %s" % [quien, suyo if suyo != "" and randf() < 0.5 else FRASES.pick_random()], 3.0)
+			AudioManager.play_tono(&"villa_hola", randf_range(0.9, 1.15))
+		return true
+	return false
+
+
+func _decir(v: Vecino, que: String, dura: float) -> void:
+	var cartel := Node2D.new()
+	cartel.z_index = 60
+	add_child(cartel)
+	cartel.position = a_mundo(v.pos) - Vector2(0, 86)
+	var cam: Camera2D = get_viewport().get_camera_2d()
+	cartel.scale = Vector2.ONE / (cam.zoom.x if cam != null else 1.0)   # siempre a tamaño de lectura
+	var caja := PanelContainer.new()
+	caja.add_theme_stylebox_override(&"panel", UIPalette.marco("chip", 14.0, 8.0))
+	caja.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := Label.new()
+	l.text = que
+	l.add_theme_font_size_override(&"font_size", 22)
+	l.add_theme_color_override(&"font_color", UIPalette.TEXT)
+	caja.add_child(l)
+	cartel.add_child(caja)
+	caja.position = -caja.get_combined_minimum_size() * Vector2(0.5, 1.0)
+	var tw := cartel.create_tween()
+	tw.tween_interval(dura)
+	tw.tween_property(cartel, "modulate:a", 0.0, 0.4)
+	tw.tween_callback(cartel.queue_free)
+
+
+## La villa entera: cohetes, música y todo el mundo a saltos. Se puede repetir desde su panel.
+func fiesta(tras: float = 0.0) -> void:
+	if _fiesta > 0.0:
+		return
+	_fiesta = 24.0
+	_prox_cohete = tras
+	_guirnalda.queue_redraw()
+	AudioManager.poner_musica(&"festival")
+	Tarjeta.mostrar(get_tree().current_scene.get_node_or_null("UICanvas"), "La villa vuelve a estar entera",
+		["Ocho edificios, ocho vecinos y las guirnaldas de la plaza, que se quedan puestas."])
+
+
+func _seguir_fiesta(delta: float) -> void:
+	if _fiesta <= 0.0:
+		return
+	_fiesta -= delta
+	_prox_cohete -= delta
+	if _fiesta <= 0.0:
+		AudioManager.quitar_musica()
+	elif _prox_cohete <= 0.0:
+		_prox_cohete = randf_range(0.7, 1.3)
+		_cohete()
+		for v in vecinos:
+			if v.spr.visible and v.alegre <= 0.0 and randf() < 0.35:
+				v.alegre = randf_range(1.5, 3.0)
+
+
+func _cohete() -> void:
+	var color: Color = [UIPalette.GOLD, Color("c89bff"), Color("92e8c0"), Color("ec8aa0"), Color("9ee4d8")].pick_random()
+	var alto: Vector2 = a_mundo(Vector2(randf_range(420, 1330), randf_range(150, 330)))
+	var s := Node2D.new()
+	s.z_index = 50
+	s.position = alto + Vector2(randf_range(-30, 30), 260)
+	s.draw.connect(func(): s.draw_rect(Rect2(-2, -2, 4, 10), color))
+	add_child(s)
+	AudioManager.play_tono(&"villa_cohete", randf_range(0.85, 1.15), -4.0)
+	var tw := s.create_tween()
+	tw.tween_property(s, "position", alto, 0.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tw.tween_callback(func():
+		for doble in 2:
+			var p := CPUParticles2D.new()
+			p.one_shot = true
+			p.explosiveness = 1.0
+			p.amount = 46
+			p.lifetime = 1.3
+			p.z_index = 50
+			p.position = alto
+			p.spread = 180.0
+			p.gravity = Vector2(0, 70)
+			p.damping_min = 60.0
+			p.damping_max = 90.0
+			p.initial_velocity_min = 90.0 + 70.0 * doble
+			p.initial_velocity_max = 110.0 + 80.0 * doble
+			p.scale_amount_min = 4.0
+			p.scale_amount_max = 6.0
+			var g := Gradient.new()
+			g.set_color(0, Color.WHITE if doble == 0 else color)
+			g.set_color(1, Color(color, 0.0))
+			p.color_ramp = g
+			add_child(p)
+			p.emitting = true
+			p.finished.connect(p.queue_free)
+		s.queue_free())
+
+
+## Banderines de farola a farola en la plaza de la fuente, para siempre.
+func _pintar_guirnalda() -> void:
+	if not VillaManager.entera():
+		return
+	var c: Array[Color] = [Color("8e5cc8"), Color("ffe08a"), Color("62bcc4"), Color("ec8aa0")]
+	for tramo in [[Vector2(776, 196), Vector2(876, 172)], [Vector2(876, 172), Vector2(976, 196)]]:
+		var a: Vector2 = tramo[0]
+		var b: Vector2 = tramo[1]
+		for i in 26:
+			var k: float = i / 25.0
+			var p: Vector2 = (a_mundo(a.lerp(b, k) + Vector2(0, sin(PI * k) * 14.0)) / 2.0).round() * 2.0
+			_guirnalda.draw_rect(Rect2(p, Vector2(8, 2)), Color("2b1b35"))
+			if i % 3 == 1:
+				var color: Color = c[(i / 3) % 4]
+				for f in 4:
+					_guirnalda.draw_rect(Rect2(p + Vector2(f, 2 + f * 2), Vector2(10 - f * 2, 2)), color if f > 0 else color.lightened(0.25))
 
 
 func _recortar_calles() -> void:
@@ -175,6 +350,7 @@ func _persona(skin: String) -> Sprite2D:
 func _nuevo_vecino(i: int) -> void:
 	var v := Vecino.new()
 	var skin: String = VECINOS[i % VECINOS.size()]
+	v.skin = skin
 	v.spr = _persona(skin)
 	if skin == "cat_anim":
 		v.spr.modulate = Color(0.62, 0.62, 0.74)   # que no se confunda con el de casa
@@ -214,7 +390,7 @@ func _puestos_y_adornos() -> void:
 		l.offset = Vector2(0, -5)
 		l.position = VillaDatos.VELAS[i] + Vector2(1, 2)
 		_tiras.append([l, 7.0, i * 1.3])
-	for i in 7:
+	for i in 4:
 		var m := _sprite(load("res://art/sprites/environment/butterfly.png"), 2, 1, -14)
 		m.scale = Vector2(2, 2)
 		m.modulate = [Color.WHITE, Color(0.7, 0.9, 1.3), Color(1.2, 0.8, 1.2)][i % 3]
@@ -271,6 +447,9 @@ func _pintar_luz_calle() -> void:
 		var k: float = _noche * (0.5 + 0.05 * sin(_t * 3.0 + i * 2.0))
 		_foco(_luz_calle, p + Vector2(0, -76), 54.0, Color(0.55, 1.0, 0.9, k))
 		_foco(_luz_calle, p, 92.0, Color(0.35, 0.75, 0.75, k * 0.55))
+	if VillaManager.esta(&"obelisco"):   # el obelisco vuelve a alumbrar
+		var o: Rect2 = VillaDatos.RUINAS[&"obelisco"]
+		_foco(_luz_calle, a_mundo(Vector2(o.get_center().x, o.position.y + 8)), 150.0 + 14.0 * sin(_t * 1.3), Color(0.75, 0.5, 1.0, _noche * 0.7))
 	for v in vecinos:   # quien sale de noche lleva candil
 		if v.spr.visible and v.spr.modulate.a > 0.5:
 			_foco(_luz_calle, a_mundo(v.pos) + Vector2(0, -18), 58.0, Color(1.0, 0.7, 0.35, _noche * 0.5))
@@ -293,6 +472,7 @@ func _process(delta: float) -> void:
 		return
 	delta = minf(delta, 0.1)
 	_t += delta
+	_desde_dentro.assign(OrderManager.get_active_orders().map(func(a): return String(a.skin)))
 	var noche: float = CalendarManager.get_darkness()
 	if absf(noche - _noche) > 0.002:
 		_noche = noche
@@ -307,15 +487,17 @@ func _process(delta: float) -> void:
 	_z_sur = FachadaEmporio.Z_TEJADO + 1 if fachada != null and fachada.tapado > 0.0 else -9
 	var salen: int = roundi(lerpf(GENTE_DIA, GENTE_NOCHE, _noche))
 	for i in vecinos.size():
-		_mover_vecino(vecinos[i], i < salen and (i < GENTE_POCA or VillaManager.esta(VillaManager.PROYECTOS[i - GENTE_POCA].id)), delta)
+		_mover_vecino(vecinos[i], i < salen and (i < GENTE_POCA or VillaManager.esta(VillaManager.PROYECTOS[i - GENTE_POCA].id))
+				and vecinos[i].skin not in _desde_dentro, delta)
 	for p in palomas:
 		_mover_paloma(p, delta)
 	for i in _mariposas.size():
-		var c := Vector2(300 + i * 190, 226 if i % 2 == 0 else 590)
+		var c := Vector2(360 + i * 300, 226 if i % 2 == 0 else 590)
 		_mariposas[i].visible = _noche < 0.4
 		_mariposas[i].position = a_mundo(c) + Vector2(sin(_t * 0.6 + i) * 60.0 + sin(_t * 2.3 + i) * 12.0, cos(_t * 0.9 + i * 2.0) * 28.0 + sin(_t * 5.0) * 4.0)
 	_cruzar_escoba(delta)
 	_cruzar_bandada(delta)
+	_seguir_fiesta(delta)
 	_luz_calle.queue_redraw()
 	_luz_sala.queue_redraw()
 
@@ -324,6 +506,7 @@ func _process(delta: float) -> void:
 
 func _mover_vecino(v: Vecino, sale: bool, delta: float) -> void:
 	# De noche se van a casa: empiezan a desvanecerse al llegar a una esquina.
+	sale = sale or v.alegre > 0.0   # salvo que haya algo que celebrar
 	var alfa: float = v.spr.modulate.a
 	if sale or v.a < 0 or alfa < 1.0:
 		alfa = move_toward(alfa, 1.0 if sale else 0.0, delta)
@@ -333,6 +516,14 @@ func _mover_vecino(v: Vecino, sale: bool, delta: float) -> void:
 		_dejar_parada(v)
 		return
 	v.t += delta
+	v.saludado = maxf(0.0, v.saludado - delta)
+	if v.alegre > 0.0:
+		v.alegre -= delta
+		_ver_bocadillo(v, v.alegre > 0.0, 3)
+		v.spr.flip_h = false
+		v.spr.frame_coords = Vector2i(int(v.t * 6.0) % 4, 0)
+		v.spr.position = (a_mundo(v.pos) - Vector2(0, absf(sin(v.t * 7.0)) * 10.0)).round()
+		return
 	if v.a < 0:
 		v.espera -= delta
 		_charlar(v)
@@ -403,15 +594,17 @@ func _charlar(v: Vecino) -> void:
 	var o: int = _pareja(v.en) if VillaDatos.PARADAS.has(v.en) else -1
 	var otro: Vecino = _ocupadas.get(o)
 	var habla: bool = otro != null and otro.a < 0 and (int(_t / 2.4) % 2 == 0) == (v.en < o)
-	if habla and v.bocadillo == null:
+	_ver_bocadillo(v, habla, 3 if int(_t / 4.8) % 3 == 2 else mini(int(fposmod(_t, 2.4) * 2.5), 2))
+
+
+func _ver_bocadillo(v: Vecino, si: bool, cual: int) -> void:
+	if si and v.bocadillo == null:
 		v.bocadillo = _sprite(load(ENV % "villa_charla"), 4, 1, 0, v.spr)
 		v.bocadillo.scale = Vector2(2, 2)
 		v.bocadillo.position = Vector2(8, -68)
 	if v.bocadillo != null:
-		v.bocadillo.visible = habla
-		if habla:
-			var ronda: float = fposmod(_t, 2.4)
-			v.bocadillo.frame = 3 if int(_t / 4.8) % 3 == 2 else mini(int(ronda * 2.5), 2)
+		v.bocadillo.visible = si
+		v.bocadillo.frame = cual
 
 
 func _dejar_parada(v: Vecino) -> void:
