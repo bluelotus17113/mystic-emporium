@@ -4,8 +4,9 @@ La geometría es la de siempre (suelo, puerta y ventanas en su sitio), porque de
 dependen la zona donde se cuelgan cosas y los límites de cada sala.
 """
 import numpy as np
+from PIL import Image
 
-from generar import azar, hx
+from generar import RAIZ, azar, hx
 from ciudad import CONTORNO, LUZ, SILLAR, TEJADOS, VIGA, Pieza, hiedra, sillares
 
 ROBLE = "3a2430 5c3636 844f3c a9704a d09a62"
@@ -27,7 +28,7 @@ def aplique(p, x, y):
         m = p.a & (d < r); p.c[m] = (p.c[m] * (1 - k) + LUZ[2] * k).astype(np.uint8)
     p.pon(p.caja(x - 1, y, x + 2, y + 5), CONTORNO); p.pon(p.caja(x - 3, y, x + 4, y + 2), hx(ORO)[2]); p.pon(p.caja(x - 3, y, x + 4, y + 1), hx(ORO)[3])
     p.pon(p.caja(x - 1, y - 4, x + 2, y), hx("f6e4c0")[0]); p.pon(p.caja(x + 1, y - 4, x + 2, y), hx("cdb08c")[0])
-    p.pon(p.oval(x + .5, y - 6.5, 1.8, 3), LUZ[1]); p.pon(p.oval(x + .5, y - 5.8, 1, 1.7), LUZ[3])
+    p.pon(p.caja(x, y - 5, x + 1, y - 4), VIGA[0])                         # la llama la anima villa_viva.gd
 
 
 def estandarte(p, x, y, alto, tejado, dibujo):
@@ -97,6 +98,134 @@ def portada(p, cx, base, w, h, doble=False, hoja="4b2f33 753940 9a5038 bb6a42"):
     m = p.caja(cx - r - 7, base - 2, cx + r + 7, base + 3); p.rampa(m, 4 - (p.y > base - 1) * 2, SILLAR); p.linea(m)
 
 
+def oscurece(p, m, k):
+    p.c[m] = (p.c[m] * (np.array([k, k, min(1, k + .06)]))).astype(np.uint8)
+
+
+def arco_ciego(p, x0, x1, y0, y1):
+    """Hueco rebajado entre dos postes: dovelas claras, fondo en sombra y luz en el canto de abajo."""
+    cx, r = (x0 + x1) / 2, (x1 - x0) / 2
+    techo = lambda e: y0 - e + 7 * np.clip(np.abs(p.x + .5 - cx) / (r + e), 0, 1) ** 2.6
+    zona = lambda e: (np.abs(p.x + .5 - cx) < r + e) & (p.y >= techo(e)) & (p.y < y1)
+    m = zona(4) & ~zona(0)
+    k = np.where(p.y < y0 + 8, (p.x - x0) // 9, p.y // 7)
+    p.rampa(m, 2 + k % 2 + (p.x < x0) - (p.x > x1), SILLAR)
+    p.pon(m & np.where(p.y < y0 + 8, (p.x - x0) % 9 == 0, p.y % 7 == 0), hx(SILLAR)[0])
+    p.linea(zona(4) & ~zona(0))
+    d = zona(0)
+    oscurece(p, d, .80)
+    oscurece(p, d & (p.y < techo(0) + 4), .80); oscurece(p, d & (p.x < x0 + 3), .82)
+
+
+def tornapunta(p, x, y, lado):
+    """Codal curvo de roble entre el poste y la cornisa."""
+    dx, dy = (p.x + .5 - x) * lado, p.y + .5 - y
+    d = np.hypot(dx - 13, dy - 13)
+    m = (d >= 11) & (d < 15.5) & (dx >= 0) & (dx < 13) & (dy >= 0) & (dy < 13)
+    p.rampa(m, 2 + (d > 14) - (d < 12), ROBLE); p.linea(m)
+
+
+def balda(p, x0, x1, y, cosas):
+    """Estante con su género: (tipo, color) de izquierda a derecha."""
+    x = x0 + 2
+    for tipo, c in cosas:
+        r = hx(c)
+        if tipo == "libro":
+            w, h = 3, 8 + (x * 7) % 3
+            q = p.caja(x, y - h, x + w, y); p.pon(q, r[1]); p.pon(q & (p.x == x), r[2]); p.pon(q & (p.x == x + w - 1), r[0])
+            p.pon(q & (p.y == y - h + 2), hx(ORO)[3]); x += w
+        elif tipo == "frasco":
+            q = p.oval(x + 3, y - 3.4, 3.4, 3.4) | p.caja(x + 2, y - 9, x + 4, y - 5)
+            p.pon(p.oval(x + 3, y - 3.4, 4.2, 4.2) & (p.y < y), CONTORNO); p.pon(q, r[1]); p.pon(q & (p.y > y - 3), r[0])
+            p.pon(p.caja(x + 1, y - 5, x + 2, y - 3), r[2]); p.pon(p.caja(x + 2, y - 10, x + 4, y - 8), hx(ROBLE)[3]); x += 8
+        elif tipo == "bote":
+            q = p.caja(x, y - 7, x + 6, y); p.pon(q, r[1]); p.pon(q & (p.x == x), r[2]); p.pon(q & (p.x == x + 5), r[0])
+            p.pon(p.caja(x, y - 9, x + 6, y - 7), hx(ROBLE)[2]); p.pon(p.caja(x + 1, y - 5, x + 5, y - 2), hx("f6e4c0")[0]); x += 7
+        else:
+            x += 2
+    m = p.caja(x0, y, x1, y + 3); p.rampa(m, 4 - (p.y > y), ROBLE); p.linea(m)
+    oscurece(p, p.caja(x0 + 1, y + 3, x1 + 1, y + 5), .74)
+    for q in (x0 + 3, x1 - 5):
+        p.pon(p.caja(q, y + 3, q + 2, y + 6), hx(ROBLE)[1])
+
+
+def herramientas(p, x, y):
+    """Tabla con lo de la forja colgado: martillo, tenazas y sierra."""
+    m = p.caja(x, y, x + 32, y + 21); p.rampa(m, 1 + (p.y % 7 == 0) + (azar(p.x // 6, p.y // 7, 3) > .6), ROBLE); p.linea(m)
+    h = hx("454e74 7b84ac c6c9da")
+    p.pon(p.caja(x + 7, y + 5, x + 9, y + 18), hx(ROBLE)[4]); p.pon(p.caja(x + 4, y + 4, x + 12, y + 8), h[1]); p.pon(p.caja(x + 4, y + 4, x + 12, y + 5), h[2])
+    for k in (-1, 1):
+        d = np.abs((p.x + .5 - x - 17) - k * np.abs(p.y - y - 9) * .32)
+        p.pon((d < .9) & (p.y > y + 3) & (p.y < y + 18), h[1 if k < 0 else 2])
+    p.pon(p.caja(x + 16, y + 9, x + 18, y + 11), hx(ORO)[3])
+    q = (p.x >= x + 23) & (p.x < x + 29 - (p.y - y - 7) * .25) & (p.y > y + 7) & (p.y < y + 18)
+    p.pon(q, h[2]); p.pon(q & (p.x == x + 23) & (p.y % 2 == 0), h[0]); p.pon(p.caja(x + 23, y + 4, x + 29, y + 8), hx(ROBLE)[4])
+
+
+def manojos(p, x, y, colores):
+    """Hierbas secándose en una cuerda, boca abajo."""
+    n = len(colores)
+    p.pon((np.abs(p.y - y - 2 * np.sin(np.clip((p.x - x) / (n * 9), 0, 1) * np.pi)) < .6) & (p.x >= x) & (p.x < x + n * 9), hx("cda67c")[0])
+    for i, c in enumerate(colores):
+        cx, cy = x + 5 + i * 9, y + 2 + (i % 2) * 2
+        p.pon(p.caja(cx - 1, cy, cx + 1, cy + 4), hx("5a7a48")[0])
+        d = np.abs(p.x + .5 - cx); m = (p.y >= cy + 3) & (p.y < cy + 14 - d) & (d < 1.2 + (p.y - cy - 3) * .45)
+        p.pon((p.y >= cy + 2) & (p.y < cy + 15 - d) & (d < 2.2 + (p.y - cy - 3) * .45), CONTORNO)
+        p.rampa(m, 2.4 * azar(p.x, p.y // 2, i + 5), c); p.pon(p.caja(cx - 2, cy + 3, cx + 2, cy + 4), hx("e29a40")[0])
+
+
+def pizarra(p, x, y, w, h):
+    """Encerado con la fórmula del día."""
+    m = p.caja(x - 2, y - 2, x + w + 2, y + h + 2); p.rampa(m, 3 - (p.y > y + h - 1) - (p.x > x + w), ROBLE); p.linea(m)
+    p.rampa(p.caja(x, y, x + w, y + h), 1 + (azar(p.x // 4, p.y // 3, 8) > .8), "1f3a3c 2a4c4a 35605a")
+    t = hx("dcefe0")[0]
+    d = np.hypot(p.x + .5 - x - 9, p.y + .5 - y - h / 2)
+    p.pon((np.abs(d - 5.4) < .6), t)
+    for k in range(3):
+        a = k * 2 * np.pi / 3 - np.pi / 2
+        p.pon((np.abs(np.cos(a) * (p.x + .5 - x - 9) + np.sin(a) * (p.y + .5 - y - h / 2) + 2.6) < .55) & (d < 5.4), hx("f6c964")[0])
+    for j, n in enumerate((13, 9, 12, 6)):
+        p.pon(p.caja(x + 18, y + 3 + j * 4, x + 18 + min(n, w - 20), y + 4 + j * 4) & (azar(p.x, j, 2) > .2), t)
+
+
+def cuadro(p, x, y, w, h, tema):
+    """Cuadro de marco dorado: el emporio al atardecer, o la luna sobre el bosque."""
+    m = p.caja(x - 3, y - 3, x + w + 3, y + h + 3); oscurece(p, p.caja(x - 2, y + h + 3, x + w + 5, y + h + 5), .7)
+    p.rampa(m, 2 + (p.y < y - 1) + (p.x < x - 1) - (p.y > y + h), ORO); p.linea(m); p.pon(p.caja(x - 1, y - 1, x + w + 1, y + h + 1), CONTORNO)
+    c = p.caja(x, y, x + w, y + h); u, v = (p.x - x) / w, (p.y - y) / h
+    if tema == "villa":
+        p.rampa(c, v * 4.4, "6e3aa0 a0508c d0706c f0a060 fdd890")
+        p.pon(p.oval(x + w * .55, y + h * .42, 2.6, 2.6) & c, hx("fff6cf")[0])
+        p.pon(c & (v > .72 - .1 * np.sin(u * 7)), hx("3b6a58")[0]); p.pon(c & (v > .84), hx("2a4c48")[0])
+        for a, b, k in ((.20, 7, "3a2058"), (.82, 6, "7a2430")):
+            cx = x + int(w * a); by = y + int(h * .84)
+            p.pon(p.caja(cx - 3, by - b + 3, cx + 3, by) & c, hx("ead2a6")[0]); p.pon(p.caja(cx - 1, by - 3, cx + 1, by), hx("ffb84e")[0])
+            p.pon((np.abs(p.x + .5 - cx) < (p.y - by + b + 2) * .8) & (p.y < by - b + 4) & (np.abs(p.x + .5 - cx) < 5) & c, hx(k)[0])
+    elif tema == "luna":
+        p.rampa(c, v * 3.3, "1f2450 2f3a78 4a5ca0 7c90c8")
+        p.pon(p.oval(x + w * .5, y + h * .34, 4.6, 4.6) & c, hx("fdf0b8")[0]); p.pon(p.oval(x + w * .5 + 2, y + h * .30, 3.6, 3.6) & c, hx("2f3a78")[0])
+        p.pon(c & (azar(p.x, p.y, 12) > .965) & (v < .6), hx("f5ffe8")[0])
+        for k in range(5):
+            cx = x + 2 + k * (w - 3) / 4; t = y + h * (.5 + .12 * (k % 2))
+            p.pon(c & (p.y > t) & (np.abs(p.x + .5 - cx) < (p.y - t) * .45), hx("1c3a48 24504e")[k % 2])
+    else:                                                                    # retrato de la maga: su propio sprite
+        p.rampa(c, 2.4 - np.hypot(u - .5, v - .4) * 2.6, "4a2c50 6a4468 8a6080")
+        i = np.array(Image.open(RAIZ / "godot/art/sprites/characters/protagonist_anim.png").convert("RGBA"))[:64:2, :64:2]
+        ys, xs = np.where(i[..., 3] > 0)
+        x0, y0 = (xs.min() + xs.max() + 1) // 2 - w // 2, ys.min() + 3
+        i = i[y0:y0 + h, x0:x0 + w]; m = np.zeros_like(c); m[y:y + h, x:x + w] = i[..., 3] > 0
+        z = np.zeros_like(p.c); z[y:y + h, x:x + w] = i[..., :3]; p.pon(m, z)
+
+
+def moldura(p, x0, y0, x1, y1):
+    """Marco fino de listón dorado sobre el papel, con las esquinas mordidas."""
+    m = p.caja(x0, y0, x1, y1); d = np.minimum(np.minimum(p.x - x0, x1 - 1 - p.x), np.minimum(p.y - y0, y1 - 1 - p.y))
+    esq = np.minimum(p.x - x0, x1 - 1 - p.x) + np.minimum(p.y - y0, y1 - 1 - p.y)
+    f = m & (((d == 0) & (esq >= 3)) | ((esq == 3) & (d >= 0)))
+    p.pon(f, hx("c98a4c")[0]); p.pon(f & ((p.y < y0 + 4) & (p.y - y0 <= p.x - x0) | (p.x < x0 + 2)), hx("f0c070")[0])
+    s = np.zeros_like(f); s[1:, 1:] = f[:-1, :-1]; oscurece(p, s & ~f & m, .72)
+
+
 def abrir(a, cx, base, w, h):
     """Recorta en la pared el hueco de la portada y devuelve la tira de la puerta:
     cuatro fotogramas, de cerrada a abierta, con las hojas plegándose a las jambas."""
@@ -129,6 +258,11 @@ def remate(p, m, x, y, r):
     p.rampa(m, np.where((x % 15 == 0) | (y % 15 == 0), 0, 2 + np.round((azar(x // 15, y // 15, 8) - .5) * 1.7)), r)
 
 
+def velas(nombre, W):
+    """Dónde hay candelabro. villa_viva.gd les pone la llama."""
+    return (77, 145, 415, 483) if nombre == "taller" else (62, W // 2 - 34, W // 2 + 34, 418)
+
+
 def pinta(a, nombre, fx0, fy0, fx1, fy1):
     """Dibuja todo lo que no es suelo. (fx0..fy1) = caja del suelo, inclusive."""
     H, W = a.shape[:2]
@@ -141,29 +275,59 @@ def pinta(a, nombre, fx0, fy0, fx1, fy1):
         zoc = p.caja(0, fy0 - 9, W, fy0)
         p.rampa(zoc, sillares(p.x, p.y - fy0 + 709, 9, 22, 9) + (p.y == fy0 - 9), "343a57 454e74 5d668e 7b84ac a3a7c2"); p.pon(p.caja(0, fy0 - 10, W, fy0 - 9), CONTORNO)
     else:
-        # papel con rombos sobre zócalo de roble
-        d = np.abs((p.x + p.w) % 12 - 6) + np.abs((p.y + 4) % 12 - 6)
-        p.rampa(pared, 2 + (d == 6) * -1 + (d < 2) * 2 - (p.y < 9), "3f1f42 5c2a50 7a3658 96486a c98a72")
-        zoc = p.caja(0, fy0 - 15, W, fy0)
-        u, v = p.x % 14, p.y - fy0 + 15
-        t = 2 + ((v == 0) | (v == 4) & (u > 1) & (u < 12)) * 1 - ((u == 0) | (v == 13)) * 1 - ((v == 11) & (u > 1) & (u < 12)) - ((u == 12) & (v > 3))
-        p.rampa(zoc, t, ROBLE); p.pon(p.caja(0, fy0 - 16, W, fy0 - 15), CONTORNO); p.rampa(p.caja(0, fy0 - 15, W, fy0 - 13), 4 - (p.y > fy0 - 15), ROBLE)
+        # papel adamascado: rayas anchas de dos tonos y una flor en cada una
+        c, k = p.x // 12, (p.y + (p.x // 12 % 2) * 8) % 16
+        u = np.abs(p.x % 12 - 5.5)
+        flor = (u + np.abs(k - 7.5) * .7 < 3.2) & ~(u + np.abs(k - 7.5) * .7 < 1.4) | (u < 1) & (k > 10) & (k < 14)
+        p.rampa(pared, 1 + c % 2 + flor * 1 - (p.y < 9), "4a2044 632a54 74345e 8a4468 c98a72")
+        p.pon(pared & (p.x % 12 == 0), hx("56244c")[0])
+        z0 = fy0 - 16
+        zoc = p.caja(0, z0, W, fy0); u, v = p.x % 20, p.y - z0
+        t = np.full(p.x.shape, 2)                                     # cuarterón: bisel claro arriba, oscuro abajo
+        den = (u > 2) & (u < 18) & (v > 3) & (v < 13)
+        t[den] = 1; t[den & ((v == 12) | (u == 17))] = 3; t[(u > 4) & (u < 16) & (v > 5) & (v < 11)] = 2
+        t[(u > 4) & (u < 16) & (v == 6)] = 3; t[den & ((v == 4) | (u == 3))] = 0
+        p.rampa(zoc, t - (u == 0) * 1, ROBLE); p.pon(p.caja(0, z0 - 1, W, z0), CONTORNO)
+        p.rampa(p.caja(0, z0, W, z0 + 3), 4 - (p.y - z0), ROBLE)
     # cornisa con canecillos
     m = p.caja(0, 0, W, 5); p.rampa(m, 3 - (p.y > 2) - (p.y > 3), ROBLE); p.pon(p.caja(0, 5, W, 6), CONTORNO)
     p.rampa(p.caja(0, 6, W, 8) & (p.x % 8 < 4), 1 + (p.x % 8 == 0), ROBLE)
     v0, v1 = ventanas
     postes = [fx0 + 1, (v0 + puerta) // 2 - 4, (v1 + puerta) // 2 - 4, fx1 - 8]
+    oscurece(p, p.caja(0, 6, W, 11) & pared, .78)                          # la cornisa da sombra
+    tramos = list(zip([x + 8 for x in postes], postes[1:]))
+    zoc = fy0 - (10 if taller else 17)
+    if taller:
+        for x0, x1 in tramos:
+            arco_ciego(p, x0 + 7, x1 - 7, 14, zoc)
+    else:
+        for x0, x1 in tramos:
+            c = v0 if x0 < v0 < x1 else v1 if x0 < v1 < x1 else puerta
+            r = 23 if c != puerta else 21
+            moldura(p, x0 + 4, 11, c - r, zoc - 2); moldura(p, c + r, 11, x1 - 4, zoc - 2)
     for x in postes:
         poste(p, x, 4, fy0)
+        if taller:
+            for k in (-1, 1):
+                if fx0 + 12 < x + 4 + k * 12 < fx1 - 11:
+                    tornapunta(p, x + (8 if k > 0 else 0), 8, k)
     for x in ventanas:
         ventanal(p, x, 9, 24, 22, None if taller else TEJADOS[2], planta=taller)
     portada(p, puerta, fy0 - 2, 22 if taller else 28, 31, doble=not taller)
     luna = [".ooo.", "oo...", "o....", "oo...", ".ooo."]; est = ["..o..", ".ooo.", "ooooo", ".ooo.", "..o.."]
     if taller:
-        estandarte(p, puerta - 32, 9, 24, TEJADOS[0], est); estandarte(p, puerta + 32, 9, 24, TEJADOS[0], luna)
+        estandarte(p, puerta - 26, 9, 24, TEJADOS[0], est); estandarte(p, puerta + 26, 9, 24, TEJADOS[0], luna)
+        rojo, azul, malva, verde = "7a2430 bb4040 ec8a78", "234a75 4080b8 9cd0f0", "4a2478 8650c8 c8a0f4", "24583f 4a9a58 a8dc80"
+        balda(p, 33, 68, 31, [("frasco", malva), ("frasco", verde), ("bote", rojo), ("frasco", azul)])
+        herramientas(p, puerta - 74, 13)
+        balda(p, puerta + 42, puerta + 74, 31, [("libro", rojo), ("libro", azul), ("libro", malva), ("libro", verde), ("", "000000"), ("libro", rojo), ("frasco", verde)])
+        pizarra(p, 493, 14, 32, 17)
+        manojos(p, 379, 15, ["3b6a48 5a9a58 a0c870", "6e3aa0 9668d0 c4a0f0", "93412e d07048 f0b080"])
         hiedra(p, p.caja(fx0 + 12, 8, fx0 + 24, 30) & (p.x - fx0 + p.y * .6 < 29), 7)
         hiedra(p, p.caja(fx1 - 23, 8, fx1 - 9, 26) & (fx1 - p.x + p.y * .7 < 29), 9)
-    for x in (v0 - 34, v0 + 34, v1 - 34, v1 + 34) if taller else (puerta - 34, puerta + 34, v0 - 36, v1 + 36):
+    else:
+        cuadro(p, 129, 14, 24, 10, "villa"); cuadro(p, 327, 14, 24, 10, "luna"); cuadro(p, 429, 11, 21, 14, "retrato")
+    for x in velas(nombre, W):
         aplique(p, x, 22)
     p.rampa(p.caja(0, fy0 - 2, W, fy0), 1 - (p.y == fy0 - 1), ROBLE)          # rodapié
     # muros laterales e inferior, vistos por su canto

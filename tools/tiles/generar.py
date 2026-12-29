@@ -527,9 +527,15 @@ def main():
     import paredes
     guarda(paredes.abrir(sala, sala.shape[1] // 2, 44, 28, 31), env / "puerta_recepcion.png")   # base = la de portada()
     guarda(sala, fon / "recepcion_background.png")
+    import vida
+    for n, a in vida.todas().items():
+        guarda(a, env / f"{n}.png")
     if not o.sin_ciudad:
         import ciudad
-        guarda(ciudad.componer(), fon / "city_plot.png")
+        villa, capa, guion = ciudad.componer()
+        guarda(villa, fon / "city_plot.png"); guarda(capa, fon / "city_capa.png")
+        if o.salida == RAIZ / "godot/art":
+            (RAIZ / "godot/scripts/world/villa_datos.gd").write_text(guion)
 
 
 if __name__ == "__main__":

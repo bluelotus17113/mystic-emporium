@@ -19,6 +19,7 @@ func _ready() -> void:
 	await _letreros()
 	await _puerta()
 	await _pesca()
+	await _villa()
 	print("\n[test] %s (%d fallos)\n" % ["TODO OK" if _fallos == 0 else "CON FALLOS", _fallos])
 	get_tree().quit(0 if _fallos == 0 else 1)
 
@@ -212,3 +213,43 @@ func _pesca() -> void:
 		await get_tree().process_frame
 	_ok("tras varios despistes recoge", pesca.fase == Pesca.Fase.NADA
 			and maga.state != ProtagonistAI.State.PESCANDO)
+
+
+## La villa se mueve: la gente anda por las calles, se para, charla y de noche se recoge.
+func _villa() -> void:
+	var villa := get_tree().get_first_node_in_group("villa_viva") as VillaViva
+	_ok("la villa tiene vida", villa != null and villa.vecinos.size() == VillaViva.GENTE_DIA)
+	if villa == null:
+		return
+	var cam: Node = get_tree().get_first_node_in_group("zone_camera")
+	cam.goto_zone(&"taller")
+	var hora: float = CalendarManager._hora_forzada
+	CalendarManager._hora_forzada = 0.5
+	CalendarManager.time_of_day = 0.5
+	var tienda := Rect2(362, 300, 1028, 219)
+	var dentro: int = 0
+	var charlas: int = 0
+	var parados: int = 0
+	var recorrido: float = 0.0
+	for paso in 3600:   # tres minutos de villa, sin esperar al reloj
+		var antes: Array = villa.vecinos.map(func(v): return v.pos)
+		villa._process(0.05)
+		for i in villa.vecinos.size():
+			var v = villa.vecinos[i]
+			recorrido += v.pos.distance_to(antes[i])
+			dentro += int(tienda.has_point(v.pos))
+			parados += int(v.a < 0)
+			charlas += int(v.bocadillo != null and v.bocadillo.visible)
+	_ok("los vecinos pasean", recorrido > 20000.0, roundi(recorrido))
+	_ok("nadie atraviesa el emporio", dentro == 0, dentro)
+	_ok("se paran y charlan", parados > 0 and charlas > 0, [parados, charlas])
+	CalendarManager._hora_forzada = 0.98
+	CalendarManager.time_of_day = 0.98
+	for paso in 1200:
+		villa._process(0.05)
+	var fuera: int = villa.vecinos.filter(func(v): return v.spr.visible).size()
+	_ok("de noche se recogen", fuera == VillaViva.GENTE_NOCHE, fuera)
+	cam.goto_zone(&"natural")
+	await get_tree().create_timer(4.0).timeout   # el telón de nubes
+	_ok("desde el patio no se ve", not villa.is_visible_in_tree())
+	CalendarManager._hora_forzada = hora

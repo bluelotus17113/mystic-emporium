@@ -34,6 +34,7 @@ class Pieza:
         self.c = np.zeros((h, w, 3), np.uint8)
         self.a = np.zeros((h, w), bool)
         self.x, self.y = malla(w, h)
+        self.humo = []                                            # bocas de chimenea
 
     def pon(self, m, color):
         self.c[m] = color[m] if getattr(color, "ndim", 1) == 3 else color
@@ -152,6 +153,7 @@ def vigas(p, x0, y0, x1, y1, n):
 
 
 def chimenea(p, x, y, alto):
+    p.humo.append((x + 4, y - 4))
     m = p.caja(x, y, x + 9, y + alto)
     p.rampa(m, sillares(p.x, p.y, 5, 6, 4) - (p.x > x + 6), SILLAR); p.linea(m)
     m = p.caja(x - 1, y - 3, x + 10, y + 1); p.rampa(m, 3 - (p.x > x + 6), SILLAR); p.linea(m)
@@ -556,6 +558,105 @@ def pega(g, p, cx, base):
     g[ys, xs][m] = p.c[ly, lx][m]
 
 
+def marca(k, p, cx, base, tipo, n):
+    """Apunta en la capa de datos (ver villa.gdshader) lo que `pega` acaba de tapar.
+    R = cuánto se mece * 64 + fase, V = qué es (1 agua, 2 luz cálida, 3 magia), Z (azul) = fila que pisa / 4."""
+    q = np.zeros((p.h, p.w, 3), np.uint8)
+    q[..., 0] = n * 13 % 64
+    if tipo == "arbol":
+        q[..., 0] += (64 * np.clip(np.round((p.h - p.y) / 22), 1 if p.h < 24 else 0, 2)).astype(np.uint8)
+    es = lambda r: (p.c[:, :, None] == r[None, None]).all(-1).any(-1)
+    if tipo != "arbol":
+        q[..., 1][es(LUZ)] = 2
+        q[..., 1][es(MAGIA)] = 3
+    q[..., 2] = np.clip(np.ceil((base + 1) / 4), 0, 255)
+    if tipo == "p" and p.h == 52:                                 # por el hueco del puesto asoma quien vende
+        q[..., 2][es(hx("35222a"))] = max((base - 24) // 4, 0)
+    capa = Pieza(p.w, p.h); capa.c, capa.a = q, p.a
+    pega(k, capa, cx, base)
+
+
+# Dónde se para la gente: (x, y, hacia dónde mira). Seguidos de dos en dos, charlan.
+PARADAS = [(812, 246, "up"), (940, 246, "up"), (864, 266, "right"), (890, 266, "left"), (596, 274, "right"), (622, 274, "left"),
+           (1120, 274, "right"), (1146, 274, "left"), (600, 534, "right"), (626, 534, "left"), (1000, 534, "right"), (1026, 534, "left"),
+           (700, 281, "down"), (1230, 535, "up"), (460, 536, "up"), (338, 440, "right"), (1412, 380, "left")]
+
+
+def grafo():
+    """Calles como puntos y vecinos, en píxeles de la imagen. Rodea lo que ocupa la calzada."""
+    pts, idx, vec = [], {}, {}
+
+    def nudo(x, y):
+        for cx, cy, rx, ry in ((876, 238, 46, 25), (500, 690, 20, 12), (1060, 702, 22, 12)):
+            d = np.hypot((x - cx) / rx, (y - cy) / ry)
+            if d < 1:
+                x, y = cx + (x - cx) / max(d, .1), cy + ((y - cy) / max(d, .1) if d > .1 else ry)
+        k = (int(round(x)), int(round(y)))
+        if k not in idx:
+            idx[k] = len(pts); pts.append(k); vec[idx[k]] = set()
+        return idx[k]
+
+    def une(a, b):
+        if a != b:
+            vec[a].add(b); vec[b].add(a)
+
+    x0, y0, x1, y1 = TIENDA
+    x0, y0, x1, y1 = x0 - 24, y0 - 25, x1 + 22, y1 + 14
+    esquinas = [(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)]
+    anillo = []
+    for (a, b), (c, d) in zip(esquinas, esquinas[1:]):
+        n = int(max(abs(c - a), abs(d - b)) / 26)
+        anillo += [nudo(a + (c - a) * i / n, b + (d - b) * i / n) for i in range(n)]
+    for a, b in zip(anillo, anillo[1:] + anillo[:1]):
+        une(a, b)
+    cerca = lambda i, de: min(de, key=lambda j: np.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1]))
+    for _, c in CALLES + SENDAS:
+        q = [nudo(*v) for v in curva(c, 26) if not (x0 < v[0] < x1 and y0 < v[1] < y1)]
+        for a, b in zip(q, q[1:]):
+            une(a, b)
+        for i in (q[0], q[-1]):
+            j = cerca(i, anillo)
+            if np.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1]) < 46:
+                une(i, j)
+    calle = list(range(len(pts)))
+    paradas = {}
+    for x, y, mira in PARADAS:
+        i = nudo(x, y); une(i, cerca(i, calle)); paradas[i] = mira
+    # solo lo que está unido al anillo
+    vistos, pila = {anillo[0]}, [anillo[0]]
+    while pila:
+        for j in vec[pila.pop()] - vistos:
+            vistos.add(j); pila.append(j)
+    orden = {i: n for n, i in enumerate(sorted(vistos))}
+    return ([pts[i] for i in orden], [sorted(orden[j] for j in vec[i]) for i in orden], {orden[i]: m for i, m in paradas.items()})
+
+
+def datos(cosas):
+    """El guion de Godot con lo que se mueve en la villa. Coordenadas de la imagen."""
+    pts, vec, paradas = grafo()
+    v2 = lambda q: "[" + ", ".join(f"Vector2({x}, {y})" for x, y in q) + "]"
+    dentro = lambda x, y: 150 < x < 1600 and 110 < y < 710
+    humo = [(int(x - p.w // 2) + a, int(b - p.h + 2) + c) for b, x, p, _ in cosas for a, c in p.humo]
+    sitio = lambda t: [(int(x), int(b)) for b, x, p, q in cosas if t(p, q) and dentro(x, b)]
+    from paredes import velas                                     # (paredes ya importa de aquí)
+    llamas = [(x0 + 2 * x, -184) for x0, sala, w in ((-1875, "taller", 560), (-780, "recepcion", 480)) for x in velas(sala, w)]
+    return f"""class_name VillaDatos
+## Lo escribe tools/tiles/ciudad.py junto a city_plot.png. No editar a mano.
+## Todo en píxeles de la imagen: mundo = ORIGEN + 2 * punto.
+
+const ORIGEN := Vector2(-2600, -820)
+const PUNTOS: Array[Vector2] = {v2(pts)}
+const VECINOS: Array = {vec}
+const PARADAS: Dictionary = {{{", ".join(f'{i}: "{m}"' for i, m in paradas.items())}}}
+const HUMO: Array[Vector2] = {v2([q for q in humo if dentro(*q)])}
+const FAROLAS: Array[Vector2] = {v2(sitio(lambda p, q: q == "farola"))}
+const PUESTOS: Array[Vector2] = {v2(sitio(lambda p, q: q == "p" and p.h == 52))}
+## Estas ya van en mundo: la base de cada llama.
+const VELAS: Array[Vector2] = {v2(llamas)}
+const FUENTE := Vector2({PLAZAS["fuente"][0]}, {PLAZAS["fuente"][1] + 18})
+"""
+
+
 def sombra(g, cx, base, w, k=.66):
     y, x = np.ogrid[:H, :W]
     m = ((x - cx - 3) / (w / 2)) ** 2 + ((y - base) / max(4, min(9, w / 8))) ** 2 <= 1
@@ -784,15 +885,19 @@ def componer():
         cosas.append((y, x, puesto(i + 1), "p"))
 
     cosas.sort(key=lambda c: c[0])
-    for base, x, p, tipo in cosas:
+    capa = np.zeros((H, W, 3), np.uint8)
+    agua = (g[:, :, None] == hx("4aa3c8 3a86b4 92d8ee")[None, None]).all(-1).any(-1)
+    capa[agua, 1] = 1
+    for n, (base, x, p, tipo) in enumerate(cosas):
         if tipo != "agua":
             sombra(g, x, base, p.w * (.6 if tipo == "arbol" else 1.0))
         if tipo in ("farola", "cristal", "fuente"):
             halo(g, x, base - 4, MAGIA[2] if tipo != "cristal" else hx("c89bff")[0], 20 if tipo != "fuente" else 48)
         pega(g, p, x, base)
+        marca(capa, p, x, base, tipo, n)
     print(f"villa: {sum(c[3] == 'casa' for c in cosas)} edificios, {len(puestas)} farolas, {len(cosas)} piezas")
-    return g.repeat(2, 0).repeat(2, 1)
+    return g.repeat(2, 0).repeat(2, 1), capa, datos(cosas)
 
 
 if __name__ == "__main__":
-    Image.fromarray(componer()).save("ciudad.png")
+    Image.fromarray(componer()[0]).save("ciudad.png")

@@ -1,0 +1,463 @@
+class_name VillaViva
+extends Node2D
+## La vida de la villa que rodea el emporio: vecinos que pasean, charlan y miran
+## escaparates, vendedores en sus puestos, palomas, humo, la fuente, luciérnagas y
+## alguien que cruza en escoba. Es decorado: no toca pedidos ni partida.
+##
+## Las rutas y los sitios vienen de VillaDatos (tools/tiles/ciudad.py), en píxeles de
+## arte; el agua, las copas y las ventanas las mueve villa.gdshader.
+
+const ENV := "res://art/sprites/environment/%s.png"
+const CAPA: Texture2D = preload("res://art/sprites/tiles/city_capa.png")
+const GENTE_DIA: int = 20
+const GENTE_NOCHE: int = 6
+const PALOMARES: Array[Vector2] = [Vector2(566, 286), Vector2(1190, 287), Vector2(1060, 546), Vector2(560, 548)]
+## Fila de la hoja de personaje (quieto; +1 = andando) según a dónde mira.
+const FILA: Dictionary = {"down": 0, "up": 2, "right": 4, "left": 4}
+const VECINOS: Array[String] = [
+	"npc_aldeano", "npc_comerciante", "npc_nino_curioso", "npc_mago_iniciado", "npc_druida",
+	"npc_elfo_bosque", "npc_halfling", "npc_anciano_sabio", "npc_cocinero", "npc_doctor",
+	"npc_enano_forjador", "npc_sacerdote", "npc_hada_visitante", "npc_bardo", "cat_anim",
+	"npc_nino_curioso", "npc_aldeano", "npc_archimago", "npc_periodista", "npc_caballero",
+]
+const VENDEDORES: Array[String] = ["npc_comerciante", "npc_cocinero", "npc_halfling", "npc_druida", "npc_enano_forjador"]
+
+class Vecino:
+	var spr: Sprite2D
+	var en: int          ## índice de VillaDatos.PUNTOS en el que está o del que viene
+	var de: int = -1
+	var a: int = -1      ## a dónde va; -1 = parado
+	var pos: Vector2     ## píxeles de arte
+	var lado: Vector2    ## para que no pisen todos la misma línea
+	var vel: float
+	var espera: float = 0.0
+	var mira: String = "down"
+	var t: float = 0.0
+	var bocadillo: Sprite2D
+
+class Paloma:
+	var spr: Sprite2D
+	var casa: Vector2
+	var pos: Vector2
+	var vuela: Vector2 = Vector2.ZERO
+	var espera: float = 0.0   ## volando: cuánto falta para que vuelva
+	var t: float = 0.0
+
+var vecinos: Array[Vecino] = []
+var palomas: Array[Paloma] = []
+var _vecindad: Array = []        ## VECINOS del grafo, recortado a lo que se llega a ver
+var _ocupadas: Dictionary = {}   ## parada -> Vecino
+var _vendedores: Array[Sprite2D] = []
+var _tiras: Array = []           ## [sprite, fps, desfase]
+var _calle: Node2D
+var _noche: float = 0.0
+var _t: float = 0.0
+var _luz_calle: Node2D
+var _luz_sala: Node2D
+var _halo: GradientTexture2D
+var _escoba: Sprite2D
+var _prox_escoba: float = 25.0
+var _bandada: Array[Sprite2D] = []
+var _prox_bandada: float = 12.0
+var _mariposas: Array[Sprite2D] = []
+
+
+static func a_mundo(p: Vector2) -> Vector2:
+	return VillaDatos.ORIGEN + p * 2.0
+
+
+func _ready() -> void:
+	add_to_group("taller_visual")   # se ve con el edificio, no desde el patio
+	add_to_group("villa_viva")
+	var villa := get_tree().get_first_node_in_group("fondo_villa") as CanvasItem
+	if villa != null and villa.material is ShaderMaterial:
+		villa.material.set_shader_parameter("capa", CAPA)
+	_calle = Node2D.new()
+	_calle.y_sort_enabled = true
+	add_child(_calle)
+	_recortar_calles()
+	for i in GENTE_DIA:
+		_nuevo_vecino(i)
+	_puestos_y_adornos()
+	_palomas()
+	_luces()
+
+
+func _recortar_calles() -> void:
+	var visto := Rect2(190, 135, 1370, 545)
+	for i in VillaDatos.PUNTOS.size():
+		_vecindad.append(VillaDatos.VECINOS[i].filter(func(j): return visto.has_point(VillaDatos.PUNTOS[j])))
+
+
+func _sprite(tex: Texture2D, columnas: int, filas: int, z: int, padre: Node = self) -> Sprite2D:
+	var s := Sprite2D.new()
+	s.texture = tex
+	s.hframes = columnas
+	s.vframes = filas
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	s.z_index = z
+	padre.add_child(s)
+	return s
+
+
+var _mat_gente: ShaderMaterial = null
+
+func _persona(skin: String) -> Sprite2D:
+	if _mat_gente == null:
+		_mat_gente = ShaderMaterial.new()
+		_mat_gente.shader = load("res://art/shaders/villa_gente.gdshader")
+		_mat_gente.set_shader_parameter("capa", CAPA)
+		_mat_gente.set_shader_parameter("origen", VillaDatos.ORIGEN)
+	var tex: Texture2D = load("res://art/sprites/characters/%s.png" % (skin if skin.ends_with("_anim") else skin + "_anim"))
+	var s := _sprite(tex, 4, tex.get_height() / 64, -16, _calle)
+	s.offset = Vector2(0, -28)
+	s.material = _mat_gente
+	return s
+
+
+func _nuevo_vecino(i: int) -> void:
+	var v := Vecino.new()
+	var skin: String = VECINOS[i % VECINOS.size()]
+	v.spr = _persona(skin)
+	if skin == "cat_anim":
+		v.spr.modulate = Color(0.62, 0.62, 0.74)   # que no se confunda con el de casa
+	v.vel = 30.0 if skin == "npc_nino_curioso" else randf_range(15.0, 22.0)
+	v.lado = Vector2(randf_range(-4, 4), randf_range(-3, 3))
+	v.en = randi() % VillaDatos.PUNTOS.size()
+	while _vecindad[v.en].is_empty() or VillaDatos.PARADAS.has(v.en) \
+			or not Rect2(190, 135, 1370, 545).has_point(VillaDatos.PUNTOS[v.en]):
+		v.en = randi() % VillaDatos.PUNTOS.size()
+	v.pos = VillaDatos.PUNTOS[v.en] + v.lado
+	v.t = randf() * 4.0
+	vecinos.append(v)
+
+
+func _puestos_y_adornos() -> void:
+	for i in VillaDatos.PUESTOS.size():
+		var s := _persona(VENDEDORES[i % VENDEDORES.size()])
+		s.position = a_mundo(VillaDatos.PUESTOS[i] + Vector2(0, -13))
+		_tiras.append([s, 2.5, i * 1.7])
+		_vendedores.append(s)
+	var f := _sprite(load(ENV % "villa_fuente"), 6, 1, -16, _calle)
+	f.scale = Vector2(2, 2)
+	f.position = a_mundo(VillaDatos.FUENTE)
+	f.offset = Vector2(0, -31)   # el mismo encaje que ciudad.pega()
+	_tiras.append([f, 8.0, 0.0])
+	for i in VillaDatos.HUMO.size():
+		var h := _sprite(load(ENV % "villa_humo"), 8, 1, -14)
+		h.scale = Vector2(2, 2)
+		h.offset = Vector2(4, -20)
+		h.position = a_mundo(VillaDatos.HUMO[i])
+		h.modulate.a = 0.75
+		_tiras.append([h, 4.0, i * 2.3])
+	for i in VillaDatos.VELAS.size():
+		var l := _sprite(load(ENV % "villa_llama"), 4, 1, -9)
+		l.scale = Vector2(2, 2)
+		l.offset = Vector2(0, -5)
+		l.position = VillaDatos.VELAS[i] + Vector2(1, 2)
+		_tiras.append([l, 7.0, i * 1.3])
+	for i in 7:
+		var m := _sprite(load("res://art/sprites/environment/butterfly.png"), 2, 1, -14)
+		m.scale = Vector2(2, 2)
+		m.modulate = [Color.WHITE, Color(0.7, 0.9, 1.3), Color(1.2, 0.8, 1.2)][i % 3]
+		_mariposas.append(m)
+		_tiras.append([m, 9.0, i])
+
+
+func _palomas() -> void:
+	for casa in PALOMARES:
+		for i in 4:
+			var p := Paloma.new()
+			p.spr = _sprite(load(ENV % "villa_paloma"), 6, 1, -16, _calle)
+			p.spr.scale = Vector2(2, 2)
+			p.spr.offset = Vector2(0, -6)
+			p.casa = casa + Vector2(i * 13 - 20 + randf_range(-5, 5), randf_range(-9, 7))
+			p.pos = p.casa
+			p.t = randf() * 5.0
+			palomas.append(p)
+
+
+func _luces() -> void:
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 0.8))
+	g.set_color(1, Color(1, 1, 1, 0))
+	_halo = GradientTexture2D.new()
+	_halo.gradient = g
+	_halo.fill = GradientTexture2D.FILL_RADIAL
+	_halo.fill_from = Vector2(0.5, 0.5)
+	_halo.fill_to = Vector2(1.0, 0.5)
+	var suma := CanvasItemMaterial.new()
+	suma.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	for z in [-11, -8]:   # la de la calle queda bajo el edificio
+		var n := Node2D.new()
+		n.z_index = z
+		n.material = suma
+		add_child(n)
+		if z == -11:
+			_luz_calle = n
+			n.draw.connect(_pintar_luz_calle)
+		else:
+			_luz_sala = n
+			n.draw.connect(_pintar_luz_sala)
+
+
+func _foco(n: Node2D, en: Vector2, radio: float, c: Color) -> void:
+	n.draw_texture_rect(_halo, Rect2(en - Vector2(radio, radio), Vector2(radio, radio) * 2.0), false, c)
+
+
+func _pintar_luz_calle() -> void:
+	if _noche < 0.03:
+		return
+	for i in VillaDatos.FAROLAS.size():
+		var p: Vector2 = a_mundo(VillaDatos.FAROLAS[i])
+		var k: float = _noche * (0.5 + 0.05 * sin(_t * 3.0 + i * 2.0))
+		_foco(_luz_calle, p + Vector2(0, -56), 44.0, Color(0.55, 1.0, 0.9, k))
+		_foco(_luz_calle, p, 92.0, Color(0.35, 0.75, 0.75, k * 0.55))
+	for v in vecinos:   # quien sale de noche lleva candil
+		if v.spr.visible and v.spr.modulate.a > 0.5:
+			_foco(_luz_calle, a_mundo(v.pos) + Vector2(0, -18), 58.0, Color(1.0, 0.7, 0.35, _noche * 0.5))
+	for i in 34:        # luciérnagas
+		var base := Vector2(230 + fposmod(i * 397.0, 1290.0), (178 + i * 5 % 66) if i % 2 == 0 else (572 + i * 7 % 70))
+		var p: Vector2 = a_mundo(base) + Vector2(sin(_t * 0.5 + i) * 34.0, cos(_t * 0.7 + i * 2.1) * 20.0)
+		var k: float = _noche * clampf(sin(_t * 1.6 + i * 1.9) * 1.4, 0.0, 1.0)
+		_foco(_luz_calle, p, 13.0, Color(0.8, 1.0, 0.4, k * 0.8))
+		_luz_calle.draw_rect(Rect2((p / 2.0).floor() * 2.0, Vector2(2, 2)), Color(1.0, 1.0, 0.7, k))
+
+
+func _pintar_luz_sala() -> void:
+	for i in VillaDatos.VELAS.size():
+		var k: float = (0.10 + 0.26 * _noche) * (1.0 + 0.12 * sin(_t * 7.0 + i * 2.0) + 0.08 * sin(_t * 11.3 + i))
+		_foco(_luz_sala, VillaDatos.VELAS[i] + Vector2(0, -8), 74.0, Color(1.0, 0.72, 0.36, k))
+
+
+func _process(delta: float) -> void:
+	if not is_visible_in_tree():
+		return
+	delta = minf(delta, 0.1)
+	_t += delta
+	var noche: float = CalendarManager.get_darkness()
+	if absf(noche - _noche) > 0.002:
+		_noche = noche
+		var villa := get_tree().get_first_node_in_group("fondo_villa") as CanvasItem
+		if villa != null and villa.material is ShaderMaterial:
+			villa.material.set_shader_parameter("noche", noche)
+	for x in _tiras:
+		(x[0] as Sprite2D).frame_coords = Vector2i(int(_t * x[1] + x[2]) % (x[0] as Sprite2D).hframes, 0)
+	for s in _vendedores:   # al anochecer se cierran los puestos
+		s.visible = _noche < 0.75
+	var salen: int = roundi(lerpf(GENTE_DIA, GENTE_NOCHE, _noche))
+	for i in vecinos.size():
+		_mover_vecino(vecinos[i], i < salen, delta)
+	for p in palomas:
+		_mover_paloma(p, delta)
+	for i in _mariposas.size():
+		var c := Vector2(300 + i * 190, 226 if i % 2 == 0 else 590)
+		_mariposas[i].visible = _noche < 0.4
+		_mariposas[i].position = a_mundo(c) + Vector2(sin(_t * 0.6 + i) * 60.0 + sin(_t * 2.3 + i) * 12.0, cos(_t * 0.9 + i * 2.0) * 28.0 + sin(_t * 5.0) * 4.0)
+	_cruzar_escoba(delta)
+	_cruzar_bandada(delta)
+	_luz_calle.queue_redraw()
+	_luz_sala.queue_redraw()
+
+
+# --- Vecinos -----------------------------------------------------------------
+
+func _mover_vecino(v: Vecino, sale: bool, delta: float) -> void:
+	# De noche se van a casa: empiezan a desvanecerse al llegar a una esquina.
+	var alfa: float = v.spr.modulate.a
+	if sale or v.a < 0 or alfa < 1.0:
+		alfa = move_toward(alfa, 1.0 if sale else 0.0, delta)
+	v.spr.modulate.a = alfa
+	v.spr.visible = alfa > 0.0
+	if not v.spr.visible:
+		_dejar_parada(v)
+		return
+	v.t += delta
+	if v.a < 0:
+		v.espera -= delta
+		_charlar(v)
+		if v.espera <= 0.0:
+			_dejar_parada(v)
+			_elegir_destino(v)
+	else:
+		var meta: Vector2 = _punto(v, v.a)
+		var va: Vector2 = meta - v.pos
+		if absf(va.x) > absf(va.y) * 0.8:
+			v.mira = "right" if va.x > 0.0 else "left"
+		else:
+			v.mira = "down" if va.y > 0.0 else "up"
+		v.pos = v.pos.move_toward(meta, v.vel * delta)
+		if v.pos == meta:
+			v.de = v.en
+			v.en = v.a
+			if not sale:
+				v.spr.modulate.a = minf(alfa, 0.99)
+			if VillaDatos.PARADAS.has(v.en):
+				v.a = -1
+				v.mira = VillaDatos.PARADAS[v.en]
+				v.espera = randf_range(7.0, 14.0)
+			else:
+				_elegir_destino(v)
+	var anda: bool = v.a >= 0
+	v.spr.flip_h = v.mira == "left"
+	v.spr.frame_coords = Vector2i(int(v.t * (v.vel * 0.38 if anda else 2.5)) % 4, FILA[v.mira] + int(anda))
+	v.spr.position = a_mundo(v.pos).round()
+	# Por la acera de abajo se pasa por delante del edificio; por las demás, por detrás.
+	v.spr.z_index = -9 if v.pos.y > 519.0 else -16
+
+
+func _punto(v: Vecino, i: int) -> Vector2:
+	return VillaDatos.PUNTOS[i] + (Vector2.ZERO if VillaDatos.PARADAS.has(i) else v.lado)
+
+
+func _elegir_destino(v: Vecino) -> void:
+	var opciones: Array = _vecindad[v.en].filter(func(j): return j != v.de and not _ocupadas.has(j))
+	var paradas: Array = opciones.filter(func(j): return VillaDatos.PARADAS.has(j))
+	if not paradas.is_empty() and v.de >= 0 and not VillaDatos.PARADAS.has(v.de) and randf() < 0.45:
+		v.a = paradas.pick_random()
+		# Si ya hay alguien esperando conversación, mejor a su lado.
+		for j in paradas:
+			var o: int = _pareja(j)
+			if o >= 0 and _ocupadas.has(o):
+				v.a = j
+		_ocupadas[v.a] = v
+		return
+	opciones = opciones.filter(func(j): return not VillaDatos.PARADAS.has(j))
+	if opciones.is_empty():
+		opciones = _vecindad[v.en].filter(func(j): return not VillaDatos.PARADAS.has(j))
+	v.a = opciones.pick_random() if not opciones.is_empty() else -1
+	if v.a < 0:
+		v.espera = 2.0
+
+
+## La parada de enfrente, si esta es de dos; -1 si no.
+static func _pareja(i: int) -> int:
+	if not VillaDatos.PARADAS[i] in ["left", "right"]:
+		return -1
+	for j in VillaDatos.PARADAS:
+		if j != i and VillaDatos.PARADAS[j] in ["left", "right"] \
+				and VillaDatos.PUNTOS[i].distance_to(VillaDatos.PUNTOS[j]) < 32.0:
+			return j
+	return -1
+
+
+func _charlar(v: Vecino) -> void:
+	var o: int = _pareja(v.en) if VillaDatos.PARADAS.has(v.en) else -1
+	var otro: Vecino = _ocupadas.get(o)
+	var habla: bool = otro != null and otro.a < 0 and (int(_t / 2.4) % 2 == 0) == (v.en < o)
+	if habla and v.bocadillo == null:
+		v.bocadillo = _sprite(load(ENV % "villa_charla"), 4, 1, 0, v.spr)
+		v.bocadillo.scale = Vector2(2, 2)
+		v.bocadillo.position = Vector2(8, -68)
+	if v.bocadillo != null:
+		v.bocadillo.visible = habla
+		if habla:
+			var ronda: float = fposmod(_t, 2.4)
+			v.bocadillo.frame = 3 if int(_t / 4.8) % 3 == 2 else mini(int(ronda * 2.5), 2)
+
+
+func _dejar_parada(v: Vecino) -> void:
+	if _ocupadas.get(v.en) == v:
+		_ocupadas.erase(v.en)
+	if v.a >= 0 and _ocupadas.get(v.a) == v:
+		_ocupadas.erase(v.a)
+	if v.bocadillo != null:
+		v.bocadillo.visible = false
+
+
+# --- Palomas -----------------------------------------------------------------
+
+func _mover_paloma(p: Paloma, delta: float) -> void:
+	p.t += delta
+	if p.vuela != Vector2.ZERO:
+		p.espera -= delta
+		p.pos += p.vuela * delta
+		p.spr.frame = 3 + [0, 1, 2, 1][int(p.t * 12.0) % 4]
+		p.spr.modulate.a = move_toward(p.spr.modulate.a, 0.0, delta * 0.6)
+		p.spr.z_index = -14
+		if p.espera <= 0.0 and _noche < 0.5 and not _hay_alguien(p.casa, 40.0):
+			p.vuela = Vector2.ZERO
+			p.pos = p.casa
+	else:
+		p.spr.modulate.a = move_toward(p.spr.modulate.a, 1.0, delta)
+		p.spr.z_index = -9 if p.pos.y > 519.0 else -16
+		var ciclo: float = fposmod(p.t, 5.0)
+		p.spr.frame = 1 if (ciclo > 1.0 and ciclo < 2.6 and int(ciclo * 5.0) % 2 == 0) else 0
+		if ciclo > 4.2:
+			p.spr.frame = 2 if int(ciclo * 8.0) % 2 == 0 else 0
+			p.pos.x += (-4.0 if p.spr.flip_h else 4.0) * delta
+		elif ciclo < delta:
+			p.spr.flip_h = p.pos.x > p.casa.x
+		if _noche > 0.7 or _hay_alguien(p.pos, 17.0):
+			var lado: float = -1.0 if randf() < 0.5 else 1.0
+			p.vuela = Vector2(lado * randf_range(30, 55), randf_range(-60, -38))
+			p.spr.flip_h = lado < 0.0
+			p.espera = randf_range(9.0, 18.0)
+	p.spr.position = a_mundo(p.pos).round()
+
+
+func _hay_alguien(en: Vector2, radio: float) -> bool:
+	for v in vecinos:
+		if v.spr.visible and v.a >= 0 and v.pos.distance_squared_to(en) < radio * radio:
+			return true
+	return false
+
+
+# --- Lo que cruza el cielo ---------------------------------------------------
+
+func _cruzar_escoba(delta: float) -> void:
+	if _escoba == null:
+		_prox_escoba -= delta
+		if _prox_escoba > 0.0:
+			return
+		_escoba = _sprite(load(ENV % ("villa_escoba_a" if randf() < 0.6 else "villa_escoba_b")), 2, 1, -13)
+		_escoba.scale = Vector2(2, 2)
+		var izq: bool = randf() < 0.5
+		_escoba.flip_h = not izq
+		_escoba.position = a_mundo(Vector2(1600 if izq else 150, randf_range(200, 236)))
+		_escoba.set_meta("y", _escoba.position.y)
+		var e := CPUParticles2D.new()   # estela
+		e.amount = 18
+		e.lifetime = 1.3
+		e.local_coords = false
+		e.position = Vector2(20 if izq else -20, 12)
+		e.gravity = Vector2(0, 14)
+		e.spread = 180.0
+		e.initial_velocity_min = 2.0
+		e.initial_velocity_max = 9.0
+		e.scale_amount_min = 2.0
+		e.scale_amount_max = 4.0
+		var g := Gradient.new()
+		g.set_color(0, Color(1.0, 0.95, 0.7))
+		g.set_color(1, Color(0.7, 0.5, 1.0, 0.0))
+		e.color_ramp = g
+		_escoba.add_child(e)
+		return
+	_escoba.position.x += (120.0 if _escoba.flip_h else -120.0) * delta
+	_escoba.position.y = _escoba.get_meta("y") + sin(_t * 1.8) * 12.0
+	_escoba.frame = int(_t * 8.0) % 2
+	if absf(_escoba.position.x - a_mundo(Vector2(875, 0)).x) > 1480.0:
+		_escoba.queue_free()
+		_escoba = null
+		_prox_escoba = randf_range(60.0, 130.0)
+
+
+func _cruzar_bandada(delta: float) -> void:
+	if _bandada.is_empty():
+		_prox_bandada -= delta
+		if _prox_bandada > 0.0 or _noche > 0.5:
+			return
+		var y: float = randf_range(190, 230) if randf() < 0.5 else randf_range(590, 640)
+		for i in 5:
+			var s := _sprite(load(ENV % "bird_fly"), 4, 1, -13)
+			s.position = a_mundo(Vector2(150 - 26 * ((i + 1) / 2), y + 13 * ((i + 1) / 2) * (1 if i % 2 == 0 else -1)))
+			_bandada.append(s)
+		return
+	for i in _bandada.size():
+		_bandada[i].position.x += 150.0 * delta
+		_bandada[i].frame = int(_t * 9.0 + i * 1.5) % 4
+	if _bandada[0].position.x > a_mundo(Vector2(1680, 0)).x:
+		for s in _bandada:
+			s.queue_free()
+		_bandada.clear()
+		_prox_bandada = randf_range(25.0, 55.0)

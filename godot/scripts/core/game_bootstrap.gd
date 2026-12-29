@@ -73,6 +73,9 @@ func _ready() -> void:
 	var village := VillageLife.new()
 	village.name = "VillageLife"
 	add_child(village)
+	var villa_viva := VillaViva.new()
+	villa_viva.name = "VillaViva"
+	add_child(villa_viva)
 	var micro := MicroEvents.new()
 	micro.name = "MicroEvents"
 	add_child(micro)
