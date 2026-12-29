@@ -102,9 +102,9 @@ func _build_row(item: ItemData, name_str: String, qty: int) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override(&"separation", 8)
 
-	# Icono del item (24×24, pixel-perfect)
+	# Icono del item (el doble de sus 32 px, para que no se pierda el dibujo)
 	var icon_rect := TextureRect.new()
-	icon_rect.custom_minimum_size = Vector2(24, 24)
+	icon_rect.custom_minimum_size = Vector2(64, 64)
 	icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -115,27 +115,27 @@ func _build_row(item: ItemData, name_str: String, qty: int) -> Control:
 	var name_lbl := Label.new()
 	name_lbl.text = "%s ×%d" % [name_str, qty]
 	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	name_lbl.add_theme_font_size_override(&"font_size", 13)
+	name_lbl.add_theme_font_size_override(&"font_size", 22)
 	row.add_child(name_lbl)
 
 	if item != null and item.base_value > 0:
 		var price_lbl := Label.new()
 		price_lbl.text = "%d⚜" % item.base_value
-		price_lbl.add_theme_font_size_override(&"font_size", 11)
+		price_lbl.add_theme_font_size_override(&"font_size", 18)
 		price_lbl.modulate = Color(1, 0.92, 0.55, 0.85)
 		row.add_child(price_lbl)
 
 		var sell_one := Button.new()
 		sell_one.text = "×1"
 		sell_one.tooltip_text = "Vender 1 (+%d⚜)" % item.base_value
-		sell_one.add_theme_font_size_override(&"font_size", 11)
+		sell_one.add_theme_font_size_override(&"font_size", 18)
 		sell_one.pressed.connect(_on_sell_one.bind(item))
 		row.add_child(sell_one)
 
 		var sell_stack := Button.new()
 		sell_stack.text = "Todo"
 		sell_stack.tooltip_text = "Vender ×%d (+%d⚜)" % [qty, item.base_value * qty]
-		sell_stack.add_theme_font_size_override(&"font_size", 11)
+		sell_stack.add_theme_font_size_override(&"font_size", 18)
 		sell_stack.pressed.connect(_on_sell_stack.bind(item))
 		row.add_child(sell_stack)
 	return row

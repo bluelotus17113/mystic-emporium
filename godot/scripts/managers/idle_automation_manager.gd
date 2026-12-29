@@ -145,7 +145,7 @@ func _drive_delivery() -> void:
 	var safety: int = 0
 	while safety < OrderManager.get_active_count():
 		safety += 1
-		var idx: int = OrderManager.find_deliverable_order_index()
+		var idx: int = OrderManager.find_deliverable_order_index(true)   # a quien aún viene por la calle, no
 		if idx < 0:
 			return
 		if not OrderManager.try_complete_at(idx):

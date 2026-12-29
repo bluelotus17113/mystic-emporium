@@ -97,6 +97,33 @@ def portada(p, cx, base, w, h, doble=False, hoja="4b2f33 753940 9a5038 bb6a42"):
     m = p.caja(cx - r - 7, base - 2, cx + r + 7, base + 3); p.rampa(m, 4 - (p.y > base - 1) * 2, SILLAR); p.linea(m)
 
 
+def abrir(a, cx, base, w, h):
+    """Recorta en la pared el hueco de la portada y devuelve la tira de la puerta:
+    cuatro fotogramas, de cerrada a abierta, con las hojas plegándose a las jambas."""
+    H, W = a.shape[:2]; p = Pieza(W, H); r = w / 2; y0 = base - h
+    hueco = p.oval(cx, y0 + r, r, r) & (p.y < y0 + r) | p.caja(cx - r, y0 + r, cx + r, base - 3)
+    hueco &= np.abs(p.x + .5 - cx) + np.abs(p.y + .5 - y0 + 1.6) >= 5              # la gema se queda en su sitio
+    x0, x1, yy0, yy1 = int(cx - r), int(cx + r), int(y0), int(base - 3)
+    hoja, m = a[yy0:yy1, x0:x1].copy(), hueco[yy0:yy1, x0:x1]
+    n, tira = (x1 - x0) // 2, []
+    for ancho in (n, n - 5, n - 9, 3):
+        f = np.zeros_like(hoja)
+        if ancho < n:                                                            # penumbra bajo el dintel
+            f[:, :] = [*CONTORNO, 0]; f[:7, :, 3] = 90; f[7:10, :, 3] = 45
+        k = np.arange(ancho) * n // ancho
+        som = 1 - .13 * (n - ancho) / n * 2
+        for lado in (0, 1):
+            col = k if lado == 0 else 2 * n - 1 - k
+            des = np.arange(ancho) if lado == 0 else 2 * n - 1 - np.arange(ancho)
+            f[:, des] = hoja[:, col]; f[:, des, :3] = (f[:, des, :3] * som).astype(np.uint8)
+            if ancho < n:
+                f[:, des[-1], :3] = CONTORNO
+        f[~m] = 0
+        tira.append(f)
+    a[hueco] = 0
+    return np.hstack(tira)
+
+
 def remate(p, m, x, y, r):
     """Canto superior de los muros que se ven desde arriba: losas claras."""
     p.rampa(m, np.where((x % 15 == 0) | (y % 15 == 0), 0, 2 + np.round((azar(x // 15, y // 15, 8) - .5) * 1.7)), r)

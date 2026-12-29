@@ -74,6 +74,9 @@ const VIP_POOL: Array[String] = [
 	"res://art/sprites/characters/npc_celebrities.png",
 ]
 
+## Lo que ocupa en el suelo el mostrador (CounterMark en la escena), con holgura.
+const MOSTRADOR := Rect2(-362, -4, 124, 36)
+
 var order: OrderData
 var counter_point: Node2D
 var exit_point: Node2D
@@ -81,6 +84,8 @@ var state: GameEnums.WorkerState = GameEnums.WorkerState.ARRIVING
 var counter_offset: Vector2 = Vector2.ZERO
 
 var _patience_remaining: float = 0.0
+var _ruta: Array[Vector2] = []   ## tramo por la calle y la puerta, sin colisiones
+var _yendose: bool = false        ## ya salió: al acabar la ruta desaparece
 var _globo: Label = null   ## bocadillo que está diciendo ahora mismo
 
 
@@ -123,6 +128,11 @@ func setup(p_order: OrderData, p_counter: Node2D, p_exit: Node2D) -> void:
 	move_speed *= personality.speed_mult
 	_apply_skin()
 	_update_label()
+	if global_position.y < PuertaTienda.UMBRAL.y:
+		_ruta = [Vector2(PuertaTienda.UMBRAL.x, global_position.y), p_exit.global_position]
+		_en_la_calle(true)
+		modulate.a = 0.0
+		create_tween().tween_property(self, "modulate:a", 1.0, 0.5)
 	# 60% de los clientes curiosean 1-2 puntos de la recepción antes de pedir.
 	_browse_points.clear()
 	if randf() < 0.6 and p_counter != null:
@@ -347,6 +357,9 @@ func _process(delta: float) -> void:
 
 
 func _physics_process(_delta: float) -> void:
+	if not _ruta.is_empty():
+		_seguir_ruta(_delta)
+		return
 	match state:
 		GameEnums.WorkerState.ARRIVING:
 			if counter_point == null:
@@ -389,10 +402,77 @@ func _physics_process(_delta: float) -> void:
 				_patience_bar.visible = false
 			_move_toward(exit_point.global_position)
 			if global_position.distance_to(exit_point.global_position) <= arrival_distance:
-				left.emit(self)
-				queue_free()
+				_salir()
 	if not _is_seated:
 		_update_anim(velocity.length_squared() > 4.0)
+
+
+## Fuera se dibuja detrás del edificio: la pared lo tapa y por el hueco se le ve.
+func _en_la_calle(si: bool) -> void:
+	z_index = -12 if si else 0
+	if label != null:
+		label.visible = not si and not _yendose
+
+
+func _seguir_ruta(delta: float) -> void:
+	var destino: Vector2 = _ruta[0]
+	var umbral: float = PuertaTienda.UMBRAL.y
+	velocity = Vector2.ZERO
+	var puede: bool = true
+	if (global_position.y < umbral) != (destino.y < umbral):
+		var puerta := get_tree().get_first_node_in_group("puerta_tienda") as PuertaTienda
+		puede = puerta == null or puerta.pasar(not _yendose)
+	if puede:
+		var paso: float = move_speed * 1.25
+		velocity = global_position.direction_to(destino) * paso
+		global_position = global_position.move_toward(destino, paso * delta)
+		_en_la_calle(global_position.y < umbral)
+	_update_anim(puede)
+	if global_position.is_equal_approx(destino):
+		_ruta.pop_front()
+		if _ruta.is_empty() and _yendose:
+			set_physics_process(false)
+			var tw := create_tween()
+			tw.tween_property(self, "modulate:a", 0.0, 0.4)
+			tw.tween_callback(queue_free)
+
+
+## Cruza la puerta y se aleja por la acera. Para la tienda ya se ha ido.
+func _salir() -> void:
+	_yendose = true
+	var x: float = global_position.x
+	if global_position.y > PuertaTienda.UMBRAL.y:
+		x = PuertaTienda.UMBRAL.x
+	_ruta = [Vector2(x, PuertaTienda.ACERA),
+			Vector2(x + [-1.0, 1.0].pick_random() * randf_range(150.0, 250.0), PuertaTienda.ACERA)]
+	if label != null:
+		label.hide()
+	left.emit(self)
+
+
+## Hacia dónde andar para no atravesar el mostrador: directo o por una esquina.
+func _rodeando(destino: Vector2) -> Vector2:
+	if not _cruza_mostrador(global_position, destino):
+		return destino
+	var mejor: Vector2 = destino
+	var coste: float = INF
+	for e in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		var p: Vector2 = MOSTRADOR.get_center() + e * (MOSTRADOR.size * 0.5 + Vector2(4, 4))
+		if global_position.distance_to(p) < 3.0 or _cruza_mostrador(global_position, p):
+			continue
+		var d: float = global_position.distance_to(p) + p.distance_to(destino) \
+				+ (100.0 if _cruza_mostrador(p, destino) else 0.0)
+		if d < coste:
+			coste = d
+			mejor = p
+	return mejor
+
+
+static func _cruza_mostrador(a: Vector2, b: Vector2) -> bool:
+	for i in 25:
+		if MOSTRADOR.has_point(a.lerp(b, i / 24.0)):
+			return true
+	return false
 
 
 func _sit_down() -> void:
@@ -420,7 +500,7 @@ func _sit_down() -> void:
 
 
 func _move_toward(target_pos: Vector2) -> void:
-	var dir: Vector2 = (target_pos - global_position).normalized()
+	var dir: Vector2 = (_rodeando(target_pos) - global_position).normalized()
 	velocity = dir * move_speed
 	move_and_slide()
 
@@ -470,6 +550,12 @@ func leave() -> void:
 		_is_seated = false
 		z_index = 0
 	state = GameEnums.WorkerState.LEAVING
+	# Si aún no había entrado, se da la vuelta.
+	if not _ruta.is_empty() and not _yendose:
+		if global_position.y < PuertaTienda.UMBRAL.y:
+			_salir()
+		else:
+			_ruta.clear()
 
 
 func _update_label() -> void:

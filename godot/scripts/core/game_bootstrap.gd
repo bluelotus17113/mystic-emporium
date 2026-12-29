@@ -455,6 +455,9 @@ func _play_ui_hover() -> void:
 
 func _load_all_catalogs() -> void:
 	_load_typed(_items_catalog, ITEMS_DIR, "ItemData")
+	# Sin esto, lo que viene de la partida guardada no tenía nombre, icono ni precio.
+	for item in _items_catalog:
+		InventoryManager.item_lookup[item.id] = item
 	_load_typed(_recipes_catalog, RECIPES_DIR, "RecipeData")
 	_load_typed(_orders_catalog, ORDERS_DIR, "OrderData")
 	_load_typed(_research_catalog, RESEARCH_DIR, "ResearchData")

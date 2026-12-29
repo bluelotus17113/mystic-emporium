@@ -1,5 +1,7 @@
 [gd_scene format=3 uid="uid://b5j8r7oam1e01"]
 
+[ext_resource type="Texture2D" path="res://art/sprites/environment/puerta_recepcion.png" id="55_puerta"]
+[ext_resource type="Script" path="res://scripts/world/puerta_tienda.gd" id="56_puerta"]
 [ext_resource type="Texture2D" path="res://art/sprites/environment/decoration_reception_desk.png" id="54_desk"]
 [ext_resource type="Script" uid="uid://chwh7xqr0glaj" path="res://scripts/core/game_bootstrap.gd" id="1_boot"]
 [ext_resource type="PackedScene" uid="uid://b5j8r7oam1a02" path="res://scenes/environment/resource_generator_herbs.tscn" id="2_gen"]
@@ -155,6 +157,16 @@ scale = Vector2(2, 2)
 position = Vector2(-300, 0)
 texture = ExtResource("39_recep")
 
+[node name="PuertaTienda" type="Sprite2D" parent="World" groups=["recepcion_visual"]]
+visible = false
+z_index = -9
+texture_filter = 1
+position = Vector2(-300, -166)
+scale = Vector2(2, 2)
+texture = ExtResource("55_puerta")
+hframes = 4
+script = ExtResource("56_puerta")
+
 [node name="NaturalBackground" type="Sprite2D" parent="World" unique_id=1765358327 groups=["natural_visual"]]
 visible = false
 z_index = -10
@@ -173,18 +185,18 @@ position = Vector2(-6100, 60)
 position = Vector2(-1500, 140)
 
 [node name="CustomerSpawn" type="Marker2D" parent="World" unique_id=1988268228 groups=["customer_spawn"]]
-position = Vector2(40, 0)
+position = Vector2(-300, -226)
 
 [node name="CustomerCounter" type="Marker2D" parent="World" unique_id=2047066778 groups=["customer_counter"]]
 position = Vector2(-300, 0)
 
 [node name="CustomerExit" type="Marker2D" parent="World" unique_id=293067354 groups=["customer_exit"]]
-position = Vector2(40, -80)
+position = Vector2(-300, -104)
 
 [node name="CounterMark" type="Sprite2D" parent="World" unique_id=40942927 groups=["recepcion_visual"]]
 visible = false
 texture_filter = 1
-position = Vector2(-300, -16)
+position = Vector2(-300, 22)
 scale = Vector2(2, 2)
 texture = ExtResource("54_desk")
 offset = Vector2(0, -12)

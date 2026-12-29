@@ -522,8 +522,11 @@ def main():
     for n, a in extra.items():
         guarda(a, mi / f"{n}.png")
     guarda(np.tile(agua(AGUA, 2), (2, 2, 1)), mi / "water.png")
-    for z in ("taller", "recepcion"):
-        guarda(interior(z), fon / f"{z}_background.png")
+    guarda(interior("taller"), fon / "taller_background.png")
+    sala = interior("recepcion")
+    import paredes
+    guarda(paredes.abrir(sala, sala.shape[1] // 2, 44, 28, 31), env / "puerta_recepcion.png")   # base = la de portada()
+    guarda(sala, fon / "recepcion_background.png")
     if not o.sin_ciudad:
         import ciudad
         guarda(ciudad.componer(), fon / "city_plot.png")

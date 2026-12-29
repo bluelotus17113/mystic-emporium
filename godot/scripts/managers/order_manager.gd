@@ -166,15 +166,14 @@ func _next_free_slot() -> int:
 
 
 func _spawn_customer_for(entry: ActiveOrder) -> void:
-	AudioManager.play_named(&"doorbell", 0.04)
 	if customer_scene == null or spawn_point == null or counter_point == null or exit_point == null:
 		return
 	var c = customer_scene.instantiate()
 	if c == null:
 		return
 	spawn_point.get_parent().add_child(c)
-	c.global_position = spawn_point.global_position
-	AudioManager.play_named(&"customer_bell")
+	# Llega andando por la acera, por un lado o por el otro (la campanilla la toca la puerta).
+	c.global_position = spawn_point.global_position + Vector2([-1.0, 1.0].pick_random() * randf_range(150.0, 250.0), 0.0)
 	# ponytail: si hay silla libre, el cliente va a esa silla concreta; si no, slot del counter.
 	var chair := _find_free_chair()
 	var target_point: Node2D = counter_point
@@ -186,7 +185,7 @@ func _spawn_customer_for(entry: ActiveOrder) -> void:
 	else:
 		# Repartidos ante el mostrador: izquierda, derecha y cada vez más afuera.
 		var lado: float = -1.0 if entry.counter_slot % 2 == 0 else 1.0
-		counter_offset = Vector2(lado * (30.0 + 52.0 * floorf(entry.counter_slot / 2.0)), 4.0)
+		counter_offset = Vector2(lado * (30.0 + 52.0 * floorf(entry.counter_slot / 2.0)), -10.0)
 	if entry.skin == &"":
 		entry.skin = _alguien(entry.data.tier)
 	c.set("skin_name", entry.skin)
@@ -201,7 +200,7 @@ func _spawn_customer_for(entry: ActiveOrder) -> void:
 	c.add_to_group("recepcion_visual")
 	var cam = get_tree().get_first_node_in_group("zone_camera")
 	if cam != null and cam.has_method("get_current_zone"):
-		c.visible = cam.get_current_zone().name == &"recepcion"
+		c.visible = cam.get_current_zone().name != &"natural"   # taller y recepción se ven juntos
 
 
 const HISTORY_LIMIT: int = 12
@@ -281,7 +280,7 @@ func get_current_customer():
 	return null
 
 
-func find_deliverable_order_index() -> int:
+func find_deliverable_order_index(solo_esperando: bool = false) -> int:
 	# Devuelve el indice del order entregable de mayor tier (VIPs primero).
 	# A igual tier, gana el primero en cola (orden de llegada).
 	var best_idx: int = -1
@@ -293,6 +292,8 @@ func find_deliverable_order_index() -> int:
 		if a.data == null or a.data.requested_item == null:
 			continue
 		if InventoryManager.get_item_count(a.data.requested_item) < a.data.requested_quantity:
+			continue
+		if solo_esperando and is_instance_valid(a.customer) and a.customer.state != GameEnums.WorkerState.WAITING:
 			continue
 		if a.data.tier > best_tier:
 			best_tier = a.data.tier

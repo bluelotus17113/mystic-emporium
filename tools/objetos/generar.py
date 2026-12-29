@@ -18,6 +18,7 @@ from PIL import Image
 
 import estaciones as est
 from decoracion import DECO
+import iconos_mas  # noqa: F401  (completa ICONOS)
 from iconos import ICONOS
 from nodos import NODOS, PARCELAS, parcela
 from patio import PATIO, pajaro

@@ -17,6 +17,7 @@ func _ready() -> void:
 	_calendario()
 	await _venta()
 	await _letreros()
+	await _puerta()
 	await _pesca()
 	print("\n[test] %s (%d fallos)\n" % ["TODO OK" if _fallos == 0 else "CON FALLOS", _fallos])
 	get_tree().quit(0 if _fallos == 0 else 1)
@@ -71,6 +72,8 @@ func _ausencia() -> void:
 
 
 func _calendario() -> void:
+	var mudos: Array = InventoryManager.items.keys().filter(func(k): return not InventoryManager.item_lookup.has(k))
+	_ok("todo lo guardado tiene ficha", mudos.is_empty(), mudos)
 	var d: int = CalendarManager.current_day
 	CalendarManager.ponerse_al_dia(CalendarManager.DAYS_PER_SEASON)
 	_ok("ocho días cambian la estación", CalendarManager.current_day == d + 8
@@ -125,6 +128,8 @@ func _letreros() -> void:
 	for i in gente.size():
 		gente[i].set_physics_process(false)
 		gente[i].visible = true
+		gente[i]._ruta.clear()   # ya dentro, aunque estuviera llegando
+		gente[i]._en_la_calle(false)
 		gente[i].global_position = Vector2(-300 + i * 9, i * 11)
 	gente[0]._bocadillo("Contigo da gusto.")
 	await get_tree().create_timer(1.2).timeout
@@ -139,6 +144,41 @@ func _letreros() -> void:
 	for c in gente:
 		c.queue_free()
 	OrderManager.reset_for_prestige()
+
+
+## Entra desde la calle, no cruza con la puerta cerrada ni el mostrador, y sale igual.
+func _puerta() -> void:
+	OrderManager.reset_for_prestige()
+	var puerta: PuertaTienda = get_tree().get_first_node_in_group("puerta_tienda")
+	OrderManager.load_save_state({"active": [{"is_procedural": true, "id": "p", "item_id": "hierba_lunar"}]})
+	var c: CustomerAI = OrderManager.get_active_orders()[0].customer
+	c.patience_seconds = 999.0
+	c._patience_remaining = 999.0
+	_ok("aparece en la calle", c.global_position.y < PuertaTienda.UMBRAL.y and c.z_index < -10 and not c.label.visible)
+	var cerrada: int = 0
+	var mesa: int = 0
+	var t: float = 0.0
+	var y: float = c.global_position.y
+	while c.state == GameEnums.WorkerState.ARRIVING and t < 25.0:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		cerrada += int((y < PuertaTienda.UMBRAL.y) != (c.global_position.y < PuertaTienda.UMBRAL.y) and puerta.frame < 3)
+		mesa += int(CustomerAI.MOSTRADOR.grow(-6.0).has_point(c.global_position))
+		y = c.global_position.y
+	_ok("entra y llega a su sitio", c.state == GameEnums.WorkerState.WAITING and c.label.visible and c.z_index >= 0, "%.1f s" % t)
+	await get_tree().create_timer(1.0).timeout
+	_ok("la puerta se cierra sola", puerta.frame == 0)
+	c.leave()
+	t = 0.0
+	while is_instance_valid(c) and t < 25.0:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		if is_instance_valid(c):
+			cerrada += int((y < PuertaTienda.UMBRAL.y) != (c.global_position.y < PuertaTienda.UMBRAL.y) and puerta.frame < 3)
+			mesa += int(CustomerAI.MOSTRADOR.grow(-6.0).has_point(c.global_position))
+			y = c.global_position.y
+	_ok("sale a la calle y desaparece", not is_instance_valid(c) and OrderManager.get_active_count() == 0, "%.1f s" % t)
+	_ok("nunca con la puerta cerrada ni por el mostrador", cerrada == 0 and mesa == 0, [cerrada, mesa])
 
 
 func _pesca() -> void:
