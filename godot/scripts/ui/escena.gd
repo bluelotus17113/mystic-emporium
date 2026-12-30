@@ -9,8 +9,8 @@ signal fin
 
 enum { DEDO, LIBRO, POCION }   ## filas de cuerpo.png
 
-const PUNTO: float = 3.0
-const TAM := Vector2(260, 308)
+const PUNTO: float = ActorVN.PUNTO
+const TAM: Vector2 = ActorVN.TAM
 const CARA := Rect2(84, 98, 88, 76)      ## el CARA de maga_anime.py
 const SUELO: float = 108.0               ## lo que sube la maga desde el borde de abajo
 const ALTO_CAJA: float = 234.0           ## más alta le taparía las manos
@@ -51,23 +51,30 @@ const GUIONES: Dictionary = {
 		[Bocadillo.ALEGRE, DEDO, "Y debajo, lo que falta para arreglar la villa. Yo empezaría por %s."],
 		[Bocadillo.RUBOR, POCION, "Y… gracias por quedarte."],
 	],
+	&"meta": [
+		[Bocadillo.SORPRESA, LIBRO, "¡Mira lo que he encontrado detrás del estante! Es el libro de la primera dueña."],
+		[Bocadillo.PIENSA, LIBRO, "La última página habla de la Estrella del Emporio. Nadie ha vuelto a hacer una."],
+		[Bocadillo.NORMAL, DEDO, "Pide Lágrima de Hada, Oro Élfico, Cuerno de Unicornio, Elixir de Vida y Mithril."],
+		[Bocadillo.PIENSA, DEDO, "Suena a mucho, ¿verdad?", [
+			["Suena a nosotros", Bocadillo.ORGULLO, "Eso mismo pensaba yo."],
+			["Suena imposible", Bocadillo.ALEGRE, "Eso decían de abrir la tienda, y mírala."]]],
+		[Bocadillo.ORGULLO, POCION, "Será nuestra gran meta. Sin prisa: receta a receta, llegaremos."],
+	],
 }
 
 var _guion: Array = []
 var _n: int = -1
 var _frase: Array = []
-var _cuerpo: AtlasTexture
-var _cara: AtlasTexture
-var _maga: Control
+var _maga: ActorVN
 var _velo: ColorRect
 var _caja: PanelContainer
+var _placa: PanelContainer
+var _saltar: Button
 var _texto: Label
 var _opciones: HBoxContainer
 var _sigue: Label
 var _letras: float = 0.0
 var _t: float = 0.0
-var _parpadeo: float = 2.0
-var _bajada: float = 0.0       ## lo que le falta por asomar
 var _acabada: bool = false
 
 
@@ -92,11 +99,8 @@ func _ready() -> void:
 	_velo.gui_input.connect(_al_pulsar)
 	add_child(_velo)
 
-	_maga = Control.new()
-	_maga.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_maga = ActorVN.new("res://art/sprites/ui/maga/", CARA)
 	_velo.add_child(_maga)
-	_cuerpo = _trozo("cuerpo", Rect2(Vector2.ZERO, TAM))
-	_cara = _trozo("cara", CARA)
 
 	_caja = PanelContainer.new()
 	_caja.add_theme_stylebox_override(&"panel", UIPalette.marco("panel", 42.0, 36.0))
@@ -120,16 +124,16 @@ func _ready() -> void:
 	_opciones.add_theme_constant_override(&"separation", 18)
 	v.add_child(_opciones)
 
-	var placa := PanelContainer.new()
-	placa.add_theme_stylebox_override(&"panel", UIPalette.marco("panel", 24.0, 6.0))
-	placa.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	placa.add_child(IslaPanel._rotulo("La maga"))
-	_velo.add_child(placa)
-	placa.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	placa.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	placa.offset_left = 114
-	placa.offset_bottom = -30 - ALTO_CAJA + 21
-	placa.offset_top = placa.offset_bottom
+	_placa = PanelContainer.new()
+	_placa.add_theme_stylebox_override(&"panel", UIPalette.marco("panel", 24.0, 6.0))
+	_placa.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_placa.add_child(IslaPanel._rotulo("La maga"))
+	_velo.add_child(_placa)
+	_placa.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	_placa.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_placa.offset_left = 114
+	_placa.offset_bottom = -30 - ALTO_CAJA + 21
+	_placa.offset_top = _placa.offset_bottom
 
 	_sigue = IslaPanel._rotulo("Sigue")
 	_velo.add_child(_sigue)
@@ -139,46 +143,38 @@ func _ready() -> void:
 	_sigue.offset_right = -120
 	_sigue.offset_bottom = -51
 
-	var saltar := IslaPanel._boton("Saltar", _salir)
-	saltar.add_to_group("escena_saltar")
-	_velo.add_child(saltar)
-	saltar.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 32)
+	_saltar = IslaPanel._boton("Saltar", _salir)
+	_saltar.add_to_group("escena_saltar")
+	_velo.add_child(_saltar)
+	_saltar.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 32)
 
+	_vestir()
 	_velo.modulate.a = 0.0
-	_bajada = 60.0
+	_maga.bajada = 60.0
 	var tw := create_tween().set_parallel()
 	tw.tween_property(_velo, "modulate:a", 1.0, 0.35)
-	tw.tween_property(self, "_bajada", 0.0, 0.55).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_maga, "bajada", 0.0, 0.55).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_pasar()
 
 
-func _trozo(cual: String, r: Rect2) -> AtlasTexture:
-	var a := AtlasTexture.new()
-	a.atlas = load("res://art/sprites/ui/maga/%s.png" % cual)
-	a.region = Rect2(Vector2.ZERO, r.size)
-	var t := TextureRect.new()
-	t.texture = a
-	t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	t.position = r.position * PUNTO
-	t.size = r.size * PUNTO
-	_maga.add_child(t)
-	return a
+## Lo que añade Episodio antes de que se vea nada.
+func _vestir() -> void:
+	pass
 
 
 ## Otra frase: `f` es [gesto, pose, texto, respuestas?].
 func _di(f: Array) -> void:
-	var otra: bool = _frase.is_empty() or _frase[0] != f[0] or _frase[1] != f[1]
 	_frase = f
 	_texto.text = f[2]
 	_texto.visible_characters = 0
 	_letras = 0.0
 	for b in _opciones.get_children():
 		b.queue_free()
-	if otra and _n > 0:   # al cambiar de gesto da un saltito
-		_bajada = -12.0
-		create_tween().tween_property(self, "_bajada", 0.0, 0.3).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	_actuar(f)
+
+
+func _actuar(f: Array) -> void:
+	_maga.poner(f[0], f[1], _n > 0)
 
 
 func _hablando() -> bool:
@@ -210,7 +206,7 @@ func _pasar() -> void:
 	if _n >= 0 and _hablando():
 		_acabar_frase()
 	elif _n >= 0 and _pregunta():
-		pass   # hay que contestar (o saltar)
+		pass   # hay que contestar (o _saltar)
 	elif _n + 1 < _guion.size():
 		_n += 1
 		_di(_guion[_n])
@@ -250,17 +246,13 @@ func _process(delta: float) -> void:
 			AudioManager.play_tono(&"ui_hover", randf_range(1.25, 1.5), -8.0)
 		if not _hablando():
 			_acabar_frase()
-	_parpadeo -= delta
-	if _parpadeo < -0.13:
-		_parpadeo = randf_range(1.8, 4.5)
-	var fila: int = int(_hablando() and int(_t * 9.0) % 2 == 0) + 2 * int(_parpadeo < 0.0)
-	_cara.region.position = Vector2(_frase[0], fila) * CARA.size
-	# El pelo va y viene; ella respira medio compás después.
-	_cuerpo.region.position = Vector2(1.0 + roundf(sin(_t * 1.7)), _frase[1]) * TAM
-	var sitio := Vector2((_velo.size.x - TAM.x * PUNTO) * 0.5, _velo.size.y - SUELO - TAM.y * PUNTO)
-	_maga.position = (sitio / PUNTO).round() * PUNTO + Vector2(0, PUNTO * roundf(_bajada / PUNTO + 0.5 + 0.5 * sin(_t * 1.7 - 0.8)))
+	_mover(delta)
 	_sigue.visible = not _hablando() and not _pregunta()
 	_sigue.modulate.a = 0.55 + 0.45 * sin(_t * 4.0)
+
+
+func _mover(delta: float) -> void:
+	_maga.mover(delta, _t, _hablando(), Vector2((_velo.size.x - TAM.x * PUNTO) * 0.5, _velo.size.y - SUELO - TAM.y * PUNTO))
 
 
 func _salir() -> void:

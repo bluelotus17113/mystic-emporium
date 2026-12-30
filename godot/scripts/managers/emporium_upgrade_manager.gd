@@ -32,7 +32,7 @@ const UPGRADES: Array = [
 	 "per_level": 0.10, "base_cost": 600, "growth": 1.9, "max": 4, "req": &"speed"},
 	{"id": &"salon", "name": "Ampliar el local", "icon": "🏠",
 	 "desc": "Atiendes a un cliente más a la vez", "effect": &"aforo",
-	 "per_level": 1.0, "base_cost": 2500, "growth": 2.4, "max": 5, "req": &"prices"},
+	 "per_level": 1.0, "base_cost": 2500, "growth": 4.0, "max": 5, "req": &"prices"},
 ]
 
 var _levels: Dictionary = {}  # id(StringName) -> int

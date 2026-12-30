@@ -101,7 +101,20 @@ func _ready() -> void:
 		isla_panel.name = "IslaPanel"
 		ui_canvas.add_child(isla_panel)
 		AlbumManager.encargo_cerrado.connect(func(quien: StringName, cap: int):
-			Tarjeta.mostrar(ui_canvas, AlbumManager.nombre(quien), [Historias.cierre(quien, cap)]))
+			if cap < 3 or not Episodios.hay(quien):
+				Tarjeta.mostrar(ui_canvas, AlbumManager.nombre(quien), [Historias.cierre(quien, cap)])
+			elif not AlbumManager.episodio_abierto(quien):
+				Tarjeta.mostrar(ui_canvas, AlbumManager.nombre(quien), ["Tiene algo que contarte, pero espera a que la tienda sea más conocida: %d de reputación." % Episodios.E[quien].rep])
+			AlbumManager.mirar_episodios())
+		AlbumManager.episodio_listo.connect(func(quien: StringName):
+			if not WindowController.is_compact():   # ahí basta con lo que se ve al volver
+				Tarjeta.mostrar(ui_canvas, "%s quiere contarte algo" % AlbumManager.nombre(quien),
+					["Cuando te venga bien: no se va a ir. Son un par de minutos."], "Escuchar", func(): Episodio.abrir(get_tree(), quien)))
+		AlbumManager.episodio_visto.connect(func(quien: StringName):
+			var r: BuildableData = BuildManager._find_buildable_by_id(Episodios.E[quien].recuerdo)
+			Tarjeta.mostrar(ui_canvas, "Un recuerdo: %s" % r.display_name, [r.description, "Está en Construir y no cuesta nada. El episodio se queda en el álbum."]))
+		InventoryManager.reputation_changed.connect(func(_r): AlbumManager.mirar_episodios())
+		AlbumManager.mirar_episodios.call_deferred()
 		IdleAutomationManager.ayuda_ganada.connect(func(k: StringName):
 			var g: Dictionary = IdleAutomationManager.GANAR[k]
 			Tarjeta.mostrar(ui_canvas, "Ayuda ganada: %s" % g.nombre, [g.hace, "Se enciende y se apaga con el engranaje de arriba."]))

@@ -89,7 +89,7 @@ def fuente(f):
 
 
 def escoba(f, quien):
-    """Quien sea, sentado en una escoba. Mira a la izquierda."""
+    """Quien sea (o nadie), sentado en una escoba. Mira a la izquierda."""
     p = Pieza(52, 40)
     y = 31
     p.rampa(p.caja(3, y, 38, y + 2), 2 - (p.y > y), VIGA)
@@ -97,6 +97,8 @@ def escoba(f, quien):
     m = (u >= 0) & (u < 13) & (d < 2 + u * .32 + (u + f * 2) % 4 * .3)
     p.rampa(m, 1 + (azar(p.y, f, 3) > .5) + (p.y < y), "ab5130 d27d2c ee9e57 f0c060"); p.pon(p.caja(36, y - 2, 38, y + 4), hx("a02b63")[0])
     p.cierra()
+    if quien is None:                                             # la monta quien sea, en el juego
+        return p
     s = np.array(Image.open(PERS / f"{quien}_sit.png").convert("RGBA"))[::2, 128::2][:32, :32]
     ys = np.where(s[..., 3] > 0)[0].max()
     capa = Pieza(52, 40); y0 = y + 3 - ys
@@ -105,9 +107,27 @@ def escoba(f, quien):
     return p
 
 
+def portal(f):
+    """Un óvalo de luz de pie en la acera, con los brazos de la espiral girando."""
+    p = Pieza(34, 46)
+    u, v = (p.x + .5 - 17) / 13, (p.y + .5 - 23) / 20
+    r, a = np.hypot(u, v), np.arctan2(v, u)
+    giro = np.sin(3 * a + 7 * r - f * np.pi / 3)                   # 6 fotogramas = una vuelta de brazo
+    r += .035 * np.sin(5 * a + f * np.pi / 3)                     # el borde ondea
+    p.rampa(r < 1, np.where(r > .84, 3.4 - (r > .94), np.where(r < .22, 4, 1 + 1.3 * giro - .5 * (r > .6))), "3a1a5c 6a3aa8 a06ae0 d8b4ff fff4ff")
+    p.cierra()
+    for i in range(5):                                            # motas que se escapan
+        t = (f / 6 + i * .37) % 1
+        x, y = 17 + (13 + 3 * t) * np.cos(i * 2.4 + t), 23 + (18 + 3 * t) * np.sin(i * 2.4 + t)
+        p.pon(p.caja(int(x), int(y), int(x) + 1 + (t < .5), int(y) + 1 + (t < .5)), hx("d8b4ff")[0])
+    return p
+
+
 def todas():
     return {"villa_llama": tira([llama(f) for f in range(4)]), "villa_humo": tira([humo(f) for f in range(8)]),
             "villa_paloma": tira([paloma(f) for f in range(6)]), "villa_charla": tira([charla(f) for f in range(4)]),
             "villa_fuente": tira([fuente(f) for f in range(6)]),
             "villa_escoba_a": tira([escoba(f, "npc_mago_iniciado") for f in range(2)]),
-            "villa_escoba_b": tira([escoba(f, "npc_archimago") for f in range(2)])}
+            "villa_escoba_b": tira([escoba(f, "npc_archimago") for f in range(2)]),
+            "villa_escoba": tira([escoba(f, None) for f in range(2)]),
+            "villa_portal": tira([portal(f) for f in range(6)])}

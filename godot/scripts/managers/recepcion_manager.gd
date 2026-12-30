@@ -162,16 +162,15 @@ func aforo_curiosos() -> int:
 
 ## Alguien que entra a mirar, sin pedido. Con la sala bien puesta, a veces es alguien
 ## importante, que paga el doble.
-func entra_curioso() -> CustomerAI:
+func entra_curioso(cerca: bool = false) -> CustomerAI:
 	if OrderManager.customer_scene == null or OrderManager.spawn_point == null:
 		return null
 	var c: CustomerAI = OrderManager.customer_scene.instantiate()
 	c.especial = _grado >= 2 and randf() < (0.25 if _grado == 2 else 0.5)
 	c.skin_name = OrderManager._alguien(2 if c.especial else 1)
 	OrderManager.spawn_point.get_parent().add_child(c)
-	c.global_position = OrderManager.spawn_point.global_position \
-			+ Vector2([-1.0, 1.0].pick_random() * randf_range(150.0, 250.0), 0.0)
 	c.setup(null, OrderManager.counter_point, OrderManager.exit_point)
+	c.venir(cerca)
 	c.add_to_group("curiosos")
 	c.add_to_group("recepcion_visual")
 	var cam: Node = get_tree().get_first_node_in_group("zone_camera")

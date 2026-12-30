@@ -88,6 +88,12 @@ var counter_offset: Vector2 = Vector2.ZERO
 var _patience_remaining: float = 0.0
 var _ruta: Array[Vector2] = []   ## tramo por la calle y la puerta, sin colisiones
 var _yendose: bool = false        ## ya salió: al acabar la ruta desaparece
+var _fuera: bool = false          ## está en la villa, no en la sala
+var _medio: StringName = &"pie"   ## cómo viene y se va (Llegadas.medio)
+var _borde: int = -1              ## calle por la que entró en la villa; se vuelve por ella
+var _vuelo: Vector2 = Vector2.INF ## a dónde va en escoba; INF = no está volando
+var _escoba: Sprite2D = null
+var _t_vuelo: float = 0.0
 var _globo: Label = null   ## bocadillo que está diciendo ahora mismo
 
 
@@ -132,11 +138,6 @@ func setup(p_order: OrderData, p_counter: Node2D, p_exit: Node2D) -> void:
 	move_speed *= personality.speed_mult
 	_apply_skin()
 	_update_label()
-	if global_position.y < PuertaTienda.UMBRAL.y:
-		_ruta = [Vector2(PuertaTienda.UMBRAL.x, global_position.y), p_exit.global_position]
-		_en_la_calle(true)
-		modulate.a = 0.0
-		create_tween().tween_property(self, "modulate:a", 1.0, 0.5)
 	# El 60 % de quien trae pedido mira algo antes; quien no lo trae ha venido a eso.
 	_browse_points.clear()
 	if order == null:
@@ -146,6 +147,43 @@ func setup(p_order: OrderData, p_counter: Node2D, p_exit: Node2D) -> void:
 	for p in _browse_points:
 		if p.tipo == &"butaca":
 			butaca = p.pos
+
+
+## Lo pone en camino hacia la tienda. `cerca`: por la acera de al lado, para no hacer
+## esperar en el tutorial ni al volver a abrir la partida.
+func venir(cerca: bool = false) -> void:
+	_medio = Llegadas.medio(skin_name, especial)
+	_ruta = [Llegadas.PUERTA, exit_point.global_position]
+	var al_lado: float = [-1.0, 1.0].pick_random()
+	modulate.a = 0.0
+	if cerca:
+		global_position = Llegadas.PUERTA + Vector2(al_lado * randf_range(150.0, 250.0), 0)
+	elif _medio == &"portal":
+		global_position = Llegadas.PUERTA + Vector2(al_lado * randf_range(60.0, 110.0), 0)
+		set_physics_process(false)
+		var tw := create_tween()
+		tw.tween_interval(randf_range(8.0, 14.0))
+		tw.tween_callback(func(): Llegadas.portal(get_parent(), global_position, 1.3))
+		tw.tween_interval(0.6)
+		tw.tween_property(self, "modulate:a", 1.0, 0.4)
+		tw.tween_callback(set_physics_process.bind(true))
+	elif _medio == &"escoba":
+		global_position = Llegadas.cielo()
+		_montar(Llegadas.PUERTA + Vector2(al_lado * randf_range(60.0, 110.0), 0))
+	else:
+		_borde = Llegadas.entrada()
+		var calles: Array[Vector2] = Llegadas.camino(_borde, Llegadas.PUERTA, false)
+		calles.append_array(_ruta)
+		_ruta = calles
+		global_position = _ruta.pop_front()
+	_en_la_calle(true)
+	if cerca or _medio != &"portal":
+		create_tween().tween_property(self, "modulate:a", 1.0, 0.5)
+
+
+## Aún no ha cruzado la puerta.
+func de_camino() -> bool:
+	return _fuera and not _yendose
 
 
 func _apply_skin() -> void:
@@ -332,7 +370,8 @@ func _process(delta: float) -> void:
 	if get_tree().get_first_node_in_group("customers") == self:
 		_repartir_letreros(get_tree(), delta)
 	if state == GameEnums.WorkerState.WAITING and not _has_expired:
-		_patience_remaining -= delta
+		if not Episodio.leyendo:
+			_patience_remaining -= delta
 		_maybe_react(delta)
 		label.paciencia(get_patience_fraction())
 		if _patience_remaining <= 0.0:
@@ -343,6 +382,9 @@ func _process(delta: float) -> void:
 
 
 func _physics_process(_delta: float) -> void:
+	if _vuelo != Vector2.INF:
+		_volar(_delta)
+		return
 	if not _ruta.is_empty():
 		_seguir_ruta(_delta)
 		return
@@ -396,9 +438,18 @@ func _physics_process(_delta: float) -> void:
 		_update_anim(velocity.length_squared() > 4.0)
 
 
-## Fuera se dibuja detrás del edificio: la pared lo tapa y por el hueco se le ve.
+## Fuera se dibuja detrás del edificio (la pared lo tapa y por el hueco se le ve) y lo
+## tapan las casas, menos en la acera de la puerta y por el aire.
 func _en_la_calle(si: bool) -> void:
-	z_index = -12 if si else 0
+	_fuera = si
+	var ante_la_puerta: bool = absf(global_position.y - PuertaTienda.ACERA) < 90.0 \
+			and absf(global_position.x - PuertaTienda.UMBRAL.x) < 260.0
+	var villa := get_tree().get_first_node_in_group("villa_viva") as VillaViva
+	var en_calle: bool = si and _vuelo == Vector2.INF and not ante_la_puerta
+	z_index = 0 if not si else -12 if villa == null or not en_calle else villa.capa_en(global_position)
+	var spr: AnimatedSprite2D = get_node_or_null("AnimatedSprite2D")
+	if spr != null:
+		spr.material = VillaViva.material_gente() if en_calle else null
 	if label != null:
 		label.visible = not si and not _yendose and order != null
 
@@ -408,32 +459,93 @@ func _seguir_ruta(delta: float) -> void:
 	var umbral: float = PuertaTienda.UMBRAL.y
 	velocity = Vector2.ZERO
 	var puede: bool = true
-	if (global_position.y < umbral) != (destino.y < umbral):
+	var cruza: bool = (global_position.y < umbral) != (destino.y < umbral) \
+			and absf(global_position.x - PuertaTienda.UMBRAL.x) < 60.0
+	if cruza:
 		var puerta := get_tree().get_first_node_in_group("puerta_tienda") as PuertaTienda
 		puede = puerta == null or puerta.pasar(not _yendose)
 	if puede:
-		var paso: float = move_speed * 1.25
+		var paso: float = move_speed * (1.6 if _fuera and _ruta.size() > 2 else 1.25)
 		velocity = global_position.direction_to(destino) * paso
 		global_position = global_position.move_toward(destino, paso * delta)
-		_en_la_calle(global_position.y < umbral)
+		_en_la_calle(global_position.y < umbral if cruza else _fuera)
 	_update_anim(puede)
 	if global_position.is_equal_approx(destino):
 		_ruta.pop_front()
 		if _ruta.is_empty() and _yendose:
-			set_physics_process(false)
-			var tw := create_tween()
-			tw.tween_property(self, "modulate:a", 0.0, 0.4)
-			tw.tween_callback(queue_free)
+			if _medio == &"escoba":
+				_montar(Llegadas.cielo())
+				return
+			if _medio == &"portal":
+				Llegadas.portal(get_parent(), global_position, 0.8)
+			_desaparecer(0.5 if _medio == &"portal" else 0.0)
 
 
-## Cruza la puerta y se aleja por la acera. Para la tienda ya se ha ido.
+func _desaparecer(tras: float = 0.0) -> void:
+	set_physics_process(false)
+	_update_anim(false)
+	var tw := create_tween()
+	tw.tween_interval(tras)
+	tw.tween_property(self, "modulate:a", 0.0, 0.4)
+	tw.tween_callback(queue_free)
+
+
+func _montar(destino: Vector2) -> void:
+	_vuelo = destino
+	_t_vuelo = randf() * TAU
+	_escoba = Llegadas.escoba()
+	var spr: AnimatedSprite2D = $AnimatedSprite2D
+	spr.add_child(_escoba)
+	if spr.sprite_frames.has_animation(&"sit_side"):
+		spr.play(&"sit_side")
+	$BlobShadow.hide()
+	AudioManager.play_named(&"escoba", 0.08, -6.0)
+
+
+## En escoba: en línea recta y frenando al llegar, con el cuerpo por encima de su sitio.
+func _volar(delta: float) -> void:
+	_t_vuelo += delta
+	var falta: float = global_position.distance_to(_vuelo)
+	var va: float = clampf(falta * 1.2, 45.0, 170.0) if not _yendose else 170.0
+	var derecha: bool = _vuelo.x > global_position.x
+	global_position = global_position.move_toward(_vuelo, va * delta)
+	var spr: AnimatedSprite2D = $AnimatedSprite2D
+	var alto: float = minf(falta * 0.3, 60.0) if not _yendose else move_toward(-spr.position.y, 60.0, 40.0 * delta)
+	spr.position.y = -alto - (sin(_t_vuelo * 1.8) * 5.0 if alto > 20.0 else 0.0)
+	spr.flip_h = derecha
+	_escoba.flip_h = derecha
+	_escoba.frame = int(_t_vuelo * 8.0) % 2
+	_escoba.position = Vector2(-4.0 if derecha else 4.0, -28.0)
+	_escoba.get_child(0).position = Vector2(-20 if derecha else 20, 12)
+	_en_la_calle(true)
+	if falta > 1.0:
+		return
+	if _yendose:
+		_desaparecer()
+		return
+	_vuelo = Vector2.INF
+	spr.position.y = 0.0
+	_escoba.queue_free()
+	$BlobShadow.show()
+
+
+## Cruza la puerta y se va como vino. Para la tienda ya se ha ido.
 func _salir() -> void:
 	_yendose = true
-	var x: float = global_position.x
-	if global_position.y > PuertaTienda.UMBRAL.y:
-		x = PuertaTienda.UMBRAL.x
-	_ruta = [Vector2(x, PuertaTienda.ACERA),
-			Vector2(x + [-1.0, 1.0].pick_random() * randf_range(150.0, 250.0), PuertaTienda.ACERA)]
+	_ruta.clear()
+	if _borde < 0:
+		_borde = Llegadas.entrada()
+	if _vuelo != Vector2.INF:
+		_vuelo = Llegadas.cielo()   # ni se baja
+	elif not is_physics_processing():
+		queue_free()                # su portal aún no se había abierto
+	else:
+		if not _fuera:
+			_ruta.append(Llegadas.PUERTA)
+		if _medio == &"pie":
+			_ruta.append_array(Llegadas.camino(_borde, Llegadas.PUERTA if not _fuera else global_position, true))
+		else:
+			_ruta.append(Llegadas.PUERTA + Vector2([-1.0, 1.0].pick_random() * randf_range(60.0, 110.0), 0))
 	if label != null:
 		label.hide()
 	left.emit(self)
@@ -586,7 +698,7 @@ func leave() -> void:
 	state = GameEnums.WorkerState.LEAVING
 	# Si aún no había entrado, se da la vuelta.
 	if not _ruta.is_empty() and not _yendose:
-		if global_position.y < PuertaTienda.UMBRAL.y:
+		if _fuera:
 			_salir()
 		else:
 			_ruta.clear()

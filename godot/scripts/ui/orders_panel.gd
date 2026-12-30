@@ -385,7 +385,7 @@ func _resolver(a) -> void:
 	var plan: Dictionary = Guia.plan(a.data.requested_item, a.data.requested_quantity)
 	match plan.paso:
 		&"listo":
-			OrderManager.try_complete_at(OrderManager.get_active_orders().find(a))
+			OrderManager.entregar(a)
 		&"fabricar":
 			Guia.fabricar(plan)
 			_refresh_progress()

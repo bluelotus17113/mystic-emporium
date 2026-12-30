@@ -527,9 +527,9 @@ func _montar_ficha() -> void:
 	if e == &"off" or e == &"lista":
 		_ficha.add_child(IslaPanel._rotulo("Cuesta"))
 		var tengo: int = InventoryManager.arcane_coins
-		_ficha.add_child(_linea(load("res://art/sprites/ui/res_coin.png"), "%d monedas" % r.coin_cost,
+		_ficha.add_child(_linea(load("res://art/sprites/ui/res_coin.png"), "%s monedas" % NumFormat.short(r.coin_cost),
 				UIPalette.OK if tengo >= r.coin_cost else UIPalette.BAD,
-				"" if tengo >= r.coin_cost else "Te faltan %d" % (r.coin_cost - tengo)))
+				"" if tengo >= r.coin_cost else "Te faltan %s" % NumFormat.short(r.coin_cost - tengo)))
 		for q in ResearchManager.get_required_items_for(r):
 			if q.item != null:
 				_ficha.add_child(_linea(q.item.icon, "%s  %d/%d" % [q.item.display_name, mini(q.have, q.qty), q.qty],

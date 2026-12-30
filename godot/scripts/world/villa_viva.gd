@@ -354,18 +354,29 @@ func _sprite(tex: Texture2D, columnas: int, filas: int, z: int, padre: Node = se
 	return s
 
 
-var _mat_gente: ShaderMaterial = null
+static var _mat_gente: ShaderMaterial = null
 
-func _persona(skin: String) -> Sprite2D:
+## Con él, a quien anda por la calle lo tapa lo que tiene delante.
+static func material_gente() -> ShaderMaterial:
 	if _mat_gente == null:
 		_mat_gente = ShaderMaterial.new()
 		_mat_gente.shader = load("res://art/shaders/villa_gente.gdshader")
 		_mat_gente.set_shader_parameter("capa", CAPA)
 		_mat_gente.set_shader_parameter("origen", VillaDatos.ORIGEN)
+	return _mat_gente
+
+
+## Capa para quien pisa ese punto de la calle: por la acera de abajo se pasa por delante
+## del edificio; por las demás, por detrás.
+func capa_en(donde: Vector2) -> int:
+	return _z_sur if (donde.y - VillaDatos.ORIGEN.y) / 2.0 > 519.0 else -16
+
+
+func _persona(skin: String) -> Sprite2D:
 	var tex: Texture2D = load("res://art/sprites/characters/%s.png" % (skin if skin.ends_with("_anim") else skin + "_anim"))
 	var s := _sprite(tex, 4, tex.get_height() / 64, -16, _calle)
 	s.offset = Vector2(0, -28)
-	s.material = _mat_gente
+	s.material = material_gente()
 	return s
 
 
@@ -475,6 +486,9 @@ func _pintar_luz_calle() -> void:
 	for v in vecinos:   # quien sale de noche lleva candil
 		if v.spr.visible and v.spr.modulate.a > 0.5:
 			_foco(_luz_calle, a_mundo(v.pos) + Vector2(0, -18), 58.0, Color(1.0, 0.7, 0.35, _noche * 0.5))
+	for c in get_tree().get_nodes_in_group("customers"):
+		if c._fuera and c.modulate.a > 0.5:
+			_foco(_luz_calle, c.global_position + Vector2(0, -18), 58.0, Color(1.0, 0.7, 0.35, _noche * 0.5))
 	for i in 34:        # luciérnagas
 		var base := Vector2(230 + fposmod(i * 397.0, 1290.0), (178 + i * 5 % 66) if i % 2 == 0 else (572 + i * 7 % 70))
 		var p: Vector2 = a_mundo(base) + Vector2(sin(_t * 0.5 + i) * 34.0, cos(_t * 0.7 + i * 2.1) * 20.0)
@@ -494,7 +508,8 @@ func _process(delta: float) -> void:
 		return
 	delta = minf(delta, 0.1)
 	_t += delta
-	_desde_dentro.assign(OrderManager.get_active_orders().map(func(a): return String(a.skin)))
+	var clientes: Array = get_tree().get_nodes_in_group("customers")
+	_desde_dentro.assign(clientes.map(func(c): return String(c.skin_name)))
 	var noche: float = CalendarManager.get_darkness()
 	if absf(noche - _noche) > 0.002:
 		_noche = noche
@@ -576,8 +591,7 @@ func _mover_vecino(v: Vecino, sale: bool, delta: float) -> void:
 	v.spr.flip_h = v.mira == "left"
 	v.spr.frame_coords = Vector2i(int(v.t * (v.vel * 0.38 if anda else 2.5)) % 4, FILA[v.mira] + int(anda))
 	v.spr.position = a_mundo(v.pos).round()
-	# Por la acera de abajo se pasa por delante del edificio; por las demás, por detrás.
-	v.spr.z_index = _z_sur if v.pos.y > 519.0 else -16
+	v.spr.z_index = capa_en(v.spr.position)
 
 
 func _punto(v: Vecino, i: int) -> Vector2:
@@ -678,6 +692,25 @@ func _hay_alguien(en: Vector2, radio: float) -> bool:
 
 # --- Lo que cruza el cielo ---------------------------------------------------
 
+static func estela() -> CPUParticles2D:
+	var e := CPUParticles2D.new()
+	e.amount = 18
+	e.lifetime = 1.3
+	e.local_coords = false
+	e.position = Vector2(20, 12)
+	e.gravity = Vector2(0, 14)
+	e.spread = 180.0
+	e.initial_velocity_min = 2.0
+	e.initial_velocity_max = 9.0
+	e.scale_amount_min = 2.0
+	e.scale_amount_max = 4.0
+	var g := Gradient.new()
+	g.set_color(0, Color(1.0, 0.95, 0.7))
+	g.set_color(1, Color(0.7, 0.5, 1.0, 0.0))
+	e.color_ramp = g
+	return e
+
+
 func _cruzar_escoba(delta: float) -> void:
 	if _escoba == null:
 		_prox_escoba -= delta
@@ -689,21 +722,8 @@ func _cruzar_escoba(delta: float) -> void:
 		_escoba.flip_h = not izq
 		_escoba.position = a_mundo(Vector2(1600 if izq else 150, randf_range(200, 236)))
 		_escoba.set_meta("y", _escoba.position.y)
-		var e := CPUParticles2D.new()   # estela
-		e.amount = 18
-		e.lifetime = 1.3
-		e.local_coords = false
+		var e := estela()
 		e.position = Vector2(20 if izq else -20, 12)
-		e.gravity = Vector2(0, 14)
-		e.spread = 180.0
-		e.initial_velocity_min = 2.0
-		e.initial_velocity_max = 9.0
-		e.scale_amount_min = 2.0
-		e.scale_amount_max = 4.0
-		var g := Gradient.new()
-		g.set_color(0, Color(1.0, 0.95, 0.7))
-		g.set_color(1, Color(0.7, 0.5, 1.0, 0.0))
-		e.color_ramp = g
 		_escoba.add_child(e)
 		return
 	_escoba.position.x += (120.0 if _escoba.flip_h else -120.0) * delta

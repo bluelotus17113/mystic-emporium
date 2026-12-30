@@ -11,7 +11,7 @@ display_name = "Metalurgia Legendaria"
 description = "El mitril pesa menos que una pluma y cuesta más que un castillo."
 required_station_type = 2
 research_time = 120
-coin_cost = 10080
+coin_cost = 35000
 
 tier = 5
 recipe_to_unlock = ExtResource("rcp_lingote_mithril")

@@ -20,6 +20,7 @@ class ActiveOrder:
 	var counter_slot: int = -1
 	var chair: Node = null  ## CustomerChair asignada (null = espera en counter slot)
 	var skin: StringName = &""   ## quién viene (se decide al llegar y se guarda)
+	var apartado: bool = false   ## se le entrega solo en cuanto llegue
 	var completed: bool = false  ## guard contra doble entrega mientras el cliente camina al exit
 
 
@@ -146,7 +147,7 @@ func generate_tutorial_order(item_id: StringName) -> OrderData:
 	entry.data = data
 	entry.counter_slot = _next_free_slot()
 	_active.append(entry)
-	_spawn_customer_for(entry)
+	_spawn_customer_for(entry, true)
 	order_generated.emit(data)
 	queue_changed.emit()
 	print("[Order] Tutorial: 1 x %s (slot %d)" % [item.display_name, entry.counter_slot])
@@ -171,15 +172,13 @@ func _next_free_slot() -> int:
 	return 0
 
 
-func _spawn_customer_for(entry: ActiveOrder) -> void:
+func _spawn_customer_for(entry: ActiveOrder, cerca: bool = false) -> void:
 	if customer_scene == null or spawn_point == null or counter_point == null or exit_point == null:
 		return
 	var c = customer_scene.instantiate()
 	if c == null:
 		return
 	spawn_point.get_parent().add_child(c)
-	# Llega andando por la acera, por un lado o por el otro (la campanilla la toca la puerta).
-	c.global_position = spawn_point.global_position + Vector2([-1.0, 1.0].pick_random() * randf_range(150.0, 250.0), 0.0)
 	# ponytail: si hay silla libre, el cliente va a esa silla concreta; si no, slot del counter.
 	var chair := _find_free_chair()
 	var target_point: Node2D = counter_point
@@ -196,6 +195,7 @@ func _spawn_customer_for(entry: ActiveOrder) -> void:
 		entry.skin = _alguien(entry.data.tier)
 	c.set("skin_name", entry.skin)
 	c.setup(entry.data, target_point, exit_point)
+	c.venir(cerca)
 	c.set("counter_offset", counter_offset)
 	c.arrived_at_counter.connect(_on_customer_arrived)
 	c.left.connect(_on_customer_left.bind(entry))
@@ -215,6 +215,21 @@ var _history: Array = []  # [{item_id, item_name, qty, coin, rep, personality, t
 
 func _on_customer_arrived(customer) -> void:
 	customer_arrived.emit(customer)
+	for i in _active.size():
+		if _active[i].customer == customer and _active[i].apartado:
+			try_complete_at(i)
+			return
+
+
+## Lo que hace el botón de entregar: a quien aún viene por la calle se le deja apartado.
+func entregar(entry: ActiveOrder) -> bool:
+	if is_instance_valid(entry.customer) and entry.customer.de_camino() \
+			and InventoryManager.get_item_count(entry.data.requested_item) >= entry.data.requested_quantity:
+		if not entry.apartado:
+			entry.apartado = true
+			NotificationManager.post("Apartado: se lo lleva en cuanto llegue")
+		return true
+	return try_complete_at(_active.find(entry))
 
 
 func _on_customer_expired(customer, entry: ActiveOrder) -> void:
@@ -367,7 +382,7 @@ func try_complete_at(index: int) -> bool:
 
 func try_complete_current() -> bool:
 	# Compat shim: intenta entregar el primer pedido entregable.
-	var idx: int = find_deliverable_order_index()
+	var idx: int = find_deliverable_order_index(true)
 	if idx == -1:
 		return false
 	return try_complete_at(idx)
@@ -552,6 +567,7 @@ func get_save_state() -> Dictionary:
 			"id": String(a.data.id),
 			"slot": a.counter_slot,
 			"completed": a.completed,
+			"apartado": a.apartado,
 			"is_procedural": is_proc,
 			"skin": String(a.skin),
 		}
@@ -594,11 +610,12 @@ func load_save_state(data: Dictionary) -> void:
 		ao.data = order_data
 		ao.counter_slot = _next_free_slot()   # los guardados antiguos los traen repetidos
 		ao.completed = bool(entry.get("completed", false))
+		ao.apartado = bool(entry.get("apartado", false))
 		ao.skin = StringName(entry.get("skin", ""))
 		_active.append(ao)
 		# Respawnear cliente solo si la pipeline ya fue cableada y no estaba completed.
 		if not ao.completed and customer_scene != null and spawn_point != null:
-			_spawn_customer_for(ao)
+			_spawn_customer_for(ao, true)
 	queue_changed.emit()
 	_quitar_imposibles.call_deferred()   # con el patio y las estaciones ya puestos
 

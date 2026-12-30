@@ -85,12 +85,31 @@ func _historia(skin: StringName) -> void:
 			dibuja.call("Capítulo %d: a las %d visitas (lleva %d)." % [cap, AlbumManager.TRATO[cap - 1], AlbumManager.get_count(skin)], UIPalette.TEXT_OFF)
 			continue
 		dibuja.call(Historias.relato(skin, cap), UIPalette.TEXT)
-		if cap <= AlbumManager.encargos_hechos(skin):
+		if cap == 3 and cap <= AlbumManager.encargos_hechos(skin) and Episodios.hay(skin):
+			_episodio(skin, v, dibuja)
+		elif cap <= AlbumManager.encargos_hechos(skin):
 			dibuja.call(Historias.cierre(skin, cap), UIPalette.OK)
 		elif cap == AlbumManager.encargo(skin):
 			dibuja.call("Volverá con un encargo especial. Entrégaselo para saber cómo acaba.", UIPalette.GOLD)
 		else:
 			dibuja.call("Antes hay que terminar el capítulo anterior.", UIPalette.TEXT_OFF)
+
+
+## Cómo acaba el tercer capítulo no se cuenta aquí: se ve.
+func _episodio(skin: StringName, v: Node, dibuja: Callable) -> void:
+	var ep: Dictionary = Episodios.E[skin]
+	if not AlbumManager.episodio_abierto(skin):
+		dibuja.call("Tiene algo que contarte. Lo hará cuando la tienda llegue a %d de reputación." % ep.rep, UIPalette.GOLD)
+		return
+	var ya: bool = AlbumManager.visto(skin)
+	if ya:
+		dibuja.call(Historias.cierre(skin, 3), UIPalette.OK)
+		dibuja.call(ep.queda[int(AlbumManager.fichas[skin].episodio)], UIPalette.OK)
+	else:
+		dibuja.call("Tiene algo que contarte.", UIPalette.GOLD)
+	var b := IslaPanel._boton("Volver a leer «%s»" % ep.titulo if ya else "Escuchar", func(): Episodio.abrir(get_tree(), skin))
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	v.add_child(b)
 
 
 func _rebuild() -> void:
@@ -190,7 +209,7 @@ func _build_entry(skin: StringName) -> Control:
 	if discovered:
 		vb.add_child(_corazones(AlbumManager.trato(skin)))
 		card.tooltip_text += "\nClic para leer su historia"
-		if AlbumManager.encargo(skin) > 0:   # hay algo nuevo que leer
+		if AlbumManager.encargo(skin) > 0 or skin in AlbumManager.pendientes():   # hay algo nuevo que leer
 			sb.border_color = UIPalette.GOLD
 			sb.set_border_width_all(3)
 		card.gui_input.connect(func(e: InputEvent):

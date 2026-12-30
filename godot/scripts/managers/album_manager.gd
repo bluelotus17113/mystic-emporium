@@ -5,6 +5,8 @@ extends Node
 
 signal album_updated(skin: StringName)
 signal encargo_cerrado(skin: StringName, capitulo: int)
+signal episodio_listo(skin: StringName)
+signal episodio_visto(skin: StringName)   ## solo la primera vez
 
 const NOMBRES: Dictionary = {
 	&"npc_aldeano": "Tomás", &"npc_aventurero_novato": "Iker", &"npc_aventurero_veterano": "Brunilda",
@@ -93,6 +95,46 @@ func cerrar_encargo(skin: StringName) -> void:
 	fichas[skin]["encargos"] = cap
 	album_updated.emit(skin)
 	encargo_cerrado.emit(skin, cap)
+
+
+## ── Episodios ──────────────────────────────────────────────────────────
+## En la ficha: "episodio" (lo que se contestó), "hoja" (el orden) y "avisado".
+
+func episodio_abierto(skin: StringName) -> bool:
+	return Episodios.hay(skin) and encargos_hechos(skin) >= 3 \
+			and (visto(skin) or InventoryManager.reputation >= int(Episodios.E[skin].rep))
+
+
+func visto(skin: StringName) -> bool:
+	return fichas.get(skin, {}).has("episodio")
+
+
+func pendientes() -> Array:
+	return Episodios.E.keys().filter(func(s): return episodio_abierto(s) and not visto(s))
+
+
+## Qué número hace su hoja: la que ya tiene, o la siguiente.
+func hoja_de(skin: StringName) -> int:
+	return int(fichas.get(skin, {}).get("hoja", 1 + Episodios.E.keys().filter(visto).size()))
+
+
+func ver_episodio(skin: StringName, decision: int) -> void:
+	var nuevo: bool = not visto(skin)
+	var f: Dictionary = fichas.get_or_add(skin, {})
+	f["hoja"] = hoja_de(skin)
+	f["episodio"] = decision
+	album_updated.emit(skin)
+	if nuevo:
+		BuildManager.unlock_buildable(BuildManager._find_buildable_by_id(Episodios.E[skin].recuerdo), true)
+		episodio_visto.emit(skin)
+
+
+## Avisa una sola vez de cada episodio que ya se puede leer.
+func mirar_episodios() -> void:
+	for s in pendientes():
+		if not fichas[s].has("avisado"):
+			fichas[s]["avisado"] = true
+			episodio_listo.emit(s)
 
 
 func favorito(skin: StringName) -> StringName:

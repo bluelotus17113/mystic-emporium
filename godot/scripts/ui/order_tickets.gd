@@ -206,10 +206,9 @@ func _refrescar_paciencia() -> void:
 
 
 func _entregar(entry) -> void:
-	# El índice se busca AHORA: entre pintar el ticket y pulsarlo, la cola puede
-	# haber cambiado (otro pedido caducó, un worker entregó por su cuenta).
-	var idx: int = OrderManager.get_active_orders().find(entry)
-	if idx < 0 or OrderManager.try_complete_at(idx):
+	# Entre pintar el ticket y pulsarlo, la cola puede haber cambiado (otro pedido
+	# caducó, un worker entregó por su cuenta).
+	if not OrderManager.get_active_orders().has(entry) or OrderManager.entregar(entry):
 		return
 	if Guia.fabricar(Guia.plan(entry.data.requested_item, entry.data.requested_quantity)) == 0:
 		UIManager.open(&"orders")

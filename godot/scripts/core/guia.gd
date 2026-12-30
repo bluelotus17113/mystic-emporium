@@ -194,6 +194,10 @@ static func objetivo() -> Dictionary:
 			return {"titulo": "Nueva ayuda: %s" % h.nombre, "icono": _glifo("auto"),
 				"detalle": "%s: %d/%d" % [h.pide, mini(StatsManager.get_stat(h.stat), h.n), h.n],
 				"panel": {&"research": &"research", &"buy_workers": &"shop"}.get(k, &"")}
+	if EndingManager.a_la_vista():
+		var estrella: ItemData = RecipeManager.find_recipe_by_id(EndingManager.LEGENDARY_RECIPE_ID).output_item
+		var ruta: Dictionary = plan(estrella)
+		return {"titulo": "La Estrella del Emporio", "detalle": frase(ruta), "icono": estrella.icon, "plan": ruta}
 	return {"titulo": "Esperando clientes", "detalle": "Prueba a mezclar algo nuevo en una estación",
 		"icono": _glifo("mezcla"), "panel": &"recipe_book"}
 

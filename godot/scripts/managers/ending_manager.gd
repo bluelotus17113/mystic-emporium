@@ -1,4 +1,5 @@
 extends Node
+## La meta del juego: la maga la presenta, se ve cuánto falta y se celebra una vez.
 ## Detecta cuando se craftea la receta legendaria final (Estrella del Emporio).
 ## Persiste el flag para que la celebración solo se dispare la primera vez,
 ## y registra el achievement de "Emporio Completado".
@@ -8,12 +9,47 @@ signal emporium_completed
 const LEGENDARY_RECIPE_ID: StringName = &"recipe_estrella_emporio"
 const LEGENDARY_ITEM_ID: StringName = &"estrella_emporio"
 
+const META_REP: int = 300   ## con esta reputación la presenta la maga
+
 var emporium_completed_flag: bool = false
+var meta_vista: bool = false
+var _acum: float = 0.0
 
 
 func _ready() -> void:
 	# Defer connect — los managers se hookean tras boot
 	call_deferred("_wire_signals")
+
+
+func _process(delta: float) -> void:
+	_acum += delta
+	if _acum < 2.0:
+		return
+	_acum = 0.0
+	if meta_vista or not a_la_vista() or SaveManager.es_diagnostico() \
+			or TutorialManager.active or TutorialManager.en_guia() or TutorialManager.en_escena or TutorialManager.hablando:
+		return
+	await TutorialManager._escenificar(&"meta")
+	meta_vista = true
+
+
+func a_la_vista() -> bool:
+	return not emporium_completed_flag and (meta_vista or InventoryManager.reputation >= META_REP)
+
+
+## Recetas que ya sabes de todas las que hay detrás de la Estrella: (sabes, total).
+func avance() -> Vector2i:
+	var vistas: Dictionary = {}
+	var cola: Array = [RecipeManager.find_recipe_by_id(LEGENDARY_RECIPE_ID)]
+	while not cola.is_empty():
+		var r: RecipeData = cola.pop_back()
+		if r == null or vistas.has(r.id):
+			continue
+		vistas[r.id] = RecipeManager.is_unlocked(r)
+		for p in r.get_ingredient_pairs():
+			if GameEnums.worker_for_resource(Guia.recurso_de(p.item)) < 0:   # lo que se recoge no cuenta
+				cola.append(Guia.receta_de(p.item))
+	return Vector2i(vistas.values().count(true), vistas.size())
 
 
 func _wire_signals() -> void:
@@ -42,8 +78,9 @@ func _on_craft_completed(recipe: RecipeData) -> void:
 
 
 func get_save_state() -> Dictionary:
-	return {"completed": emporium_completed_flag}
+	return {"completed": emporium_completed_flag, "meta": meta_vista}
 
 
 func load_save_state(data: Dictionary) -> void:
 	emporium_completed_flag = bool(data.get("completed", false))
+	meta_vista = bool(data.get("meta", false))

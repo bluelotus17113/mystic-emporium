@@ -104,6 +104,8 @@ SONIDOS = {
                              (.36, .9, arpegio((R, F, L, R * 2, F * 2), .07, cel)), (.5, .2, soplo(.9, 5000, 11000, lambda x: arco(x) ** 2))), .5)),
     "hallazgo": (.42, sala(junta((0, .8, arpegio((L / 2, R, M, L), .14, lambda f: cuerda(f, 1.4))), (.5, .6, campana(R * 2, 1.4, 4))), .7)),
     "claro": (.22, sala(junta((0, .7, soplo(.9, 500, 3000, lambda x: arco(x) ** 1.5)), (.25, .5, cuerda(M, .8, .3)), (.4, .5, cuerda(L, .9, .3))), .5, .25)),
+    "portal": (.30, sala(junta((0, .7, soplo(.9, 250, 2600, lambda x: arco(x) ** 1.4)), (0, .5, desliza(150, 420, .7, arco)), (.3, .5, arpegio((M, L, M * 2), .09, cel))), .7, .3)),
+    "escoba": (.22, sala(junta((0, 1, soplo(.8, 500, 3600, lambda x: arco(x ** .6))), (.1, .25, desliza(420, 760, .5, arco))), .5, .2)),
     # criaturas y agua
     "gato": (.26, junta((0, 1, maullido(520, 760, .34)))),
     "chapuzon": (.34, junta((0, .8, soplo(.22, 500, 3500, golpe)), (.05, .8, burbuja(240, .14)), (.16, .5, burbuja(360, .1)))),

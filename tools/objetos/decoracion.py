@@ -1308,3 +1308,37 @@ def marble_pedestal():
     o = Obj()
     o.B(0, 0, 0, 16, 3, 12, "blanco").C(0, 3, 0, 5.2, 19, "blanco", tex=lambda x, y, z: -1.1 * (np.cos(np.arctan2(z, x) * 11) > .55))
     return o.C(0, 21, 0, 5.4, 2, "blanco", r2=7).B(0, 23, 0, 17, 3, 13, "blanco")
+
+
+# ── recuerdos de los episodios (godot/scripts/data/episodios.gd) ─────────
+@deco
+def nabo_tallado():
+    """El que trae Inés: un nabo con la cara de Tomás, en su peana."""
+    o = Obj()
+    o.C(0, 0, 0, 8.6, 2.6, "madera", red=.8).C(0, 2.6, 0, 6.4, 1.2, "oro")
+    o.E(0, 11.6, 0, 8.2, 8, 7.6, "crema").E(0, 16.4, 0, 6.6, 3.4, 6, "violeta")
+    for x, y, r in ((-4.6, 25, 1.5), (0, 28, 1.8), (4.8, 25.4, 1.5)):
+        o.L((x * .3, 18, 0), (x, y, 0), 1, "verde", .8).E(x, y, 0, r + 1, r + 1.6, r, "hoja")
+    return o.D(0, 12.8, 9, ["k...k", "k...k", ".....", "k...k", ".kkk."], k="70503f")
+
+
+@deco
+def partitura():
+    """La canción del emporio, en su atril."""
+    o = Obj()
+    o.C(0, 0, 0, 6, 1.8, "madera", red=.8).L((0, 1.4, 0), (0, 12, 0), 1.2, "madera")
+    o.B(0, 11, 1.4, 21, 2, 4, "oro")
+    for k in (-1, 1):
+        o.B(k * 5.2, 12.6, 0, 10, 14, 1.4, "crema", rx=-12)
+    return o.D(0, 20, 3, ["kkkk...kkkk", ".n.......n.", "kkkk...kkkk", "...n...n...", "kkkk...kkkk"], k="cdb08c", n="7440a8")
+
+
+@deco
+def farol_tejado():
+    """El que Nyx dejaba encendido en el tejado."""
+    o = Obj()
+    o.C(0, 0, 0, 7.4, 2.4, "negro", red=.7).C(0, 2.4, 0, 5.2, 11, "fuego", red=.8)
+    for x, z in ((-5.4, 3), (5.4, 3), (0, 6)):
+        o.L((x, 2, z), (x, 14, z), .9, "caldero")
+    o.C(0, 13.4, 0, 8, 5, "caldero", r2=2.4, red=.6).E(0, 19, 0, 1.6, mat="oro")
+    return o.T(0, 23, 0, 3.4, .9, "oro", eje="z").D(0, 8, 8, ["..w..", ".www.", "..w.."], w="ffffff")

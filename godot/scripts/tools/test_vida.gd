@@ -12,35 +12,42 @@ func _ready() -> void:
 	await get_tree().create_timer(2.0).timeout
 	OrderManager.auto_generate = false
 	IdleAutomationManager.auto_orders = false
-	_clientela()
-	_ausencia()
-	_calendario()
-	await _venta()
-	await _letreros()
-	await _puerta()
-	await _recepcion()
-	await _pesca()
-	_isla()
-	await _niebla()
-	await _lugares()
-	await _sonido()
-	_estudios()
-	await _expediciones()
-	await _cosecha()
-	await _villa()
-	await _tejado()
-	_recetas()
-	_economia()
-	await _toque()
-	_encargos()
-	_ayudas()
-	await _restaurar()
-	_pedido_explicado()
-	_partida_nueva()
-	_gestos()
-	await _reacciones()
-	await _companero()
-	await _tutorial()
+	# `--parte=1`, `2` o `3`: solo esa, para pasarlas a la vez. Sin él, todo.
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	if not (args.has("--parte=2") or args.has("--parte=3")):
+		_clientela()
+		_ausencia()
+		_calendario()
+		await _venta()
+		await _letreros()
+		await _puerta()
+		await _llegadas()
+		await _recepcion()
+	if not (args.has("--parte=1") or args.has("--parte=3")):
+		await _pesca()
+		_isla()
+		await _niebla()
+		await _lugares()
+		await _sonido()
+	if not (args.has("--parte=1") or args.has("--parte=2")):
+		_estudios()
+		await _expediciones()
+		await _cosecha()
+		await _villa()
+		await _tejado()
+		_recetas()
+		_economia()
+		_ritmo()
+		await _toque()
+		_encargos()
+		_ayudas()
+		await _restaurar()
+		_pedido_explicado()
+		_partida_nueva()
+		_gestos()
+		await _reacciones()
+		await _companero()
+		await _tutorial()
 	print("\n[test] %s (%d fallos)\n" % ["TODO OK" if _fallos == 0 else "CON FALLOS", _fallos])
 	get_tree().quit(0 if _fallos == 0 else 1)
 
@@ -217,8 +224,9 @@ func _recepcion() -> void:
 	_ok("no vende lo que ya han pedido", R.disponible(joya) == 1)
 	OrderManager.reset_for_prestige()
 	# Un curioso de principio a fin.
-	var c: CustomerAI = R.entra_curioso()
+	var c: CustomerAI = R.entra_curioso(true)   # el paseo largo ya lo mira _llegadas()
 	c.especial = false
+	c._medio = &"portal"
 	c.move_speed = 160.0
 	c._browse_points = [{"pos": v.global_position + Vector2(0, 34), "tipo": &"vitrina", "nodo": v, "mira": &"up"},
 		{"pos": SalaRecepcion.BUTACAS[0], "tipo": &"butaca", "nodo": null, "mira": &"down"}]
@@ -227,7 +235,7 @@ func _recepcion() -> void:
 	var apunta := func(_c, m): cobros.append(m)
 	R.vendido.connect(apunta)
 	var t: float = 0.0
-	while is_instance_valid(c) and t < 50.0:
+	while is_instance_valid(c) and t < 90.0:
 		await get_tree().physics_frame
 		t += get_physics_process_delta_time()
 		if is_instance_valid(c):
@@ -296,17 +304,87 @@ func _puerta() -> void:
 	_ok("entra y llega a su sitio", c.state == GameEnums.WorkerState.WAITING and c.label.visible and c.z_index >= 0, "%.1f s" % t)
 	await get_tree().create_timer(1.0).timeout
 	_ok("la puerta se cierra sola", puerta.frame == 0)
+	c.move_speed = 160.0   # el paseo de vuelta es largo
 	c.leave()
 	t = 0.0
-	while is_instance_valid(c) and t < 25.0:
+	while is_instance_valid(c) and t < 40.0:
 		await get_tree().physics_frame
 		t += get_physics_process_delta_time()
 		if is_instance_valid(c):
-			cerrada += int((y < PuertaTienda.UMBRAL.y) != (c.global_position.y < PuertaTienda.UMBRAL.y) and puerta.frame < 3)
+			cerrada += int((y < PuertaTienda.UMBRAL.y) != (c.global_position.y < PuertaTienda.UMBRAL.y) and puerta.frame < 3
+					and absf(c.global_position.x - PuertaTienda.UMBRAL.x) < 60.0)
 			mesa += int(CustomerAI.MOSTRADOR.grow(-6.0).has_point(c.global_position))
 			y = c.global_position.y
 	_ok("sale a la calle y desaparece", not is_instance_valid(c) and OrderManager.get_active_count() == 0, "%.1f s" % t)
 	_ok("nunca con la puerta cerrada ni por el mostrador", cerrada == 0 and mesa == 0, [cerrada, mesa])
+
+
+## De fuera del pueblo a la tienda y vuelta: a pie por las calles, en escoba y por un portal.
+func _llegadas() -> void:
+	OrderManager.reset_for_prestige()
+	for x in get_tree().get_nodes_in_group("customers"):
+		x.free()
+	Llegadas.entrada()
+	_ok("se entra por los cuatro lados", Llegadas._entradas.all(func(l): return l.size() >= 2), Llegadas._entradas)
+	var sala := Rect2(-1900, -130, 2100, 380)
+	var malos: Array = []
+	var largos: Array = []
+	for lado in Llegadas._entradas:
+		for e in lado:
+			var r: Array[Vector2] = Llegadas.camino(e, Llegadas.PUERTA, false)
+			var largo: float = 0.0
+			for i in r.size() - 1:
+				largo += r[i].distance_to(r[i + 1])
+				if sala.has_point(r[i]) or sala.has_point(r[i].lerp(r[i + 1], 0.5)):
+					malos.append([e, r[i]])
+			largos.append(roundi(largo))
+			if r.is_empty() or r[-1].distance_to(Llegadas.PUERTA) > 80.0:
+				malos.append([e, "no llega"])
+	_ok("ninguna calle cruza el edificio", malos.is_empty(), malos)
+	_ok("vienen de lejos", largos.min() > 1000, largos)
+	# Los seis a la vez: tres con pedido y tres que se arrepienten por el camino.
+	var gente: Dictionary = {}
+	var quienes: Array = [&"npc_aldeano", &"npc_archimago", &"npc_genio"]
+	OrderManager.load_save_state({"active": quienes.map(func(q):
+		return {"is_procedural": true, "id": "p", "item_id": "hierba_lunar", "skin": q})})
+	InventoryManager.add_item(OrderManager.get_active_orders()[0].data.requested_item, 5)
+	for a in OrderManager.get_active_orders():
+		a.customer.free()
+		OrderManager._spawn_customer_for(a)   # como uno nuevo, no como al cargar
+		var c: CustomerAI = a.customer
+		c._browse_points.clear()
+		c.move_speed = 160.0
+		gente[a.skin] = {"c": c, "a": a, "dentro": false, "cobra": 0.0, "fin": 0.0}
+		_ok("%s: de camino se le aparta" % a.skin, c.de_camino() and OrderManager.entregar(a) and a.apartado, c._medio)
+	_ok("apartar no es entregar", OrderManager.get_active_count() == 3 and OrderManager.find_deliverable_order_index(true) == -1)
+	var idos: Array = []
+	for q in quienes:
+		var c: CustomerAI = OrderManager.customer_scene.instantiate()
+		c.skin_name = q
+		OrderManager.spawn_point.get_parent().add_child(c)
+		c.setup(null, OrderManager.counter_point, OrderManager.exit_point)
+		c.venir()
+		c.move_speed = 160.0
+		idos.append(c)
+	await get_tree().create_timer(1.0).timeout
+	for c in idos:
+		c.leave()
+	var t: float = 0.0
+	while t < 60.0 and gente.values().any(func(g): return g.fin == 0.0):
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		for g in gente.values():
+			if is_instance_valid(g.c):
+				g.dentro = g.dentro or (not g.c._fuera and g.c.z_index >= 0)
+			elif g.fin == 0.0:
+				g.fin = t
+			if g.cobra == 0.0 and g.a not in OrderManager.get_active_orders():
+				g.cobra = t
+	for q in gente:
+		var g: Dictionary = gente[q]
+		_ok("%s: llega, se lo lleva y se va" % q, g.dentro and g.cobra > 0.0 and g.fin > g.cobra,
+				"cobra a los %.0f s, fuera a los %.0f" % [g.cobra, g.fin])
+	_ok("quien se arrepiente se marcha sin entrar", idos.all(func(c): return not is_instance_valid(c)))
 
 
 ## La isla y sus biomas: nada de lo guardado queda en el agua, y se anda sin cruzar roca.
@@ -863,6 +941,26 @@ func _economia() -> void:
 	_ok("un reembolso no se multiplica", InventoryManager.arcane_coins == antes + 500, InventoryManager.arcane_coins - antes)
 
 
+## Los precios suben sin saltos de golpe, y la meta se ve y se puede medir.
+func _ritmo() -> void:
+	var costes: Array = VillaManager.PROYECTOS.map(func(p): return p.coste)
+	var orden: Array = costes.duplicate()
+	orden.sort()
+	_ok("cada obra cuesta más que la anterior", costes == orden, costes)
+	var a: Vector2i = EndingManager.avance()
+	_ok("se sabe cuánto falta para la Estrella", a.y >= 6 and a.x >= 1 and a.x <= a.y, a)
+	var hechos: Dictionary = VillaManager.get_save_state()
+	var rep: int = InventoryManager.reputation
+	InventoryManager.reputation = 300
+	VillaManager.load_save_state({"hechos": VillaManager.PROYECTOS.map(func(p): return String(p.id))})
+	var o: Objetivo = get_tree().current_scene.find_child("Objetivo", true, false)
+	o.refrescar()
+	_ok("con la villa entera, la meta es la Estrella", o._meta.visible and o._meta_texto.text.begins_with("La Estrella"), o._meta_texto.text)
+	VillaManager.load_save_state(hechos)
+	InventoryManager.reputation = rep
+	o.refrescar()
+
+
 ## El gesto entero: tres golpes en el centro dan perfecta, y el cliente la paga.
 func _toque() -> void:
 	var est: Workstation = null
@@ -1043,7 +1141,7 @@ func _reacciones() -> void:
 	CalendarManager.time_of_day = 0.98
 	villa._process(0.1)
 	var hada = villa.vecinos.filter(func(v): return v.skin == "npc_hada_visitante")[0]
-	InventoryManager.arcane_coins = 1000000
+	InventoryManager.arcane_coins = 10000000
 	VillaManager.restaurar(&"fuente")
 	_ok("quien vuelve sale a celebrarlo", hada.alegre > 0.0 and hada.spr.visible and hada.pos.distance_to(VillaDatos.FUENTE) < 90.0, hada.pos)
 	for paso in 20:
@@ -1268,8 +1366,84 @@ func _tutorial() -> void:
 	_ok("al saltarlo vuelve todo", hud.visible and prota.visible and prota.can_process()
 			and get_tree().get_nodes_in_group("lanterns").all(func(l): return not l.apagado))
 	await _escena()
+	await _episodios()
 	CalendarManager._hora_forzada = hora
 	T.load_save_state(antes)
+
+
+## Los episodios de los clientes: cuándo se abren, que se leen enteros por los dos
+## caminos y qué dejan.
+func _episodios() -> void:
+	var album: Dictionary = AlbumManager.get_save_state()
+	var rep: int = InventoryManager.reputation
+	for t in get_tree().get_nodes_in_group("escena"):
+		t._salir()
+	var skins: Array = Episodios.E.keys()
+	var fs: Dictionary = {}
+	for s in skins:
+		fs[String(s)] = {"favorito": "", "caracter": "normal", "regalos": 0, "encargos": 3}
+	var avisos: Array = []
+	var recuerdos: Array = []
+	var a_uno := func(s): avisos.append(s)
+	var a_dos := func(s): recuerdos.append(s)
+	AlbumManager.episodio_listo.connect(a_uno)
+	AlbumManager.episodio_visto.connect(a_dos)
+	InventoryManager.reputation = 0
+	AlbumManager.load_save_state({"served": {}, "fichas": fs})
+	AlbumManager.mirar_episodios()
+	_ok("sin reputación nadie cuenta nada", avisos.is_empty() and AlbumManager.pendientes().is_empty())
+	InventoryManager.reputation = 1000
+	_ok("con 1000 avisa Tomás, y solo él", avisos == [&"npc_aldeano"], avisos)
+	InventoryManager.reputation = 8000
+	InventoryManager.reputation = 8100
+	_ok("los demás avisan al llegar a su cifra, una vez", avisos.size() == skins.size(), avisos)
+	var hojas: Array = []
+	for vez in 2:
+		for skin in skins:
+			var ep: Dictionary = Episodios.E[skin]
+			var e: Episodio = Episodio.abrir(get_tree(), skin)
+			_ok("%s: se abre, y de uno en uno" % skin, e != null and Episodio.abrir(get_tree(), skin) == null and Episodio.leyendo)
+			if vez == 0:
+				_ok("%s: sus dibujos cuadran" % skin, load("res://art/sprites/ui/clientes/%s_cuerpo.png" % skin).get_size() == Escena.TAM * 3.0
+						and load("res://art/sprites/ui/clientes/%s_cara.png" % skin).get_size() == Episodio.CARA_CLIENTE.size * Vector2(6, 4)
+						and load("res://art/sprites/ui/episodios/%s.png" % ep.fondo).get_size() == Vector2(640, 360) and AudioManager.MUSIC_TRACKS.has(ep.musica))
+				e._salir()   # a medias
+				await e.fin
+				_ok("%s: dejarlo a medias no lo gasta" % skin, skin in AlbumManager.pendientes() and not skin in recuerdos)
+				e = Episodio.abrir(get_tree(), skin)
+			var vistas: Array = []
+			var largas: Array = []
+			var papel: int = 0
+			var clics: int = 0
+			while not e._acabada and clics < 200:
+				clics += 1
+				if e._n >= 0 and e._hoja.visible:
+					papel += 1
+				elif e._n >= 0 and not e._frase[2] in vistas:
+					vistas.append(e._frase[2])
+					if e._frase[2].length() > 105 or e._frase[2] == "":
+						largas.append(e._frase[2])
+				if e._pregunta() and not e._hablando():
+					e._responder(e._frase[3][vez])
+				else:
+					e._pasar()
+			_ok("%s: se lee entero" % skin, e._acabada and e.terminado and vistas.size() >= 35 and papel == 1, [vistas.size(), papel])
+			_ok("%s: ninguna frase se sale" % skin, largas.is_empty(), largas)
+			await e.fin
+			_ok("%s: queda visto, con su respuesta" % skin, AlbumManager.visto(skin) and int(AlbumManager.fichas[skin].episodio) == vez)
+			var r: BuildableData = BuildManager._find_buildable_by_id(ep.recuerdo)
+			_ok("%s: deja su recuerdo" % skin, r != null and r.cost == 0 and r.icon != null and r.scene != null and r in BuildManager.get_unlocked_buildables())
+			hojas.append(AlbumManager.hoja_de(skin))
+	_ok("cada hoja tiene su número y releer no lo cambia", hojas == range(1, skins.size() + 1) + range(1, skins.size() + 1), hojas)
+	_ok("el recuerdo se da una sola vez", recuerdos == skins, recuerdos)
+	await get_tree().process_frame
+	_ok("al acabar no queda nada puesto", not Episodio.leyendo and get_tree().get_first_node_in_group("escena") == null)
+	AlbumManager.load_save_state(JSON.parse_string(JSON.stringify(AlbumManager.get_save_state())))
+	_ok("y se guarda", skins.all(AlbumManager.visto) and AlbumManager.pendientes().is_empty())
+	AlbumManager.episodio_listo.disconnect(a_uno)
+	AlbumManager.episodio_visto.disconnect(a_dos)
+	InventoryManager.reputation = rep
+	AlbumManager.load_save_state(album)
 
 
 ## Las escenas grandes de la maga, de principio a fin.

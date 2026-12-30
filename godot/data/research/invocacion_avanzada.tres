@@ -11,7 +11,7 @@ display_name = "Invocación Avanzada"
 description = "Llamar al tiempo por su nombre, y convencerlo de que entre en un reloj."
 required_station_type = 5
 research_time = 120
-coin_cost = 8960
+coin_cost = 25000
 
 tier = 5
 recipe_to_unlock = ExtResource("rcp_reloj_arena_tiempo")

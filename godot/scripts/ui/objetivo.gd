@@ -11,7 +11,10 @@ var _titulo: Label
 var _detalle: Label
 var _meta: Button
 var _meta_texto: Label
+var _meta_icono: TextureRect
 var _meta_barra: ProgressBar
+var _cuento: Button            ## alguien tiene un episodio que contar
+var _cuento_texto: Label
 var _hay: Dictionary = {}
 var _acum: float = 1.0
 
@@ -44,7 +47,8 @@ func _ready() -> void:
 	_boton.pressed.connect(ir)
 	_meta = _pildora(48)
 	fila = _meta.get_child(0)
-	fila.add_child(MesaMezcla._icono(load("res://art/sprites/ui/glyph/tab_villa.png"), 36))
+	_meta_icono = MesaMezcla._icono(load("res://art/sprites/ui/glyph/tab_villa.png"), 36)
+	fila.add_child(_meta_icono)
 	_meta_texto = _linea(fila, UIPalette.TEXT_DIM)
 	_meta_texto.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_meta_barra = ProgressBar.new()
@@ -55,7 +59,17 @@ func _ready() -> void:
 	_meta_barra.step = 0.01
 	_meta_barra.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fila.add_child(_meta_barra)
-	_meta.pressed.connect(func(): UIManager.toggle(&"villa"))
+	_meta.pressed.connect(func():
+		if VillaManager.entera():
+			Guia.ir(Guia.plan(_estrella().output_item))
+		else:
+			UIManager.toggle(&"villa"))
+	_cuento = _pildora(48)
+	fila = _cuento.get_child(0)
+	fila.add_child(MesaMezcla._icono(load("res://art/sprites/ui/glyph/tab_album.png"), 36))
+	_cuento_texto = _linea(fila, UIPalette.GOLD)
+	_cuento_texto.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_cuento.pressed.connect(func(): Episodio.abrir(get_tree(), AlbumManager.pendientes()[0]))
 
 
 func _pildora(alto: float) -> Button:
@@ -98,6 +112,10 @@ func _process(delta: float) -> void:
 
 
 func refrescar() -> void:
+	var cuentan: Array = AlbumManager.pendientes()
+	_cuento.visible = not cuentan.is_empty()
+	if _cuento.visible:
+		_cuento_texto.text = "%s quiere contarte algo" % AlbumManager.nombre(cuentan[0])
 	_hay = Guia.objetivo()
 	_titulo.text = _hay.titulo
 	_detalle.text = _hay.detalle
@@ -106,6 +124,7 @@ func refrescar() -> void:
 	var p: Dictionary = VillaManager.siguiente()
 	_meta.visible = not p.is_empty() and TutorialManager.esta_abierto(&"villa")
 	if p.is_empty():
+		_ver_estrella()
 		return
 	var f: float = clampf(float(InventoryManager.arcane_coins) / p.coste, 0.0, 1.0)
 	_meta_texto.text = "%s: %s" % ["Ya puedes arreglar" if f >= 1.0 else "Villa", p.nombre.to_lower()]
@@ -115,6 +134,23 @@ func refrescar() -> void:
 	UIPalette.tinta_barra(_meta_barra, UIPalette.OK if f >= 1.0 else UIPalette.GOLD)
 	_meta.tooltip_text = "Restaurar la villa: %s\n%s de %s monedas" % [p.nombre,
 		NumFormat.short(InventoryManager.arcane_coins), NumFormat.short(p.coste)]
+
+
+static func _estrella() -> RecipeData:
+	return RecipeManager.find_recipe_by_id(EndingManager.LEGENDARY_RECIPE_ID)
+
+
+## Con la villa entera, la meta que queda es la Estrella.
+func _ver_estrella() -> void:
+	_meta.visible = EndingManager.a_la_vista()
+	var a: Vector2i = EndingManager.avance()
+	_meta_icono.texture = _estrella().output_item.icon
+	_meta_texto.text = "La Estrella: %d de %d" % [a.x, a.y]
+	_meta_texto.add_theme_color_override(&"font_color", UIPalette.TEXT_DIM)
+	_meta_barra.visible = true
+	_meta_barra.value = float(a.x) / a.y
+	UIPalette.tinta_barra(_meta_barra, UIPalette.GOLD)
+	_meta.tooltip_text = "Sabes %d de las %d recetas que llevan a la Estrella del Emporio" % [a.x, a.y]
 
 
 func ir() -> void:
