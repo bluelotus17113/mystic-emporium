@@ -151,6 +151,39 @@ func _on_outfit_changed(outfit_id: StringName) -> void:
 	else:
 		_anim_sprite.play(&"idle_down")
 	VFXManager.play(VFXManager.FX.BUILD, global_position)
+	_aprender_a_sentarse()
+
+
+## Las dos cosas que hace sentada en su cojín, con el traje que lleve.
+func _aprender_a_sentarse() -> void:
+	var sf: SpriteFrames = _anim_sprite.sprite_frames
+	var hoja: Texture2D = load(WardrobeManager.sheet_path(WardrobeManager.current_outfit).replace(".png", "_sit.png"))
+	for a in [[&"leer", 0, [14.0, 1.0]], [&"te", 2, [7.0, 3.0]]]:
+		if sf.has_animation(a[0]):
+			sf.remove_animation(a[0])
+		sf.add_animation(a[0])
+		sf.set_animation_speed(a[0], 2.0)
+		for i in 2:
+			var at := AtlasTexture.new()
+			at.atlas = hoja
+			at.region = Rect2((a[1] + i) * 64, 0, 64, 64)
+			sf.add_frame(a[0], at, a[2][i])
+
+
+var _compania: StringName = &""   ## &"leer" o &"te": sentada junto a quien se concentra
+
+
+func acompanar(que: StringName) -> void:
+	_compania = que
+	if que != &"":
+		if not _anim_sprite.sprite_frames.has_animation(que):
+			_aprender_a_sentarse()
+		if state in [State.WANDERING, State.CHASING_CAT]:
+			state = State.RETURNING
+
+
+func sentada() -> bool:
+	return _compania != &"" and state == State.IDLE_HOME and not _downed and not SiegeManager.is_active()
 
 
 func _wire_zone_switch() -> void:
@@ -228,7 +261,7 @@ var _breath_cd: float = 0.0
 
 func _physics_process(_delta: float) -> void:
 	_favorite_rotate_timer += _delta
-	if _favorite_rotate_timer >= FAVORITE_ROTATE_SECONDS:
+	if _favorite_rotate_timer >= FAVORITE_ROTATE_SECONDS and _compania == &"":
 		_favorite_rotate_timer = 0.0
 		_rotate_favorite_home()
 	# Vaho en invierno.
@@ -258,6 +291,9 @@ func _physics_process(_delta: float) -> void:
 	match state:
 		State.IDLE_HOME:
 			velocity = Vector2.ZERO
+			if _compania != &"":
+				_update_anim()
+				return
 			_look_at_nearest(_delta)
 			_idle_timer += _delta
 			if _idle_timer >= _wander_idle_delay:
@@ -1016,6 +1052,11 @@ func _update_anim() -> void:
 	if state == State.DRAGGING or state == State.DELIVERING:
 		if _anim_sprite.animation != &"idle_down":
 			_anim_sprite.play(&"idle_down")
+		return
+	if sentada():
+		_anim_sprite.flip_h = false
+		if _anim_sprite.animation != _compania:
+			_anim_sprite.play(_compania)
 		return
 	var moving: bool = velocity.length_squared() > 4.0
 	# Elegir dirección por el eje dominante del movimiento (4 direcciones).

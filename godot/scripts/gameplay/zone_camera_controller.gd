@@ -23,6 +23,10 @@ const EXTERIOR_ZOOM: float = 0.74
 const EXTERIOR_POS := Vector2(-850, -20)
 const EXTERIOR_MAX := Vector2(3400, 1580)  ## lo más que cabe sin ver el borde de la villa
 const TABIQUE_X: float = -768.0            ## entre el taller y la recepción
+const NITIDO: float = 1.5                  ## el zoom del modo compañero: un punto, dos píxeles justos
+const EDIFICIO := Rect2(-1880, -250, 2072, 490)   ## taller y recepción con sus muros
+## Lo que tapa el cajón a la derecha, en unidades de mundo: se encuadra en lo que queda libre.
+static var tapado: float = 0.0
 
 var _current_index: int = 1  ## arranca en Taller (centro)
 var _tween: Tween = null
@@ -99,6 +103,8 @@ func toggle_follow() -> void:
 func follow_node(node: Node2D, cerca: float = 2.1) -> void:
 	if node == null:
 		return
+	if WindowController.is_compact():
+		cerca = NITIDO
 	_cerca = cerca
 	exterior = false
 	follow_target = node
@@ -119,7 +125,25 @@ func stop_follow() -> void:
 	_tween = create_tween().set_parallel(true)
 	if z.name != &"natural":   # en la isla se queda donde estaba: el centro del mapa cae lejísimos
 		_tween.tween_property(self, "position", _zone_center if _zone_center != Vector2.ZERO else z.pos, 0.4)
-	_tween.tween_property(self, "zoom", Vector2(z.zoom, z.zoom), 0.4)
+	_tween.tween_property(self, "zoom", _zoom_de(z), 0.4)
+
+
+func _zoom_de(z: Dictionary) -> Vector2:
+	return Vector2.ONE * (NITIDO if WindowController.is_compact() else float(z.zoom))
+
+
+## En la ventanita, el sitio desde el que se ve `foco` sin gastar hueco en la calle. Si hay
+## alguien esperando y caben los dos, se les ve a los dos.
+func _encuadre(foco: Vector2) -> Vector2:
+	var ve: Vector2 = get_viewport_rect().size / NITIDO
+	var cliente = OrderManager.get_current_customer()
+	if follow_target != null and is_instance_valid(cliente) and absf(cliente.global_position.x - foco.x) < ve.x - tapado - 260.0:
+		foco = (foco + cliente.global_position) * 0.5
+	foco.x += tapado * 0.5
+	var a: Vector2 = EDIFICIO.position + ve * 0.5
+	var b: Vector2 = EDIFICIO.end - ve * 0.5 + Vector2(tapado, 0)
+	var c: Vector2 = EDIFICIO.get_center()
+	return Vector2(c.x if a.x > b.x else clampf(foco.x, a.x, b.x), c.y if a.y > b.y else clampf(foco.y, a.y, b.y))
 
 
 func is_following() -> bool:
@@ -132,7 +156,14 @@ func _process(delta: float) -> void:
 			stop_follow()
 			return
 		_seguir_de_zona()
+		if WindowController.is_compact() and get_current_zone().name != &"natural":
+			position = position.lerp(_encuadre(follow_target.global_position), 0.12).round()
+			return
 		position = position.lerp(follow_target.global_position + Vector2(0, -16), 0.12)
+		return
+	if WindowController.is_compact():
+		if get_current_zone().name != &"natural":
+			position = position.lerp(_encuadre(get_current_zone().pos), 0.12).round()
 		return
 	if get_current_zone().name != &"natural" or not pan_por_borde \
 			or not _raton_dentro or not get_window().has_focus():
@@ -240,13 +271,13 @@ func _saltar_a(i: int, instantaneo: bool) -> void:
 		# y se acerca mientras el telón se abre, que es lo que se lee como
 		# "aterrizar" en la zona nueva.
 		position = z.pos
-		zoom = Vector2(z.zoom, z.zoom) * VIAJE_ALEJAR
+		zoom = _zoom_de(z) * VIAJE_ALEJAR
 		_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		_tween.tween_property(self, "zoom", Vector2(z.zoom, z.zoom), VIAJE_ACERCAR_DUR)
+		_tween.tween_property(self, "zoom", _zoom_de(z), VIAJE_ACERCAR_DUR)
 	else:
 		_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		_tween.tween_property(self, "position", z.pos, TWEEN_DURATION)
-		_tween.tween_property(self, "zoom", Vector2(z.zoom, z.zoom), TWEEN_DURATION)
+		_tween.tween_property(self, "zoom", _zoom_de(z), TWEEN_DURATION)
 	# Cargar bounds del rect de la zona para constraint de paneo (solo Natural lo usa).
 	_apply_bounds(z.name)
 	# ponytail: visibility-toggle por grupos, mutuamente exclusivos. Cada zona muestra
@@ -289,6 +320,8 @@ func get_current_zone() -> Dictionary:
 func _zoom_by(factor: float) -> void:
 	if _tween != null and _tween.is_running():
 		return  # viaje o acercamiento en marcha: se pelearían por el zoom
+	if WindowController.is_compact():
+		return  # el suyo es el único que se ve nítido
 	if get_current_zone().name != &"natural":
 		if factor < 1.0 and not exterior and not BuildManager.is_active():
 			salir_fuera()

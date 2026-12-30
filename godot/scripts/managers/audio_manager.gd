@@ -105,10 +105,6 @@ func _ready() -> void:
 	_music_player_b = _reproductor(MUSIC_BUS)
 	for i in VOCES:
 		_sfx_pool.append(_reproductor(SFX_BUS))
-	var solo_ventanita: bool = _is_standalone_app()
-	set_process(not solo_ventanita)
-	if solo_ventanita:
-		return
 	_load_sfx_cache()
 	_cambiar_turno()
 	CalendarManager.phase_changed.connect(func(_f): _cambiar_turno())
@@ -119,11 +115,6 @@ func _reproductor(bus: StringName) -> AudioStreamPlayer:
 	p.bus = bus
 	add_child(p)
 	return p
-
-
-func _is_standalone_app() -> bool:
-	var args: PackedStringArray = OS.get_cmdline_user_args()
-	return "--pomodoro" in args or "--todo" in args
 
 
 func _ensure_buses() -> void:
@@ -389,7 +380,21 @@ func _agua_cerca(ojo: Vector2) -> float:
 
 # ── volúmenes ───────────────────────────────────────────────────────────
 
+var _compania: float = -1.0   ## volumen en el modo compañero; -1 = el juego entero
+
+
+## Solo música y ambiente, a este volumen, sin efectos sueltos. Con -1, todo como siempre.
+## No toca lo que el jugador tiene elegido para el juego entero.
+func en_compania(volumen: float) -> void:
+	_compania = volumen
+	set_music_volume_db(music_master_volume_db)
+	set_sfx_volume_db(sfx_master_volume_db)
+	set_ambient_volume_db(ambient_master_volume_db)
+
+
 func _bus_db(bus: StringName, db: float) -> void:
+	if _compania >= 0.0:
+		db = -80.0 if bus == SFX_BUS else db + linear_to_db(maxf(_compania, 0.0001))
 	var i: int = AudioServer.get_bus_index(bus)
 	AudioServer.set_bus_volume_db(i, db)
 	AudioServer.set_bus_mute(i, db <= -59.0)

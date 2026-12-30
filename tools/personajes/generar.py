@@ -42,6 +42,8 @@ def tarea(t):
     hoja = motor.hoja(F, 8 if tipo != "npc" else 4)
     if tipo != "npc":
         out = {nombre: hoja}
+        if tipo == "maga":
+            out[f"{nombre}_sit"] = motor.compania(F)
         if nombre == "golem_anim":
             out["golem"] = hoja[:64, :64]
     else:

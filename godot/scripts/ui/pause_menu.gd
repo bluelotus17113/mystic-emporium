@@ -34,7 +34,7 @@ func _refresh_run_info() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_pause"):
+	if event.is_action_pressed("ui_pause") and not WindowController.is_compact():
 		toggle()
 
 

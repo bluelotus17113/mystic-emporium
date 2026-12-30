@@ -1,10 +1,13 @@
 extends Node
-## La ventana: modo compacto (una franja abajo, por encima de lo demás), pantalla
+## La ventana: modo compañero (pequeña, abajo y por encima de lo demás), pantalla
 ## completa y ritmo de dibujo.
 
 signal mode_changed(is_compact: bool)
 
 const COMPACT_HEIGHT: int = 360
+## La franja ocupa todo el ancho, la media se arrima a la derecha y la esquina mide ESQUINA.
+const TAMANOS: Array[String] = ["Franja", "Media franja", "Esquina"]
+const ESQUINA: int = 560
 ## Unidades de interfaz por píxel en compacto: un punto (3 unidades) son 2 píxeles justos.
 const COMPACT_ESCALA: float = 2.0 / 3.0
 const FPS_DE_FONDO: int = 30   ## compacto o sin el foco: no hace falta más
@@ -79,34 +82,49 @@ func enter_compact_mode() -> void:
 	_previous_position = DisplayServer.window_get_position()
 	_previous_size = DisplayServer.window_get_size()
 
-	var screen_index: int = DisplayServer.window_get_current_screen()
-	# ponytail: usable_rect excluye la taskbar de Windows y la barra de Linux/Mac.
-	# screen_get_size() solía taparse parcialmente por la taskbar al hacer dock abajo.
-	var usable: Rect2i = DisplayServer.screen_get_usable_rect(screen_index)
-
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, true)
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, true)
 
-	var compact_w: int = usable.size.x - COMPACT_PADDING * 2
-	DisplayServer.window_set_size(Vector2i(compact_w, COMPACT_HEIGHT))
-	DisplayServer.window_set_position(Vector2i(
-		usable.position.x + COMPACT_PADDING,
-		usable.position.y + usable.size.y - COMPACT_HEIGHT - COMPACT_PADDING
-	))
-
-	_hyprland(true)
+	_colocar()
 
 	# La proporción 16:9 dejaría el juego en una franja en el centro.
 	var root: Window = get_tree().root
 	_previous_aspect = root.content_scale_aspect
 	root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 
-	_is_compact = true
 	UIManager.close_active()
+	if BuildManager.is_active():
+		BuildManager.exit_build_mode()
+	BuildManager.exit_demolish_mode()
+	BuildManager.exit_move_mode()
+	BuildManager.exit_rotate_mode()
+	BuildManager.exit_copy_mode()
+	_is_compact = true
 	_toggle_main_ui(false)
 	_ajustar_escala()
 	_ritmo()
 	mode_changed.emit(true)
+
+
+## Pone la ventana del tamaño elegido, pegada abajo.
+func _colocar() -> void:
+	# usable_rect excluye la barra de tareas de Windows y la de Linux/Mac.
+	var usable: Rect2i = DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
+	var ancho: int = _ancho(usable.size.x - COMPACT_PADDING * 2)
+	DisplayServer.window_set_size(Vector2i(ancho, COMPACT_HEIGHT))
+	DisplayServer.window_set_position(usable.end - Vector2i(ancho, COMPACT_HEIGHT) - Vector2i.ONE * COMPACT_PADDING)
+	_hyprland(true)
+
+
+static func _ancho(entero: int) -> int:
+	return [entero, entero / 2, mini(ESQUINA, entero)][Preferencias.compania]
+
+
+func cambiar_tamano() -> void:
+	Preferencias.compania = (Preferencias.compania + 1) % TAMANOS.size()
+	Preferencias.escribir()
+	if _is_compact:
+		_colocar()
 
 
 func exit_compact_mode() -> void:
@@ -143,11 +161,11 @@ func _hyprland(si: bool) -> void:
 			return
 		for m in pantallas:
 			if m.focused:
-				var w: float = m.width / m.scale
-				var h: float = m.height / m.scale
+				var w: float = _ancho(m.width - 12) / m.scale
+				var h: float = COMPACT_HEIGHT / m.scale
 				pasos = ['float({ action = "enable", %s })' % v,
-					"resize({ x = %d, y = %d, %s })" % [w - 12, h / 3.0, v],
-					"move({ x = %d, y = %d, %s })" % [m.x + 6, m.y + h - h / 3.0 - 6, v],
+					"resize({ x = %d, y = %d, %s })" % [w, h, v],
+					"move({ x = %d, y = %d, %s })" % [m.x + m.width / m.scale - w - 6, m.y + m.height / m.scale - h - 6, v],
 					'pin({ action = "enable", %s })' % v]
 	OS.execute_with_pipe("hyprctl", ["--batch", " ; ".join(pasos.map(func(x): return "dispatch hl.dsp.window." + x))])
 

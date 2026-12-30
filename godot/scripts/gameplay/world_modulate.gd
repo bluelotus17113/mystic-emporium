@@ -1,3 +1,4 @@
+class_name WorldModulate
 extends CanvasModulate
 ## Tinta el mundo según CalendarManager.time_of_day (0.0-1.0 = 24h del reloj real).
 ## Interpolación continua entre keyframes cozy → cambio suave minuto a minuto.
@@ -19,6 +20,10 @@ const KEYFRAMES: Array = [
 const UPDATE_INTERVAL: float = 0.2
 var _accum: float = 0.0
 
+## Un tinte más por encima de la hora; se llega a él poco a poco.
+static var velo: Color = Color.WHITE
+var _velo: Color = Color.WHITE
+
 
 func _ready() -> void:
 	color = _color_for(CalendarManager.time_of_day)
@@ -29,7 +34,8 @@ func _process(delta: float) -> void:
 	if _accum < UPDATE_INTERVAL:
 		return
 	_accum = 0.0
-	color = _color_for(CalendarManager.time_of_day)
+	_velo = _velo.lerp(velo, 0.08)
+	color = _color_for(CalendarManager.time_of_day) * _velo
 
 
 func _color_for(t: float) -> Color:

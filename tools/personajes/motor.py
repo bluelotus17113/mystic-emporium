@@ -113,6 +113,10 @@ def humanoide(c, F, p):
         mano = np.array([s * (sep + 3.9 * (anc - 1)), 5.6 + y + abs(bz) * .25, bz])
         if p.sienta:
             mano = np.array([s * 4.2, 5.4 + y, 3.6])
+            if g("compania") == "libro":
+                mano = np.array([s * 4.0, 5.8 + y, 5.0])
+            elif g("compania") == "taza":
+                mano = np.array([s * 1.9, 5.6 + y + 1.7 * p.f, 5.0])
         c.tubo(hom, mano, 1.5, 1.35, g("manga", piel), f"brazo{s}")
         c.eli(mano, (1.55, 1.5, 1.55), g("guante", piel), f"brazo{s}")
         if s == g("lado_obj", 1):
@@ -164,6 +168,19 @@ def humanoide(c, F, p):
         c.tubo(m, b, gr * 1.15, gr * .8, g("cola"), "cola")
         if g("cola_punta"):
             c.eli(b + [0, .8, 0], (1.7, 1.7, 1.3), g("cola_punta"), "cola")
+    if g("compania"):    # sentada en su cojín, con un libro o una taza
+        c.eli((0, 1.0, 1.4), (8.8, 2.0, 6.6), "violeta", "cojin")
+        if g("compania") == "libro":
+            for s in (-1, 1):
+                gira = rot("y", s * .3)
+                c.eli((s * 2.5, 7.9 + y, 6.2), (2.8, 2.2, .7), "blanco", "hojas", gira)
+                c.eli((s * 2.6, 6.2 + y, 7.0), (2.9, 2.3, .7), "turquesa", f"tapa{s}", gira)
+            if p.f:      # pasando página
+                c.eli((1.2, 9.4 + y, 7.0), (1.0, 2.4, .6), "crema", "pagina", rot("z", -.5))
+        else:
+            alto = 6.0 + y + 1.7 * p.f
+            c.eli((0, alto, 6.6), (2.0, 1.7, 1.8), "turquesa", "taza")
+            c.eli((0, alto + 1.3, 6.6), (1.6, .5, 1.4), "blanco", "taza")
     if g("objeto") and not p.sienta:
         objeto(c, g("objeto"), mano_obj, g("lado_obj", 1), perfil)
 
@@ -639,6 +656,11 @@ def sentado(F):
     derecha, al revés que al andar, así que el perfil sentado mira a la IZQUIERDA."""
     d, u, l = (doble(pintar(F, "sit", 0, v)) for v in (FRENTE, ESPALDA, PERFIL))
     return np.concatenate([d, u, l[:, ::-1]], 1)
+
+
+def compania(F):
+    """Sentada de frente: leyendo (2 fotogramas) y con el té (2)."""
+    return np.hstack([doble(pintar({**F, "compania": q, "ojo_alto": 2 if q == "libro" else 3, "brillo": None if q == "libro" else "f5ffe8"}, "sit", f, FRENTE)) for q in ("libro", "taza") for f in (0, 1)])
 
 
 def doble(a):

@@ -38,6 +38,7 @@ func _ready() -> void:
 	_partida_nueva()
 	_gestos()
 	await _reacciones()
+	await _companero()
 	await _tutorial()
 	print("\n[test] %s (%d fallos)\n" % ["TODO OK" if _fallos == 0 else "CON FALLOS", _fallos])
 	get_tree().quit(0 if _fallos == 0 else 1)
@@ -901,6 +902,113 @@ func _cosecha() -> void:
 
 
 ## Los capítulos del tutorial, lo que se va abriendo y el comienzo.
+## El modo compañero: nada saca de él salvo pedirlo, y todo vuelve a su sitio al salir.
+func _companero() -> void:
+	var ui = get_tree().current_scene.find_child("CompactUI", true, false)
+	var cam = get_tree().get_first_node_in_group("zone_camera")
+	var maga := get_tree().get_first_node_in_group("protagonist") as ProtagonistAI
+	var zona: StringName = cam.get_current_zone().name
+	var musica: int = AudioServer.get_bus_index(&"Music")
+	var efectos: int = AudioServer.get_bus_index(&"SFX")
+	var antes := [AudioServer.get_bus_volume_db(musica), AudioServer.get_bus_volume_db(efectos), AudioManager.get_save_state()]
+	var gustos := [Preferencias.compania, Preferencias.volumen, Preferencias.ritmo, Preferencias.campanita]
+	var ficheros: Dictionary = {}
+	for f in [Cajon.TAREAS, Cajon.NOTAS, Preferencias.RUTA]:
+		ficheros[f] = FileAccess.get_file_as_bytes(f) if FileAccess.file_exists(f) else null
+	var tareas: Array = ui.cajon.tareas.duplicate(true)
+	Preferencias.volumen = 0.5
+	Preferencias.campanita = false
+
+	WindowController.enter_compact_mode()
+	await get_tree().create_timer(1.5).timeout
+	_ok("la ventanita se ve nítida", cam.zoom.is_equal_approx(Vector2.ONE * 1.5) and cam.position == cam.position.round(), [cam.zoom, cam.position])
+	_ok("en compañía la música baja y los efectos callan", AudioServer.get_bus_volume_db(musica) < antes[0] - 5.0 and AudioServer.get_bus_volume_db(efectos) <= -79.0)
+	_ok("sin tocar los volúmenes guardados", AudioManager.get_save_state() == antes[2])
+
+	for p in [&"inventory", &"album", &"orders"]:
+		UIManager.open(p)
+	_ok("un panel no saca de la ventanita", WindowController.is_compact() and UIManager._active_panel_name == &"" and ui.ficha.visible)
+	var e: Workstation = null
+	var r: RecipeData = null
+	for s in WorkstationManager._stations:
+		if r == null and s is Workstation and not s._is_crafting and not s.get_filtered_recipes().is_empty():
+			e = s
+			r = s.get_filtered_recipes()[0]
+	for par in r.get_ingredient_pairs():
+		InventoryManager.add_item(par.item, par.qty * 2)
+	WorkstationManager.workstation_clicked.emit(e)
+	await get_tree().process_frame
+	var botones: Array = ui.ficha.find_children("*", "Button", true, false).filter(func(b): return b.icon != null)
+	_ok("la estación enseña lo que se puede hacer", WindowController.is_compact() and not botones.is_empty() and botones.size() <= ui.RECETAS, botones.size())
+	if not botones.is_empty():
+		botones[0].pressed.emit()
+		_ok("y se fabrica desde ahí", e._is_crafting)
+
+	for i in WindowController.TAMANOS.size():
+		var cual: int = Preferencias.compania
+		WindowController.cambiar_tamano()
+		_ok("tamaño siguiente y apuntado", Preferencias.compania == (cual + 1) % 3 and _apuntado("tamano") == Preferencias.compania)
+
+	ui.cajon.tareas = []
+	ui.cajon.apuntar("Probar")
+	ui.cajon.tareas[0].done = true
+	ui.cajon._guardar_tareas()
+	var leidas = JSON.parse_string(FileAccess.get_file_as_string(Cajon.TAREAS))
+	_ok("las tareas se guardan", leidas == [{"text": "Probar", "done": true}], leidas)
+	ui.cajon.abrir(&"notas")
+	ui.cajon._notas.text = "hola"
+	ui.cajon._por_guardar = 1.0
+	ui.cajon.abrir(&"")
+	_ok("las notas se guardan al cerrar", FileAccess.get_file_as_string(Cajon.NOTAS) == "hola")
+
+	maga.state = ProtagonistAI.State.IDLE_HOME
+	ui.cajon.empezar()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_ok("al concentrarse, la maga lee y baja la luz", maga._compania == &"leer" and WorldModulate.velo != Color.WHITE
+			and (not maga.sentada() or maga._anim_sprite.animation == &"leer"), maga._anim_sprite.animation)
+	ui.cajon.queda = 0.01
+	await get_tree().create_timer(0.1).timeout
+	_ok("luego viene el té", ui.cajon.fase == &"descanso" and ui.cajon.rondas == 1 and maga._compania == &"te")
+	ui.cajon.empezar()
+	_ok("en pausa se levanta", maga._compania == &"" and ui.cajon.fase == &"descanso")
+	ui.cajon.terminar()
+	_ok("y se deja cuando se quiera", ui.cajon.fase == &"" and ui.cajon.rondas == 1)
+	ui.cajon.rondas = 0
+
+	var a := {"cuando": 0.0, "ventas": 1, "monedas": 10, "hechas": 2, "rondas": 0}
+	var b := {"cuando": 600.0, "ventas": 3, "monedas": 110, "hechas": 2, "rondas": 1}
+	_ok("al volver se cuenta lo ocurrido", ui.resumen(a, b, []).size() == 2, ui.resumen(a, b, []))
+	b.cuando = 30.0
+	_ok("un vistazo no merece resumen", ui.resumen(a, b, []).is_empty())
+
+	WindowController.exit_compact_mode()
+	_ok("al salir, el sonido de siempre", is_equal_approx(AudioServer.get_bus_volume_db(musica), antes[0]) and is_equal_approx(AudioServer.get_bus_volume_db(efectos), antes[1]))
+	_ok("y la luz también", WorldModulate.velo == Color.WHITE and maga._compania == &"" and not ui.visible)
+	UIManager.open(&"inventory")
+	_ok("los paneles vuelven a abrirse", UIManager._active_panel_name == &"inventory", UIManager._active_panel_name)
+	UIManager.close_active()
+
+	ui.cajon.tareas = tareas
+	Preferencias.compania = gustos[0]
+	Preferencias.volumen = gustos[1]
+	Preferencias.ritmo = gustos[2]
+	Preferencias.campanita = gustos[3]
+	for f in ficheros:
+		if ficheros[f] == null:
+			DirAccess.remove_absolute(f)
+		else:
+			FileAccess.open(f, FileAccess.WRITE).store_buffer(ficheros[f])
+	cam.goto_zone(zona)
+	await get_tree().create_timer(1.0).timeout
+
+
+func _apuntado(clave: String) -> int:
+	var cfg := ConfigFile.new()
+	cfg.load(Preferencias.RUTA)
+	return cfg.get_value("compania", clave, -1)
+
+
 func _tutorial() -> void:
 	var T := TutorialManager
 	var antes: Dictionary = T.get_save_state()

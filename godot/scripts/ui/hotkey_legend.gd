@@ -113,7 +113,7 @@ func _make_panel_style() -> StyleBoxFlat:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo:
+	if event is InputEventKey and event.pressed and not event.echo and not WindowController.is_compact():
 		if event.keycode == KEY_TAB or event.keycode == KEY_QUESTION:
 			visible = not visible
 			get_viewport().set_input_as_handled()

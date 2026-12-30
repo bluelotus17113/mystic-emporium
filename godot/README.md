@@ -118,8 +118,8 @@ godot/
 
 ### Modo compañero
 - [ ] Sprite del compañero + animaciones idle.
-- [ ] Widgets de productividad (notas, pomodoro, lista de tareas).
-- [ ] Reproductor de música + mezclador de ambiente.
+- [x] Widgets de productividad (notas, pomodoro, lista de tareas).
+- [x] Reproductor de música + mezclador de ambiente.
 
 ## Validación rápida
 

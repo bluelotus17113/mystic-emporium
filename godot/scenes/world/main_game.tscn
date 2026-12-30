@@ -26,10 +26,6 @@
 [ext_resource type="PackedScene" uid="uid://b5j8r7oam1f10" path="res://scenes/ui/tutorial_overlay.tscn" id="21_to"]
 [ext_resource type="PackedScene" uid="uid://b5j8r7oam1f11" path="res://scenes/ui/settings_panel.tscn" id="22_set"]
 [ext_resource type="PackedScene" uid="uid://b5j8r7oam1a22" path="res://scenes/window/compact_ui.tscn" id="24_cui"]
-[ext_resource type="PackedScene" uid="uid://b5j8r7oam1f12" path="res://scenes/window/pomodoro_widget.tscn" id="25_pw"]
-[ext_resource type="PackedScene" uid="uid://b5j8r7oam1f13" path="res://scenes/window/notes_widget.tscn" id="26_nw"]
-[ext_resource type="PackedScene" uid="uid://b5j8r7oam1f14" path="res://scenes/window/todo_widget.tscn" id="27_tw"]
-[ext_resource type="PackedScene" uid="uid://b5j8r7oam1f15" path="res://scenes/window/ambient_mixer.tscn" id="28_am"]
 [ext_resource type="PackedScene" uid="uid://b5j8r7oam1f16" path="res://scenes/ui/toast_overlay.tscn" id="29_toast"]
 [ext_resource type="PackedScene" uid="uid://b5j8r7oam1f17" path="res://scenes/ui/stats_panel.tscn" id="30_stats"]
 [ext_resource type="Script" uid="uid://cupog7aksocou" path="res://scripts/gameplay/world_modulate.gd" id="32_wmod"]
@@ -242,14 +238,6 @@ script = ExtResource("54_summary")
 [node name="SettingsPanel" parent="UICanvas" unique_id=786044220 instance=ExtResource("22_set")]
 
 [node name="Tooltip" parent="UICanvas" unique_id=2143995796 instance=ExtResource("20_tt")]
-
-[node name="PomodoroWidget" parent="UICanvas" unique_id=361338814 instance=ExtResource("25_pw")]
-
-[node name="NotesWidget" parent="UICanvas" unique_id=729801152 instance=ExtResource("26_nw")]
-
-[node name="TodoWidget" parent="UICanvas" unique_id=1758961558 instance=ExtResource("27_tw")]
-
-[node name="AmbientMixer" parent="UICanvas" unique_id=1861394591 instance=ExtResource("28_am")]
 
 [node name="StatsPanel" parent="UICanvas" unique_id=1400221443 instance=ExtResource("30_stats")]
 

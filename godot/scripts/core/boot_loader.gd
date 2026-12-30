@@ -6,8 +6,6 @@ extends Control
 ## PackedScene ya está en memoria.
 
 const MAIN_GAME_PATH: String = "res://scenes/world/main_game.tscn"
-const POMODORO_PATH: String = "res://scenes/standalone/pomodoro_app.tscn"
-const TODO_PATH: String = "res://scenes/standalone/todo_app.tscn"
 
 ## Sprites críticos: aparecen en los primeros minutos y causan hitch al primer draw
 ## si Godot los sube al VRAM en runtime. Los renderizamos invisibles por 1 frame antes
@@ -44,25 +42,7 @@ var _load_progress: Array = [0.0]  # ByRef container que Godot rellena
 
 
 func _ready() -> void:
-	# Enrutado por args igual que app_launcher (mantener paridad).
 	var args: PackedStringArray = OS.get_cmdline_user_args()
-	for a in args:
-		if a == "--pomodoro":
-			_target_path = POMODORO_PATH
-			DisplayServer.window_set_title("Pomodoro")
-			DisplayServer.window_set_size(Vector2i(360, 340))
-			DisplayServer.window_set_min_size(Vector2i(280, 240))
-		elif a == "--todo":
-			_target_path = TODO_PATH
-			DisplayServer.window_set_title("Tareas")
-			DisplayServer.window_set_size(Vector2i(440, 460))
-			DisplayServer.window_set_min_size(Vector2i(280, 240))
-
-	# Standalone apps (pomodoro/todo) son livianas — cambiar directo sin splash.
-	if _target_path != MAIN_GAME_PATH:
-		get_tree().change_scene_to_file.call_deferred(_target_path)
-		return
-
 	status_label.text = "Cargando Mystic Emporium..."
 	progress_bar.value = 0.0
 	# ResourceLoader threaded: Godot resuelve deps en un worker thread interno.

@@ -5,6 +5,7 @@ extends Node
 
 signal panel_opened(panel_name: StringName)
 signal panel_closed(panel_name: StringName)
+signal panel_en_compania(panel_name: StringName)   ## lo han pedido, pero en la ventanita no cabe
 
 const ANIM_OPEN_DURATION: float = 0.34
 const ANIM_CLOSE_DURATION: float = 0.18
@@ -14,7 +15,7 @@ const ANIM_FADE_DURATION: float = 0.22
 ## en vez de subirles la letra uno a uno. El resto ya está hecho a este tamaño.
 const ESCALA: Dictionary = {
 	&"research": 1.33, &"shop": 1.33, &"stats": 1.33, &"generator": 1.33, &"upgrades": 1.33,
-	&"wardrobe": 1.33, &"todo": 1.33, &"ambient": 1.33, &"notes": 1.33, &"pomodoro": 1.33,
+	&"wardrobe": 1.33,
 	&"orders": 1.2, &"settings": 1.2, &"recipe_book": 1.2, &"workstation": 1.2,
 }
 
@@ -51,6 +52,9 @@ func toggle(panel_name: StringName) -> void:
 func open(panel_name: StringName) -> void:
 	if not _panels.has(panel_name):
 		push_warning("[UI] Unknown panel: %s" % panel_name)
+		return
+	if WindowController.is_compact():
+		panel_en_compania.emit(panel_name)
 		return
 	close_active()
 	var p: Control = _panels[panel_name]
