@@ -67,6 +67,9 @@ func _ready() -> void:
 	progress_bar.value = 0.0
 	# ResourceLoader threaded: Godot resuelve deps en un worker thread interno.
 	# CACHE_MODE_REUSE evita duplicar assets si ya están en el ResourceLoader cache.
+	if args.has("--menu"):
+		get_tree().change_scene_to_file.call_deferred("res://scenes/ui/main_menu.tscn")
+		return
 	var err: int = ResourceLoader.load_threaded_request(MAIN_GAME_PATH, "PackedScene", true, ResourceLoader.CACHE_MODE_REUSE)
 	if err != OK:
 		push_error("[BootLoader] load_threaded_request failed: %s" % err)

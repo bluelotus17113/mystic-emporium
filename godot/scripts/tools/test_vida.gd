@@ -20,6 +20,8 @@ func _ready() -> void:
 	await _puerta()
 	await _pesca()
 	_isla()
+	await _expediciones()
+	await _cosecha()
 	await _villa()
 	await _tejado()
 	_recetas()
@@ -241,6 +243,52 @@ func _isla() -> void:
 			_ok("a_tierra en el nivel %d" % n, false)
 
 
+## Expediciones de punta a punta, guardado por medio, y los ocho hallazgos.
+func _expediciones() -> void:
+	var antes: Dictionary = IslaManager.get_save_state().duplicate(true)
+	IslaManager.load_save_state({})
+	var w: WorkerBase = IslaManager.libres()[0]
+	var casa: Vector2 = w._home_position
+	_ok("sale de expedición", IslaManager.enviar(w, &"snow", 0) and IslaManager.en(&"snow") == w)
+	_ok("uno por bioma y uno por ayudante", not IslaManager.enviar(IslaManager.libres()[0], &"snow", 0)
+			and not IslaManager.enviar(w, &"forest", 0))
+	await get_tree().create_timer(2.0).timeout
+	_ok("echa a andar", w.global_position.distance_to(casa) > 60.0 or w.velocity.length() > 1.0, w.global_position.distance_to(casa))
+	var json: Dictionary = JSON.parse_string(JSON.stringify(w.get_save_dict()))
+	w.expedicion = {}
+	w.apply_save_dict(json)
+	_ok("el viaje sobrevive al guardado", IslaManager.en(&"snow") == w and ShopManager._donde(w) == w._home_position)
+	var flor: ItemData = IslaManager.item_de(&"snow")
+	var tenia: int = InventoryManager.get_item_count(flor) + int(IslaManager.apartado.get(flor.id, 0))
+	w.expedicion.fin = Time.get_unix_time_from_system() - 200.0
+	await get_tree().create_timer(0.3).timeout
+	var trajo: int = InventoryManager.get_item_count(flor) + int(IslaManager.apartado.get(flor.id, 0)) - tenia
+	_ok("vuelve y trae", w.expedicion.is_empty() and trajo >= 3 and IslaManager.cuaderno.size() == 1, trajo)
+	# Mochila llena: se aparta y entra cuando hay sitio.
+	var tope: int = InventoryManager.max_capacity
+	InventoryManager.max_capacity = InventoryManager.get_total_count()
+	IslaManager.apartado[flor.id] = 5
+	IslaManager.repartir()
+	_ok("con la mochila llena no se pierde", IslaManager.apartado.get(flor.id, 0) == 5)
+	InventoryManager.max_capacity = tope + 500
+	IslaManager.repartir()
+	_ok("y entra al haber sitio", not IslaManager.apartado.has(flor.id))
+	var sitios: Hallazgos = get_tree().get_first_node_in_group("hallazgos")
+	var mal: Array = []
+	for h in IslaManager.HALLAZGOS:
+		var p: Vector2 = Hallazgos.sitio(h)
+		if not Isla.firme(p) or Isla.bioma(p) != String(h.bioma) or sitios.bajo(p + Vector2(0, -16)) != h.id \
+				or (h.receta != &"" and RecipeManager.find_recipe_by_id(h.receta) == null):
+			mal.append([h.id, Isla.bioma(p), char(Isla.letra(p))])
+	_ok("los hallazgos están donde dicen", mal.is_empty(), mal)
+	var monedas: int = InventoryManager.arcane_coins
+	sitios.tocar(&"ruinas")
+	sitios.tocar(&"ruinas")
+	_ok("un hallazgo se cobra una vez", InventoryManager.arcane_coins == monedas + 600 and IslaManager.hallados.size() == 1)
+	_ok("y enseña su receta", RecipeManager.is_unlocked(RecipeManager.find_recipe_by_id(&"craft_reloj_sol")))
+	IslaManager.load_save_state(antes)
+
+
 func _pesca() -> void:
 	var maga: ProtagonistAI = get_tree().get_first_node_in_group("protagonist")
 	var pesca: Pesca = get_tree().get_first_node_in_group("pesca")
@@ -348,6 +396,8 @@ func _recetas() -> void:
 		var i: ItemData = ResourceManager.get_item_for_type(t)
 		if i != null:
 			hay[i.id] = true
+	for b in IslaManager.BIOMAS:
+		hay[IslaManager.BIOMAS[b].item] = true
 	var cambia: bool = true
 	while cambia:
 		cambia = false
@@ -612,3 +662,33 @@ func _reacciones() -> void:
 	_ok("la fiesta se acaba", villa._fiesta <= 0.0)
 	VillaManager.load_save_state({})
 	CalendarManager._hora_forzada = hora
+
+
+## Recoger con un clic, sin dejar restos.
+func _cosecha() -> void:
+	var g: ResourceGenerator = null
+	for x in get_tree().get_nodes_in_group("generators"):
+		if x._current_node != null and is_instance_valid(x._current_node) and x._current_node.is_available() \
+				and x.item_data != null and x.min_natural_level <= ZoneExpansionManager.natural_level:
+			g = x
+			break
+	_ok("hay una parcela madura", g != null)
+	if g == null:
+		return
+	var tope: int = InventoryManager.max_capacity
+	InventoryManager.max_capacity = InventoryManager.get_total_count() + 100
+	var habia: int = InventoryManager.get_item_count(g.item_data)
+	var nodo: Node = g._current_node
+	_ok("un clic la recoge", g.cosechar() and InventoryManager.get_item_count(g.item_data) == habia + g.yield_per_node)
+	_ok("y otro clic ya no", not g.cosechar())
+	g.clicked.emit(g)
+	_ok("y abre su ficha", UIManager.get_active_panel_name() == &"generator")
+	UIManager.close_active()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_ok("lo recogido no se queda escondido", not is_instance_valid(nodo))
+	InventoryManager.max_capacity = tope
+	Contratos._renovar()
+	var ofrece: Array = Contratos.candidatos_crudos().map(func(c): return int(c.type))
+	var sin: Array = Contratos.PRIMERO.filter(func(t): return Contratos._contar_activos(t) == 0)
+	_ok("la bolsa trae los oficios que faltan", sin.slice(0, 3).all(func(t): return t in ofrece), ofrece)

@@ -1,4 +1,4 @@
-extends Control
+extends PanelContainer
 ## Panel del árbol de mejoras del local. Construido por código; se auto-registra
 ## en UIManager como &"upgrades" y lo abre el botón del HUD. Lista los nodos de
 ## EmporiumUpgradeManager con nivel, efecto, coste y botón de compra.
@@ -11,36 +11,13 @@ var _rows: Dictionary = {}   # id -> {"buy": Button, "cost": Label}
 
 func _ready() -> void:
 	UIManager.register_panel(PANEL_NAME, self)
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)  # ocupa TODO el viewport
-	mouse_filter = Control.MOUSE_FILTER_STOP
-	# Clic en el fondo (fuera del panel) → cerrar.
-	gui_input.connect(func(ev: InputEvent):
-		if ev is InputEventMouseButton and ev.pressed:
-			UIManager.close_active())
-
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(470, 0)
-	panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	# Centrado explícito (anclas al centro + crecer en ambas direcciones): robusto
-	# frente a la animación de apertura de UIManager.
-	panel.anchor_left = 0.5
-	panel.anchor_top = 0.5
-	panel.anchor_right = 0.5
-	panel.anchor_bottom = 0.5
-	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.16, 0.12, 0.20, 0.98)
-	sb.border_color = Color(0.55, 0.42, 0.68, 0.9)
-	sb.set_border_width_all(3)
-	UIPalette.pixelar(sb)
-	sb.set_content_margin_all(14)
-	panel.add_theme_stylebox_override(&"panel", sb)
-	add_child(panel)
+	custom_minimum_size = Vector2(560, 0)
+	set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
+	add_theme_stylebox_override(&"panel", UIPalette.marco("panel", 18.0, 14.0))
 
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override(&"separation", 8)
-	panel.add_child(vb)
+	add_child(vb)
 
 	var title := Label.new()
 	title.text = "🏪 Mejoras del Local"
@@ -49,14 +26,14 @@ func _ready() -> void:
 	vb.add_child(title)
 	var subtitle := Label.new()
 	subtitle.text = "Bonificaciones permanentes para tu Emporium"
-	subtitle.add_theme_font_size_override(&"font_size", 12)
+	subtitle.add_theme_font_size_override(&"font_size", 15)
 	subtitle.modulate = Color(1, 1, 1, 0.7)
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(subtitle)
 	vb.add_child(HSeparator.new())
 
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 420)
+	scroll.custom_minimum_size = Vector2(0, 460)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	vb.add_child(scroll)
 	_rows_box = VBoxContainer.new()
@@ -128,7 +105,7 @@ func _fila_patio() -> Control:
 	info.add_child(head)
 	var desc := Label.new()
 	desc.text = "Más terreno para huertos, generadores y torretas."
-	desc.add_theme_font_size_override(&"font_size", 12)
+	desc.add_theme_font_size_override(&"font_size", 15)
 	desc.modulate = Color(1, 1, 1, 0.78)
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.custom_minimum_size = Vector2(230, 0)
@@ -139,7 +116,7 @@ func _fila_patio() -> Control:
 	right.alignment = BoxContainer.ALIGNMENT_CENTER
 	hb.add_child(right)
 	var cost_lbl := Label.new()
-	cost_lbl.add_theme_font_size_override(&"font_size", 13)
+	cost_lbl.add_theme_font_size_override(&"font_size", 15)
 	cost_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	right.add_child(cost_lbl)
 	var buy := Button.new()
@@ -204,7 +181,7 @@ func _make_row(u: Dictionary) -> Control:
 	info.add_child(head)
 	var desc := Label.new()
 	desc.text = String(u["desc"])
-	desc.add_theme_font_size_override(&"font_size", 12)
+	desc.add_theme_font_size_override(&"font_size", 15)
 	desc.modulate = Color(1, 1, 1, 0.78)
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.custom_minimum_size = Vector2(230, 0)
@@ -213,7 +190,7 @@ func _make_row(u: Dictionary) -> Control:
 		var req := Label.new()
 		var req_def: Dictionary = EmporiumUpgradeManager._def(u["req"])
 		req.text = "Requiere: %s" % String(req_def.get("name", "—"))
-		req.add_theme_font_size_override(&"font_size", 11)
+		req.add_theme_font_size_override(&"font_size", 15)
 		req.modulate = Color(1.0, 0.7, 0.5, 0.9)
 		info.add_child(req)
 
@@ -222,7 +199,7 @@ func _make_row(u: Dictionary) -> Control:
 	right.alignment = BoxContainer.ALIGNMENT_CENTER
 	hb.add_child(right)
 	var cost_lbl := Label.new()
-	cost_lbl.add_theme_font_size_override(&"font_size", 13)
+	cost_lbl.add_theme_font_size_override(&"font_size", 15)
 	cost_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	right.add_child(cost_lbl)
 	var buy := Button.new()

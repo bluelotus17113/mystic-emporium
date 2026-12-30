@@ -409,6 +409,8 @@ func _can_craft_now(item: ItemData, depth: int = 0) -> bool:
 	# muchos de los que se fabrican vienen marcados como PRIMARY.
 	if Guia.hay_fuente(item):
 		return true
+	if IslaManager.bioma_de(item) != &"":
+		return InventoryManager.get_item_count(item) > 0 or not IslaManager._gente().is_empty()
 	if depth > 6:
 		return false
 	for r in RecipeManager.get_unlocked_recipes():

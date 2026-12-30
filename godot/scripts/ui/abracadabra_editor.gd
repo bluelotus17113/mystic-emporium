@@ -209,7 +209,7 @@ func _build_ui() -> void:
 	clear_btn.pressed.connect(func(): _clear_canvas())
 	side.add_child(clear_btn)
 	_create_btn = Button.new()
-	_create_btn.add_theme_font_size_override(&"font_size", 18)
+	_create_btn.add_theme_font_size_override(&"font_size", 20)
 	_create_btn.custom_minimum_size = Vector2(0, 52)
 	_create_btn.pressed.connect(_on_create)
 	side.add_child(_create_btn)

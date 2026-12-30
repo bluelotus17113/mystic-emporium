@@ -32,7 +32,7 @@ func _build_card(oid: StringName) -> Control:
 	var available: bool = WardrobeManager.is_available(oid)
 	var current: bool = WardrobeManager.current_outfit == oid
 	var btn := Button.new()
-	btn.custom_minimum_size = Vector2(120, 130)
+	btn.custom_minimum_size = Vector2(126, 160)
 	btn.disabled = not available
 	btn.tooltip_text = WardrobeManager.OUTFITS[oid] if available else "Aún no disponible"
 	# Igual que en el álbum: la ficha era crema y el texto de dentro no lleva
@@ -76,15 +76,15 @@ func _build_card(oid: StringName) -> Control:
 	lbl.text = WardrobeManager.OUTFITS[oid] if available else "???"
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lbl.add_theme_font_size_override(&"font_size", 11)
+	lbl.add_theme_font_size_override(&"font_size", 15)
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(lbl)
 	if current:
 		var mark := Label.new()
 		mark.text = "✔ puesto"
 		mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		mark.add_theme_font_size_override(&"font_size", 10)
-		mark.modulate = Color(0.55, 0.40, 0.08, 1)
+		mark.add_theme_font_size_override(&"font_size", 15)
+		mark.modulate = UIPalette.GOLD
 		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		vb.add_child(mark)
 	return btn

@@ -22,8 +22,8 @@ const NATURAL_LEVELS: Array = [
 	{"width": 3150.0, "height": 1760.0, "cost": 10000,  "label": "Fronda"},
 	{"width": 3600.0, "height": 2050.0, "cost": 25000,  "label": "Selva"},
 	{"width": 4000.0, "height": 2400.0, "cost": 60000, "label": "Bosque Ancestral"},
-	{"width": 4900.0, "height": 3100.0, "cost": 120000, "label": "Faldas de la Montaña"},
-	{"width": 5760.0, "height": 3840.0, "cost": 220000, "label": "Isla Entera"},
+	{"width": 4900.0, "height": 3100.0, "cost": 90000, "label": "Faldas de la Montaña"},
+	{"width": 5760.0, "height": 3840.0, "cost": 150000, "label": "Isla Entera"},
 ]
 
 

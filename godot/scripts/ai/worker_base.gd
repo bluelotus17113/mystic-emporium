@@ -81,6 +81,11 @@ var _breath_cd: float = 0.0
 ## lleva recolección, energía, descanso, sueño, siestas, combate, guardado y menú.
 var _vida: VidaSocial = null
 
+## De viaje por la isla: {bioma, viaje, ini, fin, x, y}; vacío si no. Los plazos son
+## tiempo real; caminar es solo para verlo.
+var expedicion: Dictionary = {}
+var _paseo: float = 0.0
+
 var state: GameEnums.WorkerState = GameEnums.WorkerState.IDLE
 var target: Node2D = null
 var _action_timer: float = 0.0
@@ -298,6 +303,7 @@ func get_save_dict() -> Dictionary:
 		# línea el identificador se regenera en cada carga y TODAS las amistades se
 		# pierden en silencio: nadie recuerda a nadie y no salta ningún error.
 		"social": _vida.get_save_state() if _vida != null else {},
+		"expedicion": expedicion,
 	}
 
 
@@ -316,6 +322,10 @@ func apply_save_dict(d: Dictionary) -> void:
 			Residencia.asignar(self, Vector2i(cx, cy))
 	if d.has("social") and _vida != null:
 		_vida.load_save_state(d["social"])
+	var e: Dictionary = d.get("expedicion", {})
+	if IslaManager.BIOMAS.has(StringName(e.get("bioma", ""))):
+		e.bioma = StringName(e.bioma)
+		expedicion = e
 	if d.has("trait"):
 		wtrait = int(d["trait"])
 		_apply_trait_behavior()
@@ -334,7 +344,7 @@ func _make_mood_bubble() -> Label:
 	l.z_index = 20
 	l.position = Vector2(6, -46)
 	l.modulate.a = 0.0
-	l.add_theme_font_size_override(&"font_size", 15)
+	l.add_theme_font_size_override(&"font_size", 17)
 	add_child(l)
 	return l
 
@@ -582,6 +592,8 @@ func ciclar_especialidad() -> void:
 
 
 func _state_label() -> String:
+	if not expedicion.is_empty():
+		return "De expedición: %s" % IslaManager.BIOMAS[expedicion.bioma].nombre
 	if _sleeping:
 		return "😴 Durmiendo"
 	if _resting:
@@ -648,6 +660,11 @@ func _physics_process(delta: float) -> void:
 	if SiegeManager.is_active() and _siege_combat(delta):
 		_update_anim(delta)
 		return
+	if not expedicion.is_empty():
+		_tick_expedicion(delta)
+		_update_anim(delta)
+		_pasos(delta)
+		return
 	# 1.5) SIESTA — el dormilón se queda frito donde esté. Va aquí, justo bajo el
 	#      asedio: un ogro le despierta, pero una charla no. Es lo que hace que la
 	#      siesta se lea como sueño y no como una pausa más.
@@ -669,6 +686,11 @@ func _physics_process(delta: float) -> void:
 		GameEnums.WorkerState.IDLE:
 			_on_idle(delta)
 		GameEnums.WorkerState.FETCHING:
+			# Recogido a mano o demolido mientras iba: ya no existe.
+			if not is_instance_valid(target):
+				_release_target()
+				_change_state(GameEnums.WorkerState.IDLE)
+				return
 			_move_to(target, delta)
 			# Anti-atasco: encajado contra una colisión cerca del objetivo → llegó.
 			if global_position.distance_to(_last_pos) < 1.2 * delta * 60.0 * 0.02 + 0.8:
@@ -708,6 +730,52 @@ func _physics_process(delta: float) -> void:
 	_maybe_breath(delta)
 	_maybe_sleep(delta)
 	_update_energy(delta)
+	_pasos(delta)
+
+
+func salir_de_expedicion(datos: Dictionary) -> void:
+	if _inside:
+		_exit_house()
+	_resting = false
+	_sleeping = false
+	_napping = false
+	_rest_house = null
+	_rest_target = null
+	_release_target()
+	_change_state(GameEnums.WorkerState.IDLE)
+	expedicion = datos
+	_paseo = 0.0
+	_puff_mood("♪")
+
+
+func _tick_expedicion(delta: float) -> void:
+	var pasado: float = Time.get_unix_time_from_system() - float(expedicion.fin)
+	var cerca: bool = global_position.distance_to(_home_position) < 40.0
+	if pasado >= 0.0 and (cerca or pasado > 90.0):
+		if not cerca:
+			global_position = _home_position
+		var hecha: Dictionary = expedicion
+		expedicion = {}
+		velocity = Vector2.ZERO
+		_puff_mood("★")
+		IslaManager.volver(self, hecha)
+		return
+	var meta := _home_position if pasado >= 0.0 else Vector2(expedicion.x, expedicion.y)
+	if global_position.distance_to(meta) > 14.0:
+		_drive_to(meta, move_speed * 1.5, delta)
+		return
+	velocity = Vector2.ZERO
+	_paseo -= delta
+	if _paseo <= 0.0:   # curiosea por los alrededores
+		_paseo = randf_range(4.0, 9.0)
+		_puff_mood(["♪", "…", "★"].pick_random())
+		var otro: Vector2 = Isla.a_tierra(meta + Vector2.from_angle(randf() * TAU) * randf_range(50.0, 130.0))
+		if Isla.bioma(otro) == String(expedicion.bioma):
+			expedicion.x = otro.x
+			expedicion.y = otro.y
+
+
+func _pasos(delta: float) -> void:
 	# pasos suaves + polvo (solo si el worker está en la zona visible)
 	if visible and velocity.length_squared() > 4.0:
 		_step_accum -= delta

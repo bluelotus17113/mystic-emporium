@@ -28,6 +28,7 @@ var _current_index: int = 1  ## arranca en Taller (centro)
 var _tween: Tween = null
 var _is_panning: bool = false
 var follow_protagonist: bool = false
+var _cerca: float = 2.1
 var follow_target: Node2D = null  ## nodo a seguir (protagonista o worker)
 var _zone_center: Vector2 = Vector2.ZERO
 var _zone_half_size: Vector2 = Vector2.ZERO
@@ -95,16 +96,17 @@ func toggle_follow() -> void:
 
 
 ## Sigue a cualquier nodo con zoom cercano (workers, protagonista, gato…).
-func follow_node(node: Node2D) -> void:
+func follow_node(node: Node2D, cerca: float = 2.1) -> void:
 	if node == null:
 		return
+	_cerca = cerca
 	exterior = false
 	follow_target = node
 	follow_protagonist = true
 	if _tween != null and _tween.is_valid():
 		_tween.kill()
 	_tween = create_tween()
-	_tween.tween_property(self, "zoom", Vector2(2.1, 2.1), 0.4) \
+	_tween.tween_property(self, "zoom", Vector2(cerca, cerca), 0.4) \
 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
@@ -158,7 +160,7 @@ func _seguir_de_zona() -> void:
 		return
 	_saltar_a(0 if fuera else 1, true)
 	position = follow_target.global_position + Vector2(0, -16)
-	follow_node(follow_target)
+	follow_node(follow_target, _cerca)
 
 
 func _clamp_to_zone_bounds() -> void:

@@ -203,8 +203,8 @@ const ZONE_COLOR: Dictionary = {
 	GameEnums.ZoneType.RECEPTION: Color(0.65, 0.40, 0.85),
 }
 
-const TILE_SIZE: Vector2 = Vector2(138, 116)
-const GRID_COLUMNS: int = 9
+const TILE_SIZE: Vector2 = Vector2(164, 148)
+const GRID_COLUMNS: int = 7
 
 @onready var func_grid: GridContainer = $"Margin/HBox/Main/Tabs/🔨 Funcional/Grid"
 @onready var deco_grid: GridContainer = $"Margin/HBox/Main/Tabs/✨ Decoración/DecoScroll/Grid"
@@ -263,8 +263,8 @@ func _ready() -> void:
 
 func _build_hotkey_hint() -> void:
 	var hint := Label.new()
-	hint.text = "⌨ B abrir/cerrar · Click izq colocar · Click der / Esc cancelar · R rotar · Tab cambiar pestaña"
-	hint.add_theme_font_size_override(&"font_size", 10)
+	hint.text = "Clic para colocar, clic derecho para soltarlo, R para girar. Cada sala tiene lo suyo: cambia de sala y verás otras cosas."
+	hint.add_theme_font_size_override(&"font_size", 20)
 	hint.modulate = Color(0.7, 0.72, 0.8, 1)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -296,7 +296,7 @@ func _build_deco_filters() -> void:
 		btn.text = cat.label
 		btn.toggle_mode = true
 		btn.button_pressed = (cat.id == _deco_filter)
-		btn.add_theme_font_size_override(&"font_size", 12)
+		btn.add_theme_font_size_override(&"font_size", 20)
 		btn.pressed.connect(_on_filter_pressed.bind(cat.id))
 		deco_filters.add_child(btn)
 		_filter_buttons[cat.id] = btn
@@ -363,12 +363,20 @@ func _rebuild() -> void:
 	var active_zone: GameEnums.ZoneType = _get_active_zone()
 	var has_func: bool = false
 	var has_deco: bool = false
+	var pedido: StringName = TutorialManager.pide_construir()
+	if pedido != &"":   # en el tutorial, solo lo que toca
+		unlocked = unlocked.filter(func(b): return b.id == pedido)
+		tabs.current_tab = 0
 	for b in unlocked:
 		# Filtrado por zona: si el buildable tiene allowed_zone específica y no coincide
 		# con la zona activa de la cámara, lo ocultamos. NONE = universal (siempre visible).
 		if active_zone != GameEnums.ZoneType.NONE and b.allowed_zone != GameEnums.ZoneType.NONE and b.allowed_zone != active_zone:
 			continue
 		var tile: Dictionary = _build_tile(b)
+		if b.id == pedido:
+			var oro := UIPalette.marco("chip_hover")
+			oro.modulate_color = Color(1.25, 1.1, 0.7)
+			tile.btn.add_theme_stylebox_override(&"normal", oro)
 		if b.is_decorative:
 			if _deco_filter != &"" and b.decoration_category != _deco_filter:
 				tile.btn.queue_free()
@@ -440,7 +448,7 @@ func _build_tile(b: BuildableData) -> Dictionary:
 
 	# Icono pixel art
 	var icon_rect := TextureRect.new()
-	icon_rect.custom_minimum_size = Vector2(44, 44)
+	icon_rect.custom_minimum_size = Vector2(64, 64)
 	icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -459,28 +467,21 @@ func _build_tile(b: BuildableData) -> Dictionary:
 	name_lbl.text = b.display_name
 	name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	name_lbl.add_theme_font_size_override(&"font_size", 12)
+	name_lbl.add_theme_font_size_override(&"font_size", 20)
 	name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(name_lbl)
 
 	var cost_lbl := Label.new()
 	cost_lbl.text = "%s ⚜" % NumFormat.short(b.cost)
 	cost_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cost_lbl.add_theme_font_size_override(&"font_size", 13)
+	cost_lbl.add_theme_font_size_override(&"font_size", 20)
 	if InventoryManager.arcane_coins < b.cost:
-		cost_lbl.modulate = Color(0.78, 0.22, 0.16, 1)
+		cost_lbl.modulate = UIPalette.BAD
 	else:
-		cost_lbl.modulate = Color(0.55, 0.40, 0.08, 1)
+		cost_lbl.modulate = UIPalette.GOLD
 	cost_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(cost_lbl)
 
-	var zone_lbl := Label.new()
-	zone_lbl.text = _zone_name(b.allowed_zone)
-	zone_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	zone_lbl.add_theme_font_size_override(&"font_size", 10)
-	zone_lbl.modulate = color.darkened(0.25)
-	zone_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vb.add_child(zone_lbl)
 	btn.mouse_entered.connect(_tile_hover.bind(btn, true))
 	btn.mouse_exited.connect(_tile_hover.bind(btn, false))
 	btn.resized.connect(func(): btn.pivot_offset = btn.size * 0.5)
@@ -508,11 +509,3 @@ func _tile_hover(btn: Button, entering: bool) -> void:
 
 func _on_tile_pressed(b: BuildableData) -> void:
 	BuildManager.enter_build_mode(b)
-
-
-func _zone_name(z: GameEnums.ZoneType) -> String:
-	match z:
-		GameEnums.ZoneType.NATURE: return "🌳 Natural"
-		GameEnums.ZoneType.WORKSHOP: return "🔨 Taller"
-		GameEnums.ZoneType.RECEPTION: return "🏛 Recepción"
-		_: return "✦ Cualquier zona"

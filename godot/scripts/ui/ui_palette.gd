@@ -73,6 +73,14 @@ const PIXEL: FontFile = preload("res://fonts/EmporioPixel.ttf")
 const CUERPO_PIXEL: int = 30
 
 
+## Los emojis del juego los pinta esta fuente, con los glifos de la interfaz
+## (tools/ui/simbolos.py). Va de reserva en las otras dos; sin ella los pondría el
+## sistema operativo, a su estilo.
+static func enchufar_simbolos() -> void:
+	for f in [PIXEL, load("res://fonts/CozyUI.otf")]:
+		f.fallbacks = [load("res://fonts/EmporioSimbolos.ttf")]
+
+
 static func fuente(c: Control, veces: int = 1) -> void:
 	c.add_theme_font_override(&"font", PIXEL)
 	c.add_theme_font_size_override(&"font_size", CUERPO_PIXEL * veces)

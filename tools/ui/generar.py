@@ -108,6 +108,7 @@ GLIFOS = {
     "tab_album": "WWWWWWWWWW|WBBBBBBYYW|WBBBBBBYYW|WBBBBBBBBW|WBBVBBBBBW|WBVVVBBVBW|WVVVVVVVVW|WvvvvvvvvW|WWWWWWWWWW|wwwwwwwwww",
     "tab_wardrobe": ".AAA..AAA.|AAAAYYAAAA|AAAAAAAAAA|AA.AAAA.AA|...AAAA...|...GGGG...|..AAAAAA..|..AAAAAA..|.AAAAAAAA.|.aaaaaaaa.",
     "tab_villa": "....RR....|...RRRR.SS|..RRRRRRSS|.RRRRRRRRS|RRRRRRRRRR|.CCCCCCCC.|.CBBCCMMC.|.CBBCCMMC.|.CCCCCMMC.|.cccccmmc.",
+    "tab_isla": "...WW.....|..WWWW.WW.|.VVVVVVWWV|VVVVVVVVVV|GGGGGGGGYY|GGGGGGGYYY|.GGGGGGYY.|BB.GGYY.BB|.BBB..BBB.|...BBBB...",
     "candado": "...WWWW...|..WW..WW..|..W....W..|..W....W..|.GGGGGGGG.|.GGGKKGGg.|.GGGKKGGg.|.GGGGKGGg.|.GGGGGGGg.|.gggggggg.",
     "mezcla": "...WWWW...|....WW....|....WW....|...W..W...|...W..W...|..W.V..W..|.WVVVVVVW.|.WVVYVVVW.|.WvvvvvvW.|..wwwwww..",
     "objetivo": ".G........|.GRRRR....|.GRRRRRRR.|.GRRWRRRR.|.GRRRRRRR.|.GrrrrRRR.|.G...rrrr.|.G........|.G........|GGG.......",
@@ -254,4 +255,6 @@ if __name__ == "__main__":
     for n, t in (GLIFOS | CASILLAS | ESTACIONES).items():
         guarda(glifo(t), UI / (f"{n}.png" if n.startswith("res_") else f"glyph/{n}.png"))
     grandes(); fuente()
+    from simbolos import simbolos
+    simbolos()
     print(f"{len(MARCOS)} marcos, {len(GLIFOS | CASILLAS | ESTACIONES)} glifos, 5 iconos y la fuente")

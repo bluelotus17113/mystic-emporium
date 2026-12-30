@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="OrderData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/order_data.gd" id="1"]
+[ext_resource type="Resource" path="res://data/items/pan_bellota.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"ord_pan_bellota"
+display_name = "Merienda para la escuela"
+requested_item = ExtResource("2")
+requested_quantity = 2
+coin_reward = 358
+reputation_reward = 2
+time_limit = 0.0
+tier = 2
+min_reputation = 15

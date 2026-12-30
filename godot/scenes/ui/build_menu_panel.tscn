@@ -57,7 +57,7 @@ texture_filter = 1
 layout_mode = 2
 text = "Herramientas"
 horizontal_alignment = 1
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 20
 
 [node name="SideSep" type="HSeparator" parent="Margin/HBox/Sidebar/SideMargin/SideVBox"]
 layout_mode = 2

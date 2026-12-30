@@ -71,7 +71,7 @@ modulate = Color(1, 0.95, 0.8, 1)
 layout_mode = 2
 text = "Has forjado la Estrella del Emporio."
 horizontal_alignment = 1
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 20
 modulate = Color(0.85, 0.85, 0.95, 1)
 
 [node name="Divider" type="ColorRect" parent="Panel/Margin/VBox"]
@@ -86,11 +86,11 @@ text = "Tu Emporio Místico ha alcanzado la maestría legendaria. Los duendes ca
 Puedes seguir jugando, prestigiar para reiniciar con bonus permanentes, o simplemente decorar tu tienda perfecta."
 horizontal_alignment = 1
 autowrap_mode = 2
-theme_override_font_sizes/font_size = 13
+theme_override_font_sizes/font_size = 20
 modulate = Color(0.95, 0.92, 0.85, 1)
 
 [node name="CloseButton" type="Button" parent="Panel/Margin/VBox"]
 layout_mode = 2
 size_flags_horizontal = 4
 text = "✦  Continuar  ✦"
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 20

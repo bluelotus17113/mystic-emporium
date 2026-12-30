@@ -17,20 +17,11 @@ var _upgrade_pressed_handler: Callable = Callable()
 var _auto_button: Button = null
 var _auto_pressed_handler: Callable = Callable()
 
-# ponytail: en companion mode el panel se posiciona junto a MenuColumn (igual que
-# los tiles), no sobre DeliverPanel. Guardamos el layout normal para restaurar al salir.
-var _saved_anchors: Vector4 = Vector4.ZERO
-var _saved_offsets: Vector4 = Vector4.ZERO
-var _saved_min_size: Vector2 = Vector2.ZERO
-var _layout_saved: bool = false
-
 
 func _ready() -> void:
 	UIManager.register_panel(PANEL_NAME, self)
 	close_button.pressed.connect(UIManager.close_active)
 	WorkstationManager.workstation_clicked.connect(_on_workstation_clicked)
-	WindowController.mode_changed.connect(_on_mode_changed)
-	_on_mode_changed(WindowController.is_compact())
 	_build_auto_button()
 	_toque = ToqueMagico.new()
 	craft_box.get_parent().add_child(_toque)
@@ -81,48 +72,14 @@ func _ver_mesa(si: bool) -> void:
 func _build_auto_button() -> void:
 	_auto_button = Button.new()
 	_auto_button.custom_minimum_size = Vector2(120, 32)
-	_auto_button.add_theme_font_size_override(&"font_size", 12)
+	_auto_button.add_theme_font_size_override(&"font_size", 17)
 	_auto_button.toggle_mode = true
-	_auto_button.text = "🤖 Auto: ON"
+	_auto_button.text = "🤖 Sola: sí"
 	var header: HBoxContainer = $"Margin/VBox/Header"
 	header.add_child(_auto_button)
 	# Reordenamos para que quede entre UpgradeButton y CloseButton.
 	var close_idx: int = close_button.get_index()
 	header.move_child(_auto_button, close_idx)
-
-
-func _save_layout() -> void:
-	if _layout_saved:
-		return
-	_saved_anchors = Vector4(anchor_left, anchor_top, anchor_right, anchor_bottom)
-	_saved_offsets = Vector4(offset_left, offset_top, offset_right, offset_bottom)
-	_saved_min_size = custom_minimum_size
-	_layout_saved = true
-
-
-func _on_mode_changed(is_compact: bool) -> void:
-	_save_layout()
-	if is_compact:
-		# Anclar al lado derecho de MenuColumn (320px) con altura completa.
-		anchor_left = 0.0
-		anchor_top = 0.0
-		anchor_right = 0.0
-		anchor_bottom = 1.0
-		offset_left = 330.0
-		offset_top = 6.0
-		offset_right = 900.0
-		offset_bottom = -6.0
-		custom_minimum_size = Vector2(560, 0)
-	else:
-		anchor_left = _saved_anchors.x
-		anchor_top = _saved_anchors.y
-		anchor_right = _saved_anchors.z
-		anchor_bottom = _saved_anchors.w
-		offset_left = _saved_offsets.x
-		offset_top = _saved_offsets.y
-		offset_right = _saved_offsets.z
-		offset_bottom = _saved_offsets.w
-		custom_minimum_size = _saved_min_size
 
 
 func _on_workstation_clicked(station: Workstation) -> void:
@@ -192,14 +149,14 @@ func _rebuild() -> void:
 	upgrade_button.pressed.connect(_upgrade_pressed_handler)
 	var maxed: bool = active_station.current_level >= Workstation.MAX_LEVEL
 	upgrade_button.disabled = maxed
-	upgrade_button.text = "MAX" if maxed else "⬆ %d⚜" % active_station.upgrade_cost
+	upgrade_button.text = "Al máximo" if maxed else "⬆ %d⚜" % active_station.upgrade_cost
 	# Auto-craft toggle: refresca texto + reconecta handler con la station activa.
 	if _auto_pressed_handler.is_valid() and _auto_button.pressed.is_connected(_auto_pressed_handler):
 		_auto_button.pressed.disconnect(_auto_pressed_handler)
 	_auto_pressed_handler = Callable(self, "_on_auto_toggled")
 	_auto_button.pressed.connect(_auto_pressed_handler)
 	_auto_button.set_pressed_no_signal(active_station.auto_craft_enabled)
-	_auto_button.text = "🤖 Auto: ON" if active_station.auto_craft_enabled else "⏸ Auto: OFF"
+	_auto_button.text = "🤖 Sola: sí" if active_station.auto_craft_enabled else "⏸ Sola: no"
 	_auto_button.modulate = Color(0.85, 1, 0.85, 1) if active_station.auto_craft_enabled else Color(1, 0.85, 0.85, 1)
 	status_label.text = ""
 	_auto_button.visible = IdleAutomationManager.ganada(&"craft")
@@ -213,7 +170,7 @@ func _on_auto_toggled() -> void:
 	if active_station == null:
 		return
 	active_station.set_auto_craft(_auto_button.button_pressed)
-	_auto_button.text = "🤖 Auto: ON" if active_station.auto_craft_enabled else "⏸ Auto: OFF"
+	_auto_button.text = "🤖 Sola: sí" if active_station.auto_craft_enabled else "⏸ Sola: no"
 	_auto_button.modulate = Color(0.85, 1, 0.85, 1) if active_station.auto_craft_enabled else Color(1, 0.85, 0.85, 1)
 	_populate_recipes()
 

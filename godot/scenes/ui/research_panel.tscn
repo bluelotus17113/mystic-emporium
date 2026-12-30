@@ -50,25 +50,25 @@ alignment = 1
 [node name="L1" type="Label" parent="Margin/VBox/Legend"]
 layout_mode = 2
 text = "✓ Completada"
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 15
 modulate = Color(0.45, 0.95, 0.55, 1)
 
 [node name="L2" type="Label" parent="Margin/VBox/Legend"]
 layout_mode = 2
 text = "⚡ Disponible"
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 15
 modulate = Color(1, 0.92, 0.45, 1)
 
 [node name="L3" type="Label" parent="Margin/VBox/Legend"]
 layout_mode = 2
 text = "🔒 Bloqueada"
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 15
 modulate = Color(0.55, 0.5, 0.65, 1)
 
 [node name="L4" type="Label" parent="Margin/VBox/Legend"]
 layout_mode = 2
 text = "⌛ En curso"
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 15
 modulate = Color(1, 0.65, 1, 1)
 
 [node name="Scroll" type="ScrollContainer" parent="Margin/VBox"]

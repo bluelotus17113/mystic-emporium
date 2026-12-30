@@ -47,7 +47,7 @@ modulate = Color(1, 0.95, 0.85, 1)
 layout_mode = 2
 text = "Día — ·  — ⚜ ·  — ★"
 horizontal_alignment = 1
-theme_override_font_sizes/font_size = 11
+theme_override_font_sizes/font_size = 17
 modulate = Color(0.7, 0.7, 0.85, 1)
 
 [node name="Spacer1" type="Control" parent="Panel/Margin/VBox"]
@@ -72,7 +72,7 @@ text = "⚙ Ajustes"
 [node name="CompanionButton" type="Button" parent="Panel/Margin/VBox"]
 custom_minimum_size = Vector2(280, 38)
 layout_mode = 2
-text = "🖥 Modo Compañero (F12)"
+text = "🖥 Modo compacto (F12)"
 
 [node name="MenuButton" type="Button" parent="Panel/Margin/VBox"]
 custom_minimum_size = Vector2(280, 38)
@@ -87,5 +87,5 @@ layout_mode = 2
 custom_minimum_size = Vector2(280, 30)
 layout_mode = 2
 text = "Cerrar app"
-theme_override_font_sizes/font_size = 11
+theme_override_font_sizes/font_size = 17
 modulate = Color(0.6, 0.55, 0.7, 1)

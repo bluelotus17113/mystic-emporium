@@ -48,6 +48,8 @@ func toggle() -> void:
 func pause() -> void:
 	_refresh_run_info()
 	show()
+	panel.pivot_offset = panel.size * 0.5
+	panel.scale = Vector2.ONE * 1.25
 	get_tree().paused = true
 
 
@@ -58,7 +60,7 @@ func resume() -> void:
 
 func _on_save() -> void:
 	SaveManager.save_game()
-	NotificationManager.post("Partida guardada en slot %d" % SaveManager.current_slot, NotificationManager.Kind.SUCCESS)
+	NotificationManager.post("Partida guardada", NotificationManager.Kind.SUCCESS)
 
 
 ## Los dos despausan antes de actuar: el panel de ajustes y el modo compañero
@@ -74,8 +76,8 @@ func _on_companion() -> void:
 
 
 func _on_main_menu() -> void:
-	get_tree().paused = false
-	get_tree().change_scene_to_file("res://scenes/ui/main_menu.tscn")
+	SaveManager.save_game()
+	SaveManager.reiniciar(true)
 
 
 func _on_quit() -> void:

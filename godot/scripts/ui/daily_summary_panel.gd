@@ -8,8 +8,8 @@ extends Control
 const CHECK_INTERVAL: float = 5.0  ## cada cuánto (s reales) comprobamos si toca
 const TRACK: Array = [
 	{"id": "items_collected_total", "icon": "🌿", "label": "Recolectado"},
-	{"id": "items_crafted_total", "icon": "⚗", "label": "Crafteado"},
-	{"id": "orders_completed", "icon": "📦", "label": "Órdenes"},
+	{"id": "items_crafted_total", "icon": "⚗", "label": "Fabricado"},
+	{"id": "orders_completed", "icon": "📦", "label": "Pedidos"},
 	{"id": "coins_earned_total", "icon": "⚜", "label": "Ganado"},
 	{"id": "coins_spent_total", "icon": "🪙", "label": "Gastado"},
 	{"id": "buildings_placed", "icon": "🏗", "label": "Construido"},
@@ -22,7 +22,7 @@ var _rows: VBoxContainer
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	# No bloquea input: es una capa transparente; solo la tarjeta recibe clics.
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	StatsManager.ensure_week_anchor()
@@ -35,6 +35,8 @@ func _build_ui() -> void:
 	_panel.custom_minimum_size = Vector2(300, 0)
 	_panel.set_anchors_and_offsets_preset(
 		Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 16)
+	_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_panel.offset_top = 92   # bajo la barra de arriba
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_panel.hide()
 	add_child(_panel)
@@ -52,7 +54,7 @@ func _build_ui() -> void:
 	vb.add_child(header)
 	_title = Label.new()
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_title.add_theme_font_size_override(&"font_size", 18)
+	_title.add_theme_font_size_override(&"font_size", 20)
 	header.add_child(_title)
 	var close := Button.new()
 	close.text = "✕"
@@ -90,7 +92,7 @@ func _show_summary() -> void:
 			continue
 		any = true
 		var row := Label.new()
-		row.add_theme_font_size_override(&"font_size", 15)
+		row.add_theme_font_size_override(&"font_size", 20)
 		row.text = "%s  %s: %s%d" % [e.icon, e.label, ("+" if diff > 0 else ""), diff]
 		_rows.add_child(row)
 	if not any:

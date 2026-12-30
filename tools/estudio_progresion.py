@@ -10,7 +10,7 @@ con NÚMEROS:
   b) Coste de entrada a cada tier
   c) Ingreso por hora estimado
   d) Veredicto: horas para costear cada tier vs diseño
-  e) Los 3 últimos niveles del Patio
+  e) Los últimos niveles del Patio
 
 NO modifica ningún dato del juego. Solo LEE.
 """
@@ -360,6 +360,8 @@ NATURAL_LEVELS = [
     {"label": "Fronda", "cost": 10000},
     {"label": "Selva", "cost": 25000},
     {"label": "Bosque Ancestral", "cost": 60000},
+    {"label": "Faldas de la Montaña", "cost": 90000},
+    {"label": "Isla Entera", "cost": 150000},
 ]
 
 
@@ -658,23 +660,17 @@ def main():
     print(f"\n  ── DURACIÓN TOTAL ESTIMADA: {total_hours:.1f} horas ──")
 
     # ═══════════════════════════════════════════════════════════════════════════
-    # e) LOS TRES ÚLTIMOS NIVELES DEL PATIO
+    # e) LOS ÚLTIMOS NIVELES DEL PATIO
     # ═══════════════════════════════════════════════════════════════════════════
     print("\n" + "=" * 90)
-    print("  e) ANÁLISIS DE LOS 3 ÚLTIMOS NIVELES DEL PATIO")
+    print("  e) ANÁLISIS DE LOS ÚLTIMOS NIVELES DEL PATIO")
     print("=" * 90)
 
-    # Last 3: levels 5 (Fronda, 4000), 6 (Selva, 9000), 7 (Bosque Ancestral, 20000)
-    # These unlock the new harvestables (levels 5, 6, 7)
-
-    last_three = [
-        (5, NATURAL_LEVELS[5]),
-        (6, NATURAL_LEVELS[6]),
-        (7, NATURAL_LEVELS[7]),
-    ]
+    # Del 5 en adelante: hasta el 7 abren recolectables; los dos últimos, solo terreno.
+    ultimos = list(enumerate(NATURAL_LEVELS))[5:]
 
     # Which generators unlock at each level?
-    for level, ldata in last_three:
+    for level, ldata in ultimos:
         unlocked_gens = [
             (iid, gi) for iid, gi in gen_info.items()
             if gi["min_natural_level"] == level
@@ -689,7 +685,7 @@ def main():
         # Cumulative cost to reach this level
         cum_cost = sum(lvl["cost"] for lvl in NATURAL_LEVELS[: level + 1])
         # Which tier does this level correspond to?
-        # Levels 5-7 are ~tier 4-5
+        # Del 5 en adelante es tier 4-5
         corresponding_tier = 4 if level == 5 else 5
         est_income = tier_income.get(corresponding_tier, 500)
 

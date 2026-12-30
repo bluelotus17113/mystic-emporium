@@ -68,7 +68,7 @@ func _setup_fx() -> void:
 	# Badge de aforo (visible solo cuando hay ocupantes).
 	_badge = Label.new()
 	_badge.position = Vector2(-16, -78)
-	_badge.add_theme_font_size_override(&"font_size", 13)
+	_badge.add_theme_font_size_override(&"font_size", 17)
 	_badge.add_theme_color_override(&"font_color", Color(1, 1, 0.85))
 	_badge.add_theme_color_override(&"font_outline_color", Color(0, 0, 0, 0.85))
 	_badge.add_theme_constant_override(&"outline_size", 4)

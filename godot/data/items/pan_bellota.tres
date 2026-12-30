@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/sprites/items/pan_bellota.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+icon = ExtResource("2")
+id = &"pan_bellota"
+display_name = "Pan de Bellota"
+description = "Pesa como una piedra y sabe a otoño."
+max_stack = 99
+category = 2
+base_value = 112
+tier = 2

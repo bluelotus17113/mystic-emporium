@@ -25,7 +25,6 @@
 [ext_resource type="PackedScene" uid="uid://b5j8r7oam1f1a" path="res://scenes/ui/tooltip.tscn" id="20_tt"]
 [ext_resource type="PackedScene" uid="uid://b5j8r7oam1f10" path="res://scenes/ui/tutorial_overlay.tscn" id="21_to"]
 [ext_resource type="PackedScene" uid="uid://b5j8r7oam1f11" path="res://scenes/ui/settings_panel.tscn" id="22_set"]
-[ext_resource type="PackedScene" uid="uid://b5j8r7oam1a21" path="res://scenes/window/desktop_companion.tscn" id="23_dc"]
 [ext_resource type="PackedScene" uid="uid://b5j8r7oam1a22" path="res://scenes/window/compact_ui.tscn" id="24_cui"]
 [ext_resource type="PackedScene" uid="uid://b5j8r7oam1f12" path="res://scenes/window/pomodoro_widget.tscn" id="25_pw"]
 [ext_resource type="PackedScene" uid="uid://b5j8r7oam1f13" path="res://scenes/window/notes_widget.tscn" id="26_nw"]
@@ -65,7 +64,6 @@ shader = ExtResource("60_villa")
 script = ExtResource("1_boot")
 generator_panel_path = NodePath("UICanvas/GeneratorPanel")
 hud_canvas_path = NodePath("HUD")
-desktop_companion_path = NodePath("DesktopCompanion")
 
 [node name="WorldModulate" type="CanvasModulate" parent="." unique_id=838449711]
 script = ExtResource("32_wmod")
@@ -283,6 +281,4 @@ script = ExtResource("36_hotkey")
 
 [node name="CompactUI" parent="." unique_id=1855769903 instance=ExtResource("24_cui")]
 
-[node name="DesktopCompanion" parent="." unique_id=1196592710 instance=ExtResource("23_dc")]
-visible = false
 position = Vector2(640, 100)

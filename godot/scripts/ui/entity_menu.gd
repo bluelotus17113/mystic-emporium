@@ -47,7 +47,7 @@ func _ready() -> void:
 	_portrait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header.add_child(_portrait)
 	_title = Label.new()
-	_title.add_theme_font_size_override(&"font_size", 14)
+	_title.add_theme_font_size_override(&"font_size", 20)
 	_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_title.custom_minimum_size = Vector2(150, 0)
@@ -132,10 +132,10 @@ func _build_stats() -> void:
 			var head := HBoxContainer.new()
 			var name_lbl := Label.new()
 			name_lbl.text = String(st.get("label", ""))
-			name_lbl.add_theme_font_size_override(&"font_size", 12)
+			name_lbl.add_theme_font_size_override(&"font_size", 20)
 			name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			var val_lbl := Label.new()
-			val_lbl.add_theme_font_size_override(&"font_size", 12)
+			val_lbl.add_theme_font_size_override(&"font_size", 20)
 			head.add_child(name_lbl)
 			head.add_child(val_lbl)
 			row.add_child(head)
@@ -151,7 +151,7 @@ func _build_stats() -> void:
 		else:
 			var lbl := Label.new()
 			lbl.text = "%s: %s" % [String(st.get("label", "")), String(st.get("text", ""))]
-			lbl.add_theme_font_size_override(&"font_size", 12)
+			lbl.add_theme_font_size_override(&"font_size", 20)
 			_stats_box.add_child(lbl)
 			_stat_rows.append({"type": "text", "lbl": lbl})
 
@@ -167,7 +167,7 @@ func _tipo_de(st: Dictionary) -> String:
 ## Línea de texto suelta: cabecera de sección, aviso o nota al pie.
 func _add_line_row(tipo: String) -> void:
 	var lbl := Label.new()
-	lbl.add_theme_font_size_override(&"font_size", 12)
+	lbl.add_theme_font_size_override(&"font_size", 20)
 	var col: Color = UIPalette.TEXT_DIM
 	if tipo == "section":
 		col = UIPalette.GOLD
@@ -193,10 +193,10 @@ func _add_relation_row() -> void:
 	ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	ico.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var nombre := Label.new()
-	nombre.add_theme_font_size_override(&"font_size", 12)
+	nombre.add_theme_font_size_override(&"font_size", 20)
 	nombre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var estado := Label.new()
-	estado.add_theme_font_size_override(&"font_size", 12)
+	estado.add_theme_font_size_override(&"font_size", 20)
 	head.add_child(ico)
 	head.add_child(nombre)
 	head.add_child(estado)

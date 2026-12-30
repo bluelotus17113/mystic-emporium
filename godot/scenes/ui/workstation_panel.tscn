@@ -61,20 +61,20 @@ theme_override_font_sizes/font_size = 22
 [node name="LevelLabel" type="Label" parent="Margin/VBox/Header"]
 layout_mode = 2
 text = "Nv 1"
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 17
 modulate = Color(1, 0.92, 0.45, 1)
 
 [node name="UpgradeButton" type="Button" parent="Margin/VBox/Header"]
 custom_minimum_size = Vector2(112, 32)
 layout_mode = 2
 text = "⬆ 100⚜"
-theme_override_font_sizes/font_size = 13
+theme_override_font_sizes/font_size = 17
 
 [node name="CloseButton" type="Button" parent="Margin/VBox/Header"]
 custom_minimum_size = Vector2(32, 32)
 layout_mode = 2
 text = "✕"
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 17
 
 [node name="CraftProgressBox" type="VBoxContainer" parent="Margin/VBox"]
 layout_mode = 2

@@ -25,7 +25,6 @@ const WORKER_ESPIRITU_PATH: String = "res://scenes/characters/worker_espiritu.ts
 @export var initial_recipes_for_cauldron: Array[RecipeData] = []
 @export var generator_panel_path: NodePath
 @export var hud_canvas_path: NodePath
-@export var desktop_companion_path: NodePath
 
 var _items_catalog: Array[ItemData] = []
 var _recipes_catalog: Array[RecipeData] = []
@@ -91,6 +90,9 @@ func _ready() -> void:
 		var villa_panel: Control = preload("res://scripts/ui/villa_panel.gd").new()
 		villa_panel.name = "VillaPanel"
 		ui_canvas.add_child(villa_panel)
+		var isla_panel: Control = preload("res://scripts/ui/isla_panel.gd").new()
+		isla_panel.name = "IslaPanel"
+		ui_canvas.add_child(isla_panel)
 		AlbumManager.encargo_cerrado.connect(func(quien: StringName, cap: int):
 			Tarjeta.mostrar(ui_canvas, AlbumManager.nombre(quien), [Historias.cierre(quien, cap)]))
 		IdleAutomationManager.ayuda_ganada.connect(func(k: StringName):
@@ -116,6 +118,7 @@ func _ready() -> void:
 	blife.name = "BiomeLife"
 	add_child(blife)
 	add_child(Pesca.new())
+	add_child(Hallazgos.new())
 	# Directo, no diferido: el save reinstancia lo construido al final de este
 	# mismo _ready(), y si las sombras aún no existen esas torretas y estaciones
 	# nacen sin sombra hasta reiniciar.
@@ -185,6 +188,8 @@ func _ready() -> void:
 		SaveManager.load_game(slot)
 	elif SaveManager.has_save():
 		SaveManager.load_game(SaveManager.current_slot)
+	else:
+		TutorialManager.start.call_deferred()
 	_resumen_de_ausencia()
 
 
@@ -548,7 +553,7 @@ func _wire_managers() -> void:
 	if not ShopManager.worker_purchased.is_connected(_on_worker_purchased):
 		ShopManager.worker_purchased.connect(_on_worker_purchased)
 
-	# Wire WindowController main/companion (for compact mode)
+	# Capas que se apartan en modo compacto
 	if hud_canvas_path != NodePath(""):
 		var hud: Node = get_node_or_null(hud_canvas_path)
 		if hud != null:
@@ -556,14 +561,10 @@ func _wire_managers() -> void:
 	# Las demás capas de UI (paneles de clientes, atajos, viñeta) viven en
 	# CanvasLayers aparte; también deben ocultarse en compact mode para que no
 	# se vean por detrás del companion.
-	for canvas_name in ["UICanvas", "HotkeyLegend", "VignetteLayer"]:
+	for canvas_name in ["UICanvas", "HotkeyLegend", "VignetteLayer", "ToastOverlay", "TutorialOverlay"]:
 		var canvas: Node = get_node_or_null(canvas_name)
 		if canvas != null:
 			WindowController.register_main_ui(canvas)
-	if desktop_companion_path != NodePath(""):
-		var companion: Node2D = get_node_or_null(desktop_companion_path) as Node2D
-		if companion != null:
-			WindowController.register_companion(companion)
 
 
 func _wire_scene_objects() -> void:

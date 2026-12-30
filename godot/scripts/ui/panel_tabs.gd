@@ -18,6 +18,7 @@ const GRUPOS: Dictionary = {
 		{"id": &"shop", "icono": "tab_workers", "label": "Ayudantes"},
 		{"id": &"upgrades", "icono": "tab_upgrade", "label": "Mejoras"},
 		{"id": &"villa", "icono": "tab_villa", "label": "Villa"},
+		{"id": &"isla", "icono": "tab_isla", "label": "Isla"},
 	],
 	&"archivo": [
 		{"id": &"recipe_book", "icono": "tab_recipes", "label": "Recetario"},

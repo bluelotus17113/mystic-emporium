@@ -47,6 +47,11 @@ func _ready() -> void:
 		area.input_event.connect(_on_area_input_event)
 		area.mouse_entered.connect(_on_hover_enter)
 		area.mouse_exited.connect(_on_hover_exit)
+	# Aquí y no en el arranque: aquel solo conectaba las que ya estaban en la escena,
+	# y las construidas o cargadas no abrían su ficha.
+	var ficha: Control = UIManager.get_panel(&"generator")
+	if ficha != null:
+		clicked.connect(ficha.on_generator_clicked)
 	ZoneExpansionManager.natural_level_changed.connect(_on_natural_level_changed)
 	_apply_gating(ZoneExpansionManager.natural_level)
 	_build_hover_label()
@@ -65,7 +70,7 @@ func _build_hover_label() -> void:
 	_hover_label.position = Vector2(-60, -70)
 	_hover_label.custom_minimum_size = Vector2(120, 0)
 	_hover_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hover_label.add_theme_font_size_override(&"font_size", 11)
+	_hover_label.add_theme_font_size_override(&"font_size", 17)
 	_hover_label.add_theme_color_override(&"font_color", Color(1, 0.95, 0.7, 1))
 	_hover_label.add_theme_color_override(&"font_outline_color", Color(0, 0, 0, 0.85))
 	_hover_label.add_theme_constant_override(&"outline_size", 4)
@@ -123,7 +128,7 @@ func _refresh_hover_text() -> void:
 	var lines: Array[String] = []
 	lines.append("%s · Nv %d" % [name_txt, current_level])
 	if _current_node != null and is_instance_valid(_current_node) and _current_node.is_available():
-		lines.append("✓ Listo para recolectar")
+		lines.append("✓ Clic para recoger")
 	else:
 		var remaining: float = max(0.0, get_effective_cooldown() - _timer)
 		lines.append("⏱ %.1fs" % remaining)
@@ -168,7 +173,18 @@ func _on_area_input_event(_viewport: Node, event: InputEvent, _shape_idx: int) -
 			or BuildManager.is_copy_active():
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		clicked.emit(self)
+		if not cosechar():
+			clicked.emit(self)
+
+
+## Recogerlo a mano, si está maduro. Si no, el clic abre la ficha de la parcela.
+func cosechar() -> bool:
+	if _current_node == null or not is_instance_valid(_current_node) or not _current_node.is_available() \
+			or min_natural_level > ZoneExpansionManager.natural_level:
+		return false
+	_current_node.collect()
+	_refresh_hover_text()
+	return true
 
 
 func get_effective_cooldown() -> float:

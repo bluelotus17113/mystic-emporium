@@ -609,7 +609,7 @@ func _placement_error(grid_pos: Vector2i) -> String:
 		return "Faltan %d ⚜ (tenés %d)." % [_current_buildable.cost, InventoryManager.arcane_coins]
 	var zone: GameEnums.ZoneType = GridManager.get_zone_type(grid_pos)
 	if zone == GameEnums.ZoneType.NONE:
-		return "Fuera de zona. Construí dentro de Natural, Taller o Recepción."
+		return "Fuera de zona. Construye dentro de Natural, Taller o Recepción."
 	if _current_buildable.allowed_zone != GameEnums.ZoneType.NONE:
 		if zone != _current_buildable.allowed_zone:
 			return "Este edificio solo va en la zona %s." % _zone_name(_current_buildable.allowed_zone)

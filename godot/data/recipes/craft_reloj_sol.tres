@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RecipeData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_data.gd" id="1"]
+[ext_resource type="Resource" path="res://data/items/rosa_desierto.tres" id="2"]
+[ext_resource type="Resource" path="res://data/items/madera_arcana.tres" id="3"]
+[ext_resource type="Resource" path="res://data/items/reloj_sol.tres" id="4"]
+
+[resource]
+script = ExtResource("1")
+id = &"craft_reloj_sol"
+display_name = "Reloj de Sol"
+description = "Rosa del desierto tallada sobre madera."
+ingredients = Array[ItemData]([ExtResource("2"), ExtResource("3")])
+ingredient_quantities = Array[int]([2, 2])
+output_item = ExtResource("4")
+output_quantity = 1
+crafting_time = 14.0
+required_station_type = 2
+unlocked_by_default = false
+tier = 3

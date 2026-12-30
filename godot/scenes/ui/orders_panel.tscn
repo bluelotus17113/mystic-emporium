@@ -104,7 +104,7 @@ theme_override_colors/font_color = Color(1.0, 0.92, 0.72, 1)
 custom_minimum_size = Vector2(34, 34)
 layout_mode = 2
 text = "✕"
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 17
 theme_override_styles/normal = SubResource("SBF_close")
 theme_override_styles/hover = SubResource("SBF_close")
 theme_override_styles/pressed = SubResource("SBF_close")
@@ -121,7 +121,7 @@ alignment = 1
 [node name="SectionActiveLabel" type="Label" parent="Margin/VBox"]
 layout_mode = 2
 text = "🕒 Pedidos en curso"
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 17
 theme_override_colors/font_color = Color(0.95, 0.85, 1.0, 1)
 
 [node name="ActiveBox" type="PanelContainer" parent="Margin/VBox"]
@@ -139,12 +139,12 @@ theme_override_constants/separation = 4
 [node name="CurrentLabel" type="Label" parent="Margin/VBox/ActiveBox/ActiveBoxVBox/CurrentBox"]
 layout_mode = 2
 text = "(no hay pedido activo)"
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 17
 
 [node name="ProgressLabel" type="Label" parent="Margin/VBox/ActiveBox/ActiveBoxVBox/CurrentBox"]
 layout_mode = 2
 text = ""
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 17
 modulate = Color(0.7, 0.95, 0.7, 1)
 
 [node name="DeliverButton" type="Button" parent="Margin/VBox/ActiveBox/ActiveBoxVBox/CurrentBox"]
@@ -152,7 +152,7 @@ custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
 text = "✓ Entregar siguiente"
 disabled = true
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 17
 theme_override_styles/normal = SubResource("SBF_deliver")
 theme_override_styles/hover = SubResource("SBF_deliver")
 theme_override_styles/pressed = SubResource("SBF_deliver")
@@ -160,7 +160,7 @@ theme_override_styles/pressed = SubResource("SBF_deliver")
 [node name="SectionHistoryLabel" type="Label" parent="Margin/VBox"]
 layout_mode = 2
 text = "📜 Historial de pedidos"
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 17
 theme_override_colors/font_color = Color(0.95, 0.85, 1.0, 1)
 
 [node name="HistoryBox" type="PanelContainer" parent="Margin/VBox"]
@@ -181,7 +181,7 @@ theme_override_constants/separation = 4
 [node name="SectionDiarioLabel" type="Label" parent="Margin/VBox"]
 layout_mode = 2
 text = "📰 Diario (logros, eventos, misiones)"
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 17
 theme_override_colors/font_color = Color(0.95, 0.85, 1.0, 1)
 
 [node name="DiarioBox" type="PanelContainer" parent="Margin/VBox"]

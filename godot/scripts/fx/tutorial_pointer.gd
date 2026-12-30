@@ -13,7 +13,8 @@ const C_GLOW: Color = Color(0.8, 0.65, 1.0)     ## halo lavanda
 ## Casillas destino de los pasos de construcción (donde ir a colocar el objeto).
 ## Coinciden con las posiciones originales del caldero/parcela en la escena.
 const SPOT_CAULDRON: Vector2 = Vector2(-1315, 20)
-const SPOT_PARCEL: Vector2 = Vector2(-6200, 0)
+static var SPOT_PARCEL: Vector2:
+	get: return ZoneExpansionManager.starter_view()
 
 var _target: Node2D = null       ## objetivo móvil (nodo del mundo)
 var _fixed_pos: Vector2 = Vector2.ZERO

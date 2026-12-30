@@ -3,16 +3,16 @@
 [ext_resource type="Script" path="res://scripts/ui/wardrobe_panel.gd" id="1_wp"]
 
 [node name="WardrobePanel" type="PanelContainer"]
-custom_minimum_size = Vector2(820, 360)
+custom_minimum_size = Vector2(880, 440)
 anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -410.0
-offset_top = -190.0
-offset_right = 410.0
-offset_bottom = 170.0
+offset_left = -440.0
+offset_top = -220.0
+offset_right = 440.0
+offset_bottom = 220.0
 script = ExtResource("1_wp")
 
 [node name="Margin" type="MarginContainer" parent="."]

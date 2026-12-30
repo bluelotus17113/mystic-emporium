@@ -10,15 +10,28 @@ const ANIM_OPEN_DURATION: float = 0.34
 const ANIM_CLOSE_DURATION: float = 0.18
 const ANIM_FADE_DURATION: float = 0.22
 
+## Los paneles de antes se dibujaron para una pantalla más pequeña: se agrandan enteros
+## en vez de subirles la letra uno a uno. El resto ya está hecho a este tamaño.
+const ESCALA: Dictionary = {
+	&"research": 1.33, &"shop": 1.33, &"stats": 1.33, &"generator": 1.33, &"upgrades": 1.33,
+	&"wardrobe": 1.33, &"todo": 1.33, &"ambient": 1.33, &"notes": 1.33, &"pomodoro": 1.33,
+	&"orders": 1.2, &"settings": 1.2, &"recipe_book": 1.2, &"workstation": 1.2,
+}
+
 var _panels: Dictionary = {}  # name -> Control
 var _active_panel_name: StringName = &""
 var _tweens: Dictionary = {}  # Control -> Tween (para matar el anterior si reabres rápido)
+
+
+func _ready() -> void:
+	UIPalette.enchufar_simbolos()
 
 
 func register_panel(panel_name: StringName, panel: Control) -> void:
 	if panel == null:
 		return
 	_panels[panel_name] = panel
+	panel.set_meta(&"tamano", panel.size)
 	panel.hide()
 
 
@@ -86,10 +99,14 @@ func animate_open(target: Control) -> void:
 
 
 func _entrar(target: Control) -> void:
+	# Rellenarlo lo estira (lo viejo aún no se ha ido) y solo no vuelve a encoger.
+	var en: Vector2 = target.position + target.size * 0.5
+	target.size = target.get_meta(&"tamano", Vector2.ZERO)   # nunca menos de lo que pide
+	target.position = en - target.size * 0.5
 	target.pivot_offset = target.size * 0.5
-	# Con el texto grande hay paneles más altos que la ventana: se encogen lo justo.
+	# Al tamaño que le toca, o lo que quepa en la ventana.
 	var hueco: Vector2 = target.get_viewport_rect().size - Vector2(40, 84)   # arriba van las pestañas
-	var k: float = minf(1.0, minf(hueco.x / target.size.x, hueco.y / target.size.y))
+	var k: float = minf(ESCALA.get(_panels.find_key(target), 1.0), minf(hueco.x / target.size.x, hueco.y / target.size.y))
 	var medio: Vector2 = target.size * k * 0.5
 	var centro: Vector2 = target.position + target.pivot_offset
 	centro = centro.clamp(Vector2(20, 64) + medio, Vector2(20, 64) + hueco - medio)
@@ -116,7 +133,7 @@ func animate_close(target: Control) -> void:
 	target.pivot_offset = target.size * 0.5
 	var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	tw.tween_property(target, "modulate:a", 0.0, ANIM_CLOSE_DURATION)
-	tw.tween_property(target, "scale", Vector2(0.92, 0.92), ANIM_CLOSE_DURATION)
+	tw.tween_property(target, "scale", target.scale * 0.92, ANIM_CLOSE_DURATION)
 	tw.chain().tween_callback(func(): if is_instance_valid(target): target.hide())
 	_tweens[target] = tw
 

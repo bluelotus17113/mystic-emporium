@@ -61,7 +61,7 @@ func _build_panel() -> void:
 
 	var title := Label.new()
 	title.text = "⌨️  Atajos de teclado"
-	title.add_theme_font_size_override(&"font_size", 20)
+	title.add_theme_font_size_override(&"font_size", 28)
 	title.modulate = Color(1, 0.92, 0.6, 1)
 	v.add_child(title)
 
@@ -73,7 +73,7 @@ func _build_panel() -> void:
 	for section in SECTIONS:
 		var header := Label.new()
 		header.text = "✦ " + section[0]
-		header.add_theme_font_size_override(&"font_size", 13)
+		header.add_theme_font_size_override(&"font_size", 20)
 		header.modulate = Color(0.78, 0.66, 0.36, 1)
 		v.add_child(header)
 		for entry in section[1]:
@@ -82,19 +82,19 @@ func _build_panel() -> void:
 			var k := Label.new()
 			k.text = entry[0]
 			k.custom_minimum_size = Vector2(170, 0)
-			k.add_theme_font_size_override(&"font_size", 12)
+			k.add_theme_font_size_override(&"font_size", 20)
 			k.modulate = Color(1, 0.85, 0.5, 1)
 			row.add_child(k)
 			var d := Label.new()
 			d.text = entry[1]
-			d.add_theme_font_size_override(&"font_size", 12)
+			d.add_theme_font_size_override(&"font_size", 20)
 			d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			row.add_child(d)
 			v.add_child(row)
 
 	var hint := Label.new()
 	hint.text = "Pulsa Tab o ? de nuevo para cerrar."
-	hint.add_theme_font_size_override(&"font_size", 11)
+	hint.add_theme_font_size_override(&"font_size", 20)
 	hint.modulate = Color(0.7, 0.7, 0.85, 1)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(hint)

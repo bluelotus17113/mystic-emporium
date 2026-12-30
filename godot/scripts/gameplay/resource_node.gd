@@ -77,7 +77,9 @@ func collect() -> bool:
 	# Notify owner generator (so it can start its cooldown)
 	if _generator_owner != null and _generator_owner.has_method("on_node_collected"):
 		_generator_owner.on_node_collected(self)
-	if free_on_collect:
+	# El de una parcela también se va: ella saca uno nuevo en cada cosecha, y los
+	# viejos se quedaban escondidos para siempre (unos 1.200 por hora).
+	if free_on_collect or _generator_owner != null:
 		queue_free()
 		return true
 	if respawn_after_collect and _generator_owner == null:

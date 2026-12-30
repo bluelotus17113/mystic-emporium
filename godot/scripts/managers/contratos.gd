@@ -21,6 +21,9 @@ const HIRABLE_TYPES: Array[int] = [
 	GameEnums.WorkerType.ESPIRITU,
 ]
 
+const PRIMERO: Array[int] = [GameEnums.WorkerType.APPRENTICE, GameEnums.WorkerType.GOLEM,
+	GameEnums.WorkerType.LENADOR, GameEnums.WorkerType.ESPIRITU]
+
 var _candidatos: Array = []      ## 3 Dictionary; los contratados se vacían → {}
 var _last_refresh: int = 0       ## timestamp Unix del momento de la última renovación
 
@@ -59,6 +62,12 @@ func contratar(idx: int) -> Dictionary:
 	return c
 
 
+## ¿Hay hoy en la bolsa alguien de este oficio que se pueda pagar?
+func al_alcance(tipo: int) -> bool:
+	return puede_contratar(tipo) and candidatos_crudos().any(func(c):
+		return not c.is_empty() and int(c.type) == tipo and int(c.price) <= InventoryManager.arcane_coins)
+
+
 ## ¿Quedan plazas de este tipo? (máx. 10 por tipo).
 func puede_contratar(tipo: int) -> bool:
 	return _contar_activos(tipo) < MAX_POR_TIPO
@@ -87,9 +96,8 @@ func load_save_state(data: Dictionary) -> void:
 			_candidatos.append(guardados[i].duplicate())
 		else:
 			_candidatos.append({})
-	# Al cargar partida, si ya pasó el día o el reloj fue hacia atrás, renueva.
-	if _toca_renovar():
-		_renovar()
+	# Si ya es otro día se renueva al mirarla: aquí los ayudantes aún no han llegado
+	# y no se sabría qué oficios faltan.
 
 
 ## --- Lógica de día real ----------------------------------------------------
@@ -108,15 +116,19 @@ func _dia_of(ts: int) -> int:
 
 func _renovar() -> void:
 	_candidatos.clear()
-	for _i in 3:
-		_candidatos.append(_generar_candidato())
+	# Primero los oficios que faltan: sin Aprendiz no se investiga, y al azar uno de
+	# cada dos emporios nuevos pasaba el primer día entero sin poder contratarla.
+	var faltan: Array = PRIMERO.filter(func(t): return _contar_activos(t) == 0)
+	for i in 3:
+		_candidatos.append(_generar_candidato(faltan[i] if i < faltan.size() else -1))
 	_last_refresh = Time.get_unix_time_from_system()
 
 
 ## --- Generación de candidatos ----------------------------------------------
 
-func _generar_candidato() -> Dictionary:
-	var tipo: int = HIRABLE_TYPES[randi() % HIRABLE_TYPES.size()]
+func _generar_candidato(tipo: int = -1) -> Dictionary:
+	if tipo < 0:
+		tipo = HIRABLE_TYPES.pick_random()
 	# El precio parte del ACTUAL de ese tipo, no del de base. ShopManager sube un
 	# 40 % tras cada contratación (shop_manager.gd:76) y esa escalada es el freno
 	# que sostiene el ritmo medido de 18,9 h de partida. Usando DEFAULT_PRICES el

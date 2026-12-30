@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/sprites/items/farol_cienaga.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+icon = ExtResource("2")
+id = &"farol_cienaga"
+display_name = "Farol de Ciénaga"
+description = "No necesita aceite, solo que le hables de vez en cuando."
+max_stack = 99
+category = 2
+base_value = 160
+tier = 3

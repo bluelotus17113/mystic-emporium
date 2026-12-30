@@ -120,7 +120,7 @@ func _refresh_all() -> void:
 		tile.worker_type = tipo
 		tile.icon.texture = _icono_de(info)
 		tile.name_lbl.text = "%s · %s" % [String(c["name"]), String(info.name)]
-		tile.name_lbl.add_theme_color_override(&"font_color", Color(info.color).lightened(0.35))
+		tile.name_lbl.add_theme_color_override(&"font_color", Color(info.color).lightened(0.55))
 		# La ficha: el rasgo y el recurso favorito son LA decisión del contrato.
 		# Sin ellos delante esto vuelve a ser comprar a ciegas, que es lo que había.
 		var sig: String = VidaSocial.sigla_de(c.get("ejes", {}))
@@ -160,15 +160,15 @@ func _icono_de(info: Dictionary) -> Texture2D:
 
 
 func _fav_texto(fav: int) -> String:
-	if fav < 0:
-		return "Sin especialidad"
+	if fav <= 0:
+		return "Investiga en la biblioteca"
 	return "Prefiere %s" % WorkerBase._resource_type_label(fav)
 
 
 func _build_tile(w: Dictionary, idx: int) -> Dictionary:
 	var price: int = 0
 	var btn := Button.new()
-	btn.custom_minimum_size = TILE_SIZE
+	btn.custom_minimum_size = Vector2(196, 270)
 	btn.tooltip_text = w.desc
 	btn.disabled = InventoryManager.arcane_coins < price
 	btn.pressed.connect(ShopManager.try_contratar.bind(idx))
@@ -210,7 +210,7 @@ func _build_tile(w: Dictionary, idx: int) -> Dictionary:
 	var vb := VBoxContainer.new()
 	vb.alignment = BoxContainer.ALIGNMENT_CENTER
 	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	vb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 12)
 	vb.add_theme_constant_override(&"separation", 4)
 	btn.add_child(vb)
 
@@ -238,11 +238,11 @@ func _build_tile(w: Dictionary, idx: int) -> Dictionary:
 	var name_lbl := Label.new()
 	name_lbl.text = w.name
 	name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_lbl.add_theme_font_size_override(&"font_size", 14)
+	name_lbl.add_theme_font_size_override(&"font_size", 17)
 	# El nombre lleva el color del ayudante: es lo que lo identifica ahora que el
 	# fondo de la tarjeta es el mismo para los cinco. Aclarado para que verdes y
 	# morados medios se lean sobre oscuro.
-	name_lbl.add_theme_color_override(&"font_color", color.lightened(0.35))
+	name_lbl.add_theme_color_override(&"font_color", color.lightened(0.55))
 	name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(name_lbl)
 
@@ -250,8 +250,8 @@ func _build_tile(w: Dictionary, idx: int) -> Dictionary:
 	desc_lbl.text = w.desc
 	desc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc_lbl.add_theme_font_size_override(&"font_size", 11)
-	desc_lbl.add_theme_color_override(&"font_color", UIPalette.TEXT_DIM)
+	desc_lbl.add_theme_font_size_override(&"font_size", 15)
+	desc_lbl.add_theme_color_override(&"font_color", UIPalette.TEXT)
 	desc_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	desc_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.add_child(desc_lbl)
@@ -259,7 +259,7 @@ func _build_tile(w: Dictionary, idx: int) -> Dictionary:
 	var cost_lbl := Label.new()
 	cost_lbl.text = "%d ⚜" % price
 	cost_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cost_lbl.add_theme_font_size_override(&"font_size", 14)
+	cost_lbl.add_theme_font_size_override(&"font_size", 20)
 	if InventoryManager.arcane_coins < price:
 		cost_lbl.modulate = Color(1, 0.55, 0.55, 1)
 	else:

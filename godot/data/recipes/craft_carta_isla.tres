@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="RecipeData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_data.gd" id="1"]
+[ext_resource type="Resource" path="res://data/items/tinta_cienaga.tres" id="2"]
+[ext_resource type="Resource" path="res://data/items/rosa_desierto.tres" id="3"]
+[ext_resource type="Resource" path="res://data/items/pergamino_blanco.tres" id="4"]
+[ext_resource type="Resource" path="res://data/items/carta_isla.tres" id="5"]
+
+[resource]
+script = ExtResource("1")
+id = &"craft_carta_isla"
+display_name = "Carta de la Isla"
+description = "Un mapa que se lee de noche."
+ingredients = Array[ItemData]([ExtResource("2"), ExtResource("3"), ExtResource("4")])
+ingredient_quantities = Array[int]([1, 1, 1])
+output_item = ExtResource("5")
+output_quantity = 1
+crafting_time = 16.0
+required_station_type = 4
+unlocked_by_default = false
+tier = 3

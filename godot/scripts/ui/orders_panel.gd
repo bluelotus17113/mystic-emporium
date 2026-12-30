@@ -170,14 +170,14 @@ func _build_diario_row(e: Dictionary) -> Control:
 	var kind: int = int(e.get("kind", 0))
 	var icon := Label.new()
 	icon.text = KIND_ICON.get(kind, "•")
-	icon.add_theme_font_size_override(&"font_size", 13)
+	icon.add_theme_font_size_override(&"font_size", 17)
 	icon.add_theme_color_override(&"font_color", KIND_COLOR.get(kind, Color.WHITE))
 	icon.custom_minimum_size = Vector2(18, 0)
 	row.add_child(icon)
 	var text := Label.new()
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text.text = String(e.get("text", ""))
-	text.add_theme_font_size_override(&"font_size", 12)
+	text.add_theme_font_size_override(&"font_size", 17)
 	text.clip_text = true
 	text.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	row.add_child(text)
@@ -195,7 +195,7 @@ func _rebuild_hoy() -> void:
 	if _hoy == null:
 		_hoy = Label.new()
 		_hoy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_hoy.add_theme_font_size_override(&"font_size", 15)
+		_hoy.add_theme_font_size_override(&"font_size", 17)
 		_hoy.add_theme_color_override(&"font_color", UIPalette.GOLD)
 		var caja: Node = $Margin/VBox/StatsBox
 		caja.get_parent().add_child(_hoy)
@@ -233,7 +233,7 @@ func _rebuild_stats() -> void:
 	stats_bar.add_child(_build_stat_chip("✓", "%d" % delivered_count, "Entregados", Color(0.55, 0.95, 0.55)))
 	stats_bar.add_child(_build_stat_chip("✗", "%d" % lost_count, "Perdidos", Color(1.0, 0.55, 0.45)))
 	stats_bar.add_child(_build_stat_chip("📊", "%d%%" % rate, "Tasa éxito", Color(0.75, 0.85, 1.0)))
-	stats_bar.add_child(_build_stat_chip("⚜", "%d" % coins_earned, "Coins ganadas", Color(1.0, 0.92, 0.55)))
+	stats_bar.add_child(_build_stat_chip("⚜", "%d" % coins_earned, "Monedas", Color(1.0, 0.92, 0.55)))
 	stats_bar.add_child(_build_stat_chip("👑", "%d" % vip_count, "VIPs", Color(1.0, 0.75, 0.95)))
 
 
@@ -249,7 +249,7 @@ func _build_stat_chip(icon: String, value: String, label: String, color: Color) 
 	box.add_child(top)
 	var sub := Label.new()
 	sub.text = label
-	sub.add_theme_font_size_override(&"font_size", 10)
+	sub.add_theme_font_size_override(&"font_size", 17)
 	sub.modulate = Color(0.75, 0.75, 0.82, 1)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(sub)
@@ -437,26 +437,26 @@ func _build_history_row(e: Dictionary) -> Control:
 	var delivered: bool = bool(e.get("delivered", false))
 	var status := Label.new()
 	status.text = "✓" if delivered else "✗"
-	status.add_theme_font_size_override(&"font_size", 16)
+	status.add_theme_font_size_override(&"font_size", 17)
 	status.modulate = Color(0.55, 0.95, 0.55, 1) if delivered else Color(1.0, 0.55, 0.45, 1)
 	status.custom_minimum_size = Vector2(18, 0)
 	row.add_child(status)
 	var pers_id: String = e.get("personality", "normal")
 	var pers_label := Label.new()
 	pers_label.text = PERSONALITY_EMOJI.get(pers_id, "🙂")
-	pers_label.add_theme_font_size_override(&"font_size", 14)
+	pers_label.add_theme_font_size_override(&"font_size", 17)
 	pers_label.custom_minimum_size = Vector2(20, 0)
 	row.add_child(pers_label)
 	var tier: int = int(e.get("tier", 1))
 	if tier >= 2:
 		var crown := Label.new()
 		crown.text = "👑" if tier >= 4 else "★"
-		crown.add_theme_font_size_override(&"font_size", 13)
+		crown.add_theme_font_size_override(&"font_size", 17)
 		row.add_child(crown)
 	var main := Label.new()
 	main.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	main.text = "%s × %d" % [e.get("item_name", "?"), int(e.get("qty", 1))]
-	main.add_theme_font_size_override(&"font_size", 13)
+	main.add_theme_font_size_override(&"font_size", 17)
 	main.clip_text = true
 	main.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	if not delivered:
@@ -469,7 +469,7 @@ func _build_history_row(e: Dictionary) -> Control:
 	else:
 		reward.text = "perdido"
 		reward.modulate = Color(0.9, 0.45, 0.45, 1)
-	reward.add_theme_font_size_override(&"font_size", 12)
+	reward.add_theme_font_size_override(&"font_size", 17)
 	row.add_child(reward)
 	return row
 

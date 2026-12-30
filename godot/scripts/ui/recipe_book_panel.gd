@@ -68,25 +68,9 @@ func _ready() -> void:
 
 
 func _on_visibility_changed() -> void:
-	# Animación de apertura: pop-in con escala y fade
 	if visible and not _was_visible:
 		_refilter()   # el catálogo llega después de este _ready
-		_animate_open()
 	_was_visible = visible
-
-
-func _animate_open() -> void:
-	modulate.a = 0.0
-	scale = Vector2(0.85, 0.85)
-	var t := create_tween()
-	t.set_parallel(true)
-	t.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	t.tween_property(self, "modulate:a", 1.0, 0.35)
-	t.tween_property(self, "scale", Vector2.ONE, 0.40)
-	# Aquí había un wiggle de la cinta marcapáginas. La cinta era hija directa
-	# de este PanelContainer, que estira a TODOS sus hijos, así que nunca fue una
-	# cinta: era un lavado carmesí sobre la tapa entera —y el wiggle giraba ese
-	# lavado—. Nodo y animación fuera.
 
 
 func _input(event: InputEvent) -> void:
@@ -193,7 +177,7 @@ func _build_empty_page(text: String) -> Control:
 	l.text = text
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.add_theme_color_override(&"font_color", Color(0.55, 0.40, 0.20, 0.85))
-	l.add_theme_font_size_override(&"font_size", 16)
+	l.add_theme_font_size_override(&"font_size", 17)
 	l.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	return l
 
@@ -240,7 +224,7 @@ func _build_entry(recipe: RecipeData) -> Control:
 	top_orn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	top_orn.add_theme_color_override(&"font_color",
 		Color(0.65, 0.38, 0.10, 0.85) if is_unlocked else Color(0.55, 0.32, 0.10, 0.40))
-	top_orn.add_theme_font_size_override(&"font_size", 12)
+	top_orn.add_theme_font_size_override(&"font_size", 17)
 	container.add_child(top_orn)
 
 	# === Header: icono + título ===
@@ -339,7 +323,7 @@ func _build_entry(recipe: RecipeData) -> Control:
 	bottom_orn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bottom_orn.add_theme_color_override(&"font_color",
 		Color(0.65, 0.38, 0.10, 0.7) if is_unlocked else Color(0.55, 0.32, 0.10, 0.30))
-	bottom_orn.add_theme_font_size_override(&"font_size", 10)
+	bottom_orn.add_theme_font_size_override(&"font_size", 17)
 	container.add_child(bottom_orn)
 
 	return card

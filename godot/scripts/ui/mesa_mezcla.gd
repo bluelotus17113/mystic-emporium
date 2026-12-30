@@ -36,7 +36,7 @@ static func _texto(t: String, c: Color) -> Label:
 	var l := Label.new()
 	l.text = t
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.add_theme_font_size_override(&"font_size", 18)
+	l.add_theme_font_size_override(&"font_size", 20)
 	l.add_theme_color_override(&"font_color", c)
 	return l
 

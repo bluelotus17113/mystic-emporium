@@ -55,7 +55,7 @@ func set_variant(scale_mult: float, tint: Color, boss: bool, vname: String, walk
 		_hb.bar_y = -58.0 * scale_mult
 		var lbl := Label.new()
 		lbl.text = "👑 " + vname
-		lbl.add_theme_font_size_override(&"font_size", 13)
+		lbl.add_theme_font_size_override(&"font_size", 17)
 		lbl.modulate = Color(1.0, 0.55, 0.45)
 		lbl.position = Vector2(-44, -74.0 * scale_mult)
 		add_child(lbl)

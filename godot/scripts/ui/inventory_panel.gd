@@ -19,7 +19,9 @@ func _ready() -> void:
 	search_input.text_changed.connect(_on_search_changed)
 	InventoryManager.item_changed.connect(_on_item_changed)
 	InventoryManager.coins_changed.connect(_on_coins_changed)
-	_rebuild()
+	visibility_changed.connect(func():
+		if visible:
+			_rebuild())
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -33,7 +35,7 @@ func _on_item_changed(_item: ItemData, _qty: int) -> void:
 
 
 func _on_coins_changed(amount: int) -> void:
-	coins_label.text = "💰 %d" % amount
+	coins_label.text = "💰 %s" % NumFormat.short(amount)
 	if visible:
 		_update_sell_button_state()
 
@@ -58,7 +60,7 @@ func _on_sell_stack(item: ItemData) -> void:
 
 
 func _rebuild() -> void:
-	coins_label.text = "💰 %d" % InventoryManager.arcane_coins
+	coins_label.text = "💰 %s" % NumFormat.short(InventoryManager.arcane_coins)
 	for child in list.get_children():
 		child.queue_free()
 	if InventoryManager.items.is_empty():
@@ -87,7 +89,7 @@ func _rebuild() -> void:
 		l.modulate = Color(0.7, 0.7, 0.75, 1)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		list.add_child(l)
-	empty_hint.text = "%d ítems · %d slots" % [
+	empty_hint.text = "%d de %d" % [
 		InventoryManager.get_total_count(),
 		InventoryManager.max_capacity
 	]
@@ -125,21 +127,21 @@ func _build_row(item: ItemData, name_str: String, qty: int) -> Control:
 	if item != null and item.base_value > 0:
 		var price_lbl := Label.new()
 		price_lbl.text = "%d⚜" % InventoryManager.precio_directo(item)
-		price_lbl.add_theme_font_size_override(&"font_size", 18)
+		price_lbl.add_theme_font_size_override(&"font_size", 20)
 		price_lbl.modulate = Color(1, 0.92, 0.55, 0.85)
 		row.add_child(price_lbl)
 
 		var sell_one := Button.new()
 		sell_one.text = "×1"
 		sell_one.tooltip_text = "Vender 1 (+%d⚜). A un cliente le cobras bastante más." % InventoryManager.precio_directo(item)
-		sell_one.add_theme_font_size_override(&"font_size", 18)
+		sell_one.add_theme_font_size_override(&"font_size", 20)
 		sell_one.pressed.connect(_on_sell_one.bind(item))
 		row.add_child(sell_one)
 
 		var sell_stack := Button.new()
 		sell_stack.text = "Todo"
 		sell_stack.tooltip_text = "Vender ×%d (+%d⚜)" % [qty, InventoryManager.precio_directo(item) * qty]
-		sell_stack.add_theme_font_size_override(&"font_size", 18)
+		sell_stack.add_theme_font_size_override(&"font_size", 20)
 		sell_stack.pressed.connect(_on_sell_stack.bind(item))
 		row.add_child(sell_stack)
 	return row

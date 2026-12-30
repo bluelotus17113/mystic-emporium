@@ -79,7 +79,7 @@ func _build_toast(text: String, kind: int) -> Control:
 
 	var icon := Label.new()
 	icon.text = _icon_for(kind)
-	icon.add_theme_font_size_override("font_size", 18)
+	icon.add_theme_font_size_override("font_size", 20)
 	icon.modulate = _color_for(kind)
 	hbox.add_child(icon)
 
@@ -87,7 +87,7 @@ func _build_toast(text: String, kind: int) -> Control:
 	label.text = text
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	label.add_theme_font_size_override("font_size", 13)
+	label.add_theme_font_size_override("font_size", 20)
 	hbox.add_child(label)
 	return panel
 

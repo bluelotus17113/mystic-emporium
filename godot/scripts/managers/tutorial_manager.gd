@@ -28,12 +28,12 @@ enum Step {
 const TOTAL_STEPS: int = Step.DONE  # 6
 const STEP_DATA: Array = [
 	# title, message, hint
-	["✨ Bienvenida/o al Emporio Místico", "Eres La Maga del Emporio. Tu tienda está casi vacía: vas a construirla tú misma/o, atender clientes y prosperar.", "Pulsa Empezar cuando estés lista/o."],
-	["🔨 Construye tu Caldero", "Abre el menú Construir (B), elige el Caldero Alquímico y colócalo en la marca del Taller.", "Coloca 1 Caldero."],
-	["🌿 Planta una Parcela de Hierbas", "Cruza al Patio Natural por el portal, abre Construir (B) y coloca la Parcela de Hierbas en la marca.", "Coloca 1 Parcela."],
-	["🧺 Recolecta hierbas", "Tu Duende recogerá Hierbas Lunares de la parcela. Espera a tener suficientes.", "Consigue 3 Hierbas."],
-	["⚗ Craftea en el Caldero", "Vuelve al Taller y haz clic en el Caldero para crear Polvo Lunar con tus hierbas.", "Crea 1 Polvo Lunar."],
-	["📦 Atiende un cliente", "Cuando llegue un cliente al mostrador con un pedido que puedas cumplir, pulsa Entregar.", "Entrega 1 pedido."],
+	["El Emporio Místico", "La maga acaba de heredar una tienda vacía. En cinco pasos la tendrás abierta.", ""],
+	["Un caldero", "Sin caldero no hay pociones. Va en el Taller: elígelo en Construir y suéltalo donde la flecha.", "Coloca 1 Caldero"],
+	["Una parcela", "Las hierbas crecen fuera, en el Patio Natural. Planta allí una Parcela de Hierbas.", "Coloca 1 Parcela"],
+	["La cosecha", "Tu duende ya sabe lo que tiene que hacer: recogerá las hierbas según crezcan. Tú también puedes, con un clic.", "Hierbas Lunares"],
+	["La primera poción", "Haz clic en el Caldero y prepara Polvo Lunar con lo que ha traído.", "Fabrica 1 Polvo Lunar"],
+	["El primer cliente", "Alguien viene justo a por eso. Cuando esté en el mostrador, pulsa su pedido arriba a la derecha.", "Entrega el pedido"],
 ]
 
 var current_step: int = -1
@@ -70,6 +70,7 @@ func get_save_state() -> Dictionary:
 		"tutorial_done": tutorial_done,
 		"consejos": consejos_vistos.duplicate(),
 		"sin_consejos": sin_consejos,
+		"paso": current_step if active else -1,
 	}
 
 
@@ -77,19 +78,73 @@ func load_save_state(data: Dictionary) -> void:
 	tutorial_done = bool(data.get("tutorial_done", false))
 	consejos_vistos = data.get("consejos", []).duplicate()
 	sin_consejos = bool(data.get("sin_consejos", false))
+	# Quien cerró a mitad sigue por donde iba.
+	var paso: int = int(data.get("paso", -1))
+	if not tutorial_done and paso >= 0:
+		active = true
+		OrderManager.auto_generate = false
+		current_step = paso
+		_entrar.call_deferred()
 
 
 func _ready() -> void:
 	InventoryManager.item_changed.connect(_on_item_changed)
 	OrderManager.order_completed.connect(_on_order_completed)
 	BuildManager.placement_completed.connect(_on_placement_completed)
-	call_deferred("_auto_start")
+	# Si se va sin su pedido, vuelve otro: sin él no se puede terminar.
+	OrderManager.queue_changed.connect(func():
+		if active and current_step == Step.DELIVER:
+			_pedido_del_tutorial.call_deferred())
 
 
-func _auto_start() -> void:
-	if tutorial_done or SaveManager.has_save():
-		return
-	start()
+func _pedido_del_tutorial() -> void:
+	if active and current_step == Step.DELIVER and OrderManager.get_active_count() == 0:
+		OrderManager.generate_tutorial_order(&"polvo_lunar")
+
+
+## Lo que pide el paso, si ya está hecho de antes.
+func _ya_hecho() -> bool:
+	match current_step:
+		Step.BUILD_CAULDRON:
+			return not WorkstationManager.get_by_type(GameEnums.StationType.CAULDRON).is_empty()
+		Step.BUILD_PARCEL:
+			return get_tree().get_nodes_in_group("generators").any(func(g):
+				return is_instance_valid(g) and g.resource_type == GameEnums.ResourceType.HERB)
+		Step.COLLECT_HERBS:
+			return InventoryManager.items.get(&"hierba_lunar", 0) >= 3
+		Step.CRAFT_POWDER:
+			return InventoryManager.items.get(&"polvo_lunar", 0) >= 1
+	return false
+
+
+## Lo que construir en este paso; el menú de obra lo resalta.
+func pide_construir() -> StringName:
+	return &"" if not active else CAULDRON_ID if current_step == Step.BUILD_CAULDRON \
+			else PARCEL_ID if current_step == Step.BUILD_PARCEL else &""
+
+
+## Lleva a donde se hace el paso actual y abre lo que haga falta.
+func ir() -> void:
+	var cam: Node = get_tree().get_first_node_in_group("zone_camera")
+	match current_step:
+		Step.WELCOME:
+			advance_welcome()
+			cam.goto_zone(&"taller")
+		Step.BUILD_CAULDRON, Step.BUILD_PARCEL:
+			var zona: StringName = &"taller" if current_step == Step.BUILD_CAULDRON else &"natural"
+			if cam.get_current_zone().name != zona:
+				cam.goto_zone(zona)
+				await cam.zone_changed
+			UIManager.open(&"build")
+		Step.COLLECT_HERBS:
+			cam.goto_zone(&"natural")
+		Step.CRAFT_POWDER:
+			cam.goto_zone(&"taller")
+			var c: Array = WorkstationManager.get_by_type(GameEnums.StationType.CAULDRON)
+			if not c.is_empty():
+				WorkstationManager.workstation_clicked.emit(c[0])
+		Step.DELIVER:
+			cam.goto_zone(&"recepcion")
 
 
 func _on_item_changed(item: ItemData, qty: int) -> void:
@@ -141,9 +196,15 @@ func _advance() -> void:
 		return
 	# Al llegar al paso de atender: ahora sí llega UN cliente, y pide justo lo
 	# que acabas de craftear (Polvo Lunar). "Oh, llegó un cliente, atendámoslo."
+	_entrar()
+
+
+func _entrar() -> void:
 	if current_step == Step.DELIVER:
-		OrderManager.generate_tutorial_order(&"polvo_lunar")
+		_pedido_del_tutorial()
 	_emit_current()
+	if _ya_hecho():
+		_advance.call_deferred()
 
 
 func _emit_current() -> void:

@@ -116,7 +116,8 @@ func is_completed(r: ResearchData) -> bool:
 
 
 func start_research(r: ResearchData) -> bool:
-	if r == null or r in _completed or not _prereqs_met(r):
+	# Una cada vez: empezar otra encima tiraba lo pagado por la primera.
+	if r == null or _active_research != null or r in _completed or not _prereqs_met(r):
 		return false
 	# Validar items ANTES de cobrar coins. Si falta material, fallar SILENCIOSAMENTE:
 	# la UI del research panel ya muestra ✓/✗ por item y deshabilita el botón.

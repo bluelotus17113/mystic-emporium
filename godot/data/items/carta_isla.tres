@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/sprites/items/carta_isla.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+icon = ExtResource("2")
+id = &"carta_isla"
+display_name = "Carta de la Isla"
+description = "Tiene los cuatro rumbos y un dragón, por costumbre."
+max_stack = 99
+category = 2
+base_value = 232
+tier = 3

@@ -90,6 +90,71 @@ func _slot_bak_path(slot: int) -> String:
 	return "user://save_slot_%d.json.bak" % slot
 
 
+## Copias rotativas: una cada media hora de juego como mucho, y las últimas de cada
+## partida que se dio por terminada. Van aparte: borrar una partida no las toca.
+const COPIAS_DIR: String = "user://copias/"
+const COPIA_CADA: float = 1800.0
+const COPIAS_MAX: int = 8
+const COPIAS_FIN_MAX: int = 3
+var _ultima_copia: float = 0.0
+
+
+## Copia el guardado tal y como está en disco. `fin`: la partida se acaba aquí.
+func copiar(slot: int = current_slot, fin: bool = false) -> bool:
+	if _solo_lectura or _read_and_parse(_slot_path(slot)) == null:
+		return false
+	DirAccess.make_dir_recursive_absolute(COPIAS_DIR)
+	var pre: String = "s%d_%s_" % [slot, "fin" if fin else "auto"]
+	var ahora: int = int(Time.get_unix_time_from_system())
+	if DirAccess.copy_absolute(_slot_path(slot), "%s%s%d.json" % [COPIAS_DIR, pre, ahora]) != OK:
+		return false
+	_ultima_copia = ahora
+	var mias: Array = Array(DirAccess.get_files_at(COPIAS_DIR)).filter(func(f): return f.begins_with(pre))
+	mias.sort()   # la hora va en el nombre, y siempre con las mismas cifras
+	for f in mias.slice(0, maxi(0, mias.size() - (COPIAS_FIN_MAX if fin else COPIAS_MAX))):
+		DirAccess.remove_absolute(COPIAS_DIR + f)
+	return true
+
+
+## Las copias que se pueden abrir, de la más nueva a la más vieja: [{ruta, hora, dia, monedas, fin}].
+func copias(slot: int = current_slot) -> Array:
+	var lista: Array = []
+	for f in DirAccess.get_files_at(COPIAS_DIR) if DirAccess.dir_exists_absolute(COPIAS_DIR) else PackedStringArray():
+		if not f.begins_with("s%d_" % slot):
+			continue
+		var d = _read_and_parse(COPIAS_DIR + f)
+		if d != null:
+			lista.append({"ruta": COPIAS_DIR + f, "hora": int(d.get("timestamp", 0)), "fin": "_fin_" in f,
+				"dia": int(d.get("calendar", {}).get("current_day", 1)), "monedas": int(d.get("inventory", {}).get("arcane_coins", 0))})
+	lista.sort_custom(func(a, b): return a.hora > b.hora)
+	return lista
+
+
+## Vuelve a una copia. La partida de ahora se guarda antes como otra copia.
+func recuperar(ruta: String, slot: int = current_slot) -> bool:
+	if _solo_lectura or _read_and_parse(ruta) == null:
+		return false
+	copiar(slot, true)
+	if DirAccess.copy_absolute(ruta, _slot_path(slot)) != OK:
+		return false
+	_world_ready = false   # que nadie guarde ya lo que hay en memoria encima
+	reiniciar()
+	return true
+
+
+## Los gestores viven toda la sesión y se quedarían con lo de la partida anterior:
+## cambiar de partida es empezar el programa de nuevo.
+func reiniciar(al_menu: bool = false) -> void:
+	var args: PackedStringArray = OS.get_cmdline_args()
+	# Godot se come `--path`: sin él, lanzado desde otra carpeta no encontraría el juego.
+	if not OS.has_feature("template"):
+		args = PackedStringArray(["--path", ProjectSettings.globalize_path("res://")]) + args
+	if al_menu:
+		args.append_array(["--", "--menu"])
+	OS.set_restart_on_exit(true, args)
+	get_tree().quit()
+
+
 func _migrate_legacy() -> void:
 	if FileAccess.file_exists(LEGACY_PATH) and not FileAccess.file_exists(_slot_path(0)):
 		var f := FileAccess.open(LEGACY_PATH, FileAccess.READ)
@@ -130,6 +195,7 @@ func save_game(slot: int = -1) -> void:
 		"daily_quest": DailyQuestManager.get_save_state(),
 		"album": AlbumManager.get_save_state(),
 		"villa": VillaManager.get_save_state(),
+		"isla": IslaManager.get_save_state(),
 		"wardrobe": WardrobeManager.get_save_state(),
 		"zones": ZoneExpansionManager.get_save_state(),
 		"tutorial": TutorialManager.get_save_state(),
@@ -163,6 +229,8 @@ func save_game(slot: int = -1) -> void:
 	# 3) Promover .tmp → slot real.
 	dir.rename(tmp_path.get_file(), path.get_file())
 	current_slot = slot
+	if data.timestamp - _ultima_copia >= COPIA_CADA:
+		copiar(slot)
 	print("[Save] Saved slot %d → %s" % [slot, path])
 	game_saved.emit(slot)
 
@@ -190,6 +258,12 @@ func load_game(slot: int = -1) -> bool:
 		# Slot ausente o corrupto. Probar .bak (escritura anterior).
 		var bak: String = _slot_bak_path(slot)
 		parsed = _read_and_parse(bak)
+		if parsed == null:
+			for c in copias(slot):
+				if not c.fin:
+					parsed = _read_and_parse(c.ruta)
+					push_warning("[Save] Slot %d: recuperado de %s" % [slot, c.ruta])
+					break
 		if parsed == null:
 			if FileAccess.file_exists(path):
 				push_error("[Save] Corrupt slot %d and no usable .bak" % slot)
@@ -223,6 +297,8 @@ func load_game(slot: int = -1) -> bool:
 		AlbumManager.load_save_state(parsed.album)
 	if parsed.has("villa"):
 		VillaManager.load_save_state(parsed.villa)
+	if parsed.has("isla"):
+		IslaManager.load_save_state(parsed.isla)
 	if parsed.has("wardrobe"):
 		WardrobeManager.load_save_state(parsed.wardrobe)
 	if parsed.has("zones"):
@@ -301,6 +377,7 @@ func get_slot_metadata(slot: int) -> Dictionary:
 func delete_save(slot: int = -1) -> void:
 	if slot < 0:
 		slot = current_slot
+	copiar(slot, true)
 	# Borrar slot + .bak para que un load posterior no auto-recupere desde backup.
 	for p in [_slot_path(slot), _slot_bak_path(slot)]:
 		if FileAccess.file_exists(p):

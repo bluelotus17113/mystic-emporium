@@ -440,7 +440,10 @@ def check_reachability(items, recipes, orders):
             recipe_outputs.add(r["output_id"])
 
     # Reachable items
-    reachable = harvestable | recipe_outputs
+    # Lo que traen las expediciones: el "item" de cada bioma en isla_manager.gd.
+    isla = (GODOT_DIR / "scripts/managers/isla_manager.gd").read_text(encoding="utf-8")
+    biomas = set(re.findall(r'"item": &"(\w+)"', isla))
+    reachable = harvestable | recipe_outputs | biomas
 
     unreachable = []
     for iid in sorted(items.keys()):

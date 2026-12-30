@@ -12,10 +12,10 @@ const PANEL_NAME: StringName = &"stats"
 @onready var ach_list: GridContainer = $Margin/VBox/Tabs/Logros/AchList
 
 const PRETTY_NAMES: Dictionary = {
-	"items_collected_total": "Items recolectados",
-	"items_crafted_total": "Items crafteados",
-	"coins_earned_total": "Coins ganados",
-	"coins_spent_total": "Coins gastados",
+	"items_collected_total": "Materiales recogidos",
+	"items_crafted_total": "Objetos fabricados",
+	"coins_earned_total": "Monedas ganadas",
+	"coins_spent_total": "Monedas gastadas",
 	"orders_completed": "Pedidos completados",
 	"orders_expired": "Pedidos perdidos",
 	"buildings_placed": "Edificios construidos",
@@ -95,7 +95,7 @@ func _tarjeta_logro(ach: Dictionary) -> Control:
 	var hecho: bool = StatsManager.is_achievement_unlocked(ach.id)
 	var title := Label.new()
 	title.text = ("✅ " if hecho else "🔒 ") + ach.label
-	title.add_theme_font_size_override(&"font_size", 12)
+	title.add_theme_font_size_override(&"font_size", 15)
 	title.modulate = Color(1, 0.92, 0.55, 1) if hecho else Color(0.7, 0.7, 0.8, 1)
 	v.add_child(title)
 
@@ -114,7 +114,7 @@ func _tarjeta_logro(ach: Dictionary) -> Control:
 
 	var cuenta := Label.new()
 	cuenta.text = "%d / %d" % [min(actual, meta), meta]
-	cuenta.add_theme_font_size_override(&"font_size", 10)
+	cuenta.add_theme_font_size_override(&"font_size", 15)
 	cuenta.modulate = Color(0.85, 0.85, 0.95, 1)
 	cuenta.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	fila.add_child(cuenta)
@@ -128,7 +128,7 @@ func _tarjeta_logro(ach: Dictionary) -> Control:
 	if stars > 0:
 		trozos.append("%d★" % stars)
 	premio.text = " · ".join(trozos) if not trozos.is_empty() else ""
-	premio.add_theme_font_size_override(&"font_size", 10)
+	premio.add_theme_font_size_override(&"font_size", 15)
 	premio.modulate = Color(1, 0.85, 0.4, 1) if hecho else Color(0.7, 0.6, 0.4, 1)
 	fila.add_child(premio)
 	return card

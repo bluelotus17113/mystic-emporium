@@ -11,6 +11,7 @@ const DE_PANEL: Dictionary = {
 	&"album": ["Álbum de clientes", "A la tercera visita te dicen su nombre. Con más visitas ganan corazones: cada uno abre un trozo de su historia y un encargo. Haz clic en su ficha para leerla."],
 	&"workstation": ["Tu toque", "Mientras se fabrica algo puedes echarle una mano con un gesto corto, distinto en cada estación. Si sale perfecta, te la pagan un 60% más. Si no te apetece, sale normal."],
 	&"villa": ["La villa", "Cada edificio que restauras cambia el pueblo para siempre, trae a un vecino y deja una ventaja en la tienda."],
+	&"isla": ["La isla", "Manda a un ayudante a un bioma y volverá con algo que solo hay allí. El tiempo corre aunque cierres el juego. Por el mapa hay ocho sitios escondidos: se encuentran con un clic."],
 	&"recipe_book": ["Recetario", "Unas recetas se investigan y otras se descubren mezclando en su estación. Fallar no gasta nada y deja pistas."],
 	&"settings": ["Ajustes", "El prestigio reinicia la tienda a cambio de estrellas, que suben todo lo que ganas para siempre. Pide 100 de reputación."],
 }

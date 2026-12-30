@@ -19,7 +19,7 @@ static func spawn(host: Node2D, text: String, color: Color = Color(1, 1, 1)) -> 
 	l.size = Vector2(96, 22)
 	l.position = Vector2(-48, -11)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override(&"font_size", 16)
+	l.add_theme_font_size_override(&"font_size", 17)
 	l.add_theme_color_override(&"font_color", color)
 	l.add_theme_color_override(&"font_outline_color", Color(0, 0, 0, 0.9))
 	l.add_theme_constant_override(&"outline_size", 5)

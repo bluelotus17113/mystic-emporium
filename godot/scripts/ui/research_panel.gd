@@ -35,6 +35,13 @@ func _ready() -> void:
 	tree_view.add_child(_connections_node)
 	_connections_node.z_index = -1
 	_setup_legend()
+	# Desde el botón de arriba no se ha pulsado ninguna estación: el árbol entero.
+	visibility_changed.connect(func():
+		if visible:
+			if not is_instance_valid(active_station):
+				var b: Array = WorkstationManager.get_by_type(GameEnums.StationType.ARCANE_LIBRARY)
+				active_station = null if b.is_empty() else b[0]
+			_rebuild())
 
 
 ## Fondo decorativo de biblioteca arcana (PixelLab) detrás de las cards, atenuado
@@ -69,7 +76,7 @@ func _setup_legend() -> void:
 		if lbl != null:
 			lbl.text = specs[i][0]
 			lbl.modulate = specs[i][1]
-			lbl.add_theme_font_size_override(&"font_size", 12)
+			lbl.add_theme_font_size_override(&"font_size", 15)
 
 
 func _on_station_clicked(station) -> void:
@@ -79,8 +86,6 @@ func _on_station_clicked(station) -> void:
 
 
 func _rebuild() -> void:
-	if active_station == null:
-		return
 	for child in tree_view.get_children():
 		if child != _connections_node:
 			child.queue_free()
@@ -123,7 +128,7 @@ func _rebuild() -> void:
 
 func _gather_all_for_station() -> Array:
 	# La Biblioteca muestra el árbol completo; las otras stations muestran su rama.
-	var is_library: bool = active_station.station_type == GameEnums.StationType.ARCANE_LIBRARY
+	var is_library: bool = active_station == null or active_station.station_type == GameEnums.StationType.ARCANE_LIBRARY
 	var out: Array = []
 	for r in ResearchManager._all_research:
 		if r == null:
@@ -170,11 +175,11 @@ func _build_card(r: ResearchData) -> Control:
 	name_l.text = r.display_name
 	name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_l.clip_text = true  # que un nombre largo no ensanche la card
-	name_l.add_theme_font_size_override(&"font_size", 14)
+	name_l.add_theme_font_size_override(&"font_size", 15)
 	hdr.add_child(name_l)
 	var tier_label := Label.new()
 	tier_label.text = "T%d" % r.tier
-	tier_label.add_theme_font_size_override(&"font_size", 11)
+	tier_label.add_theme_font_size_override(&"font_size", 15)
 	tier_label.modulate = Color(0.95, 0.78, 0.35, 1)
 	hdr.add_child(tier_label)
 
@@ -189,7 +194,7 @@ func _build_card(r: ResearchData) -> Control:
 		var ul := Label.new()
 		var extra: int = r.extra_recipes_to_unlock.size()
 		ul.text = "🔓 %s%s" % [String(unlock.name), (" +%d" % extra) if extra > 0 else ""]
-		ul.add_theme_font_size_override(&"font_size", 12)
+		ul.add_theme_font_size_override(&"font_size", 15)
 		ul.modulate = Color(0.75, 0.95, 1.0, 1)
 		ul.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		ul.clip_text = true  # no ensanchar la card con nombres largos
@@ -197,7 +202,7 @@ func _build_card(r: ResearchData) -> Control:
 
 	var meta := Label.new()
 	meta.text = "%d ⚜    ⏱ %ds" % [r.coin_cost, int(r.research_time)]
-	meta.add_theme_font_size_override(&"font_size", 11)
+	meta.add_theme_font_size_override(&"font_size", 15)
 	meta.modulate = Color(0.85, 0.85, 0.95, 1)
 	v.add_child(meta)
 
@@ -207,7 +212,7 @@ func _build_card(r: ResearchData) -> Control:
 		var rl := Label.new()
 		var item_name: String = req.item.display_name if req.item != null else String(req.get("id", "?"))
 		rl.text = "  %s %d/%d %s" % ["✓" if req.ok else "✗", req.have, req.qty, item_name]
-		rl.add_theme_font_size_override(&"font_size", 10)
+		rl.add_theme_font_size_override(&"font_size", 15)
 		rl.clip_text = true
 		rl.modulate = Color(0.62, 1.0, 0.65, 1) if req.ok else Color(1.0, 0.75, 0.75, 1)
 		v.add_child(rl)
@@ -219,7 +224,7 @@ func _build_card(r: ResearchData) -> Control:
 	# Botón de acción / estado.
 	var btn := Button.new()
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn.add_theme_font_size_override(&"font_size", 12)
+	btn.add_theme_font_size_override(&"font_size", 15)
 	btn.custom_minimum_size = Vector2(0, 28)
 	v.add_child(btn)
 	match state:
@@ -370,7 +375,7 @@ func _on_start_pressed(r: ResearchData) -> void:
 		status_label.text = "%s en curso." % r.display_name
 		_rebuild()
 	else:
-		status_label.text = "No se puede iniciar (revisa coins o prerrequisitos)."
+		status_label.text = "Aún no se puede: faltan monedas, materiales o un estudio anterior."
 
 
 func _on_research_started(_r: ResearchData) -> void:

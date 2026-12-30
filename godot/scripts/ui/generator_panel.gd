@@ -30,25 +30,25 @@ func on_generator_clicked(gen) -> void:
 func _rebuild() -> void:
 	if active_generator == null:
 		return
-	title_label.text = "Generador"
+	title_label.text = "Parcela"
 	if active_generator.item_data != null:
 		title_label.text += " · " + String(active_generator.item_data.display_name)
 	level_label.text = "Nivel: %d / %d" % [active_generator.current_level, ResourceGenerator.MAX_LEVEL]
 	var cd: float = active_generator.get_effective_cooldown()
-	cooldown_label.text = "⏱ Cooldown: %.1fs" % cd
-	yield_label.text = "📦 Yield: %d por cosecha" % active_generator.yield_per_node
+	cooldown_label.text = "⏱ Una cosecha cada %.1f s" % cd
+	yield_label.text = "📦 %d por cosecha" % active_generator.yield_per_node
 	# Próximo upgrade: muestra el delta exacto que recibirá el jugador.
 	if active_generator.current_level < ResourceGenerator.MAX_LEVEL:
 		var next_cd: float = cd * ResourceGenerator.UPGRADE_COOLDOWN_REDUCTION
 		var bonus_yield: bool = (active_generator.current_level + 1) == 3 or (active_generator.current_level + 1) == 5
 		var preview: String = "→ %.1fs" % next_cd
 		if bonus_yield:
-			preview += "  +1 yield"
+			preview += "  y +1 por cosecha"
 		upgrade_cost_label.text = "%d ⚜  %s" % [active_generator.upgrade_cost, preview]
 		upgrade_button.text = "⬆ Mejorar a nivel %d" % (active_generator.current_level + 1)
 		upgrade_button.disabled = false
 	else:
-		upgrade_cost_label.text = "MAX"
+		upgrade_cost_label.text = ""
 		upgrade_button.text = "Nivel máximo"
 		upgrade_button.disabled = true
 	if _upgrade_handler.is_valid() and upgrade_button.pressed.is_connected(_upgrade_handler):

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="OrderData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/order_data.gd" id="1"]
+[ext_resource type="Resource" path="res://data/items/esfera_vientos.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"ord_esfera_vientos"
+display_name = "La academia, con urgencia"
+requested_item = ExtResource("2")
+requested_quantity = 1
+coin_reward = 748
+reputation_reward = 4
+time_limit = 0.0
+tier = 4
+min_reputation = 80

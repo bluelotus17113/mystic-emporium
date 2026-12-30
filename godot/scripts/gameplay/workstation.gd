@@ -138,7 +138,7 @@ func _build_hover_label() -> void:
 	_hover_label.position = Vector2(-70, -80)
 	_hover_label.custom_minimum_size = Vector2(140, 0)
 	_hover_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hover_label.add_theme_font_size_override(&"font_size", 11)
+	_hover_label.add_theme_font_size_override(&"font_size", 17)
 	_hover_label.add_theme_color_override(&"font_color", Color(1, 0.95, 0.7, 1))
 	_hover_label.add_theme_color_override(&"font_outline_color", Color(0, 0, 0, 0.85))
 	_hover_label.add_theme_constant_override(&"outline_size", 4)

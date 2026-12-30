@@ -45,11 +45,11 @@ func try_buy(worker_type: int) -> void:
 		return
 	var cost: int = get_price(worker_type)
 	if InventoryManager.arcane_coins < cost:
-		purchase_failed.emit("Coins insuficientes (necesitas %d ⚜)." % cost)
+		purchase_failed.emit("Te faltan monedas: cuesta %d ⚜." % cost)
 		print("[Shop] FAIL: not enough coins")
 		return
 	if not InventoryManager.spend_coins(cost):
-		purchase_failed.emit("No se pudo descontar coins.")
+		purchase_failed.emit("No se pudo cobrar.")
 		print("[Shop] FAIL: spend_coins returned false")
 		return
 
@@ -57,7 +57,7 @@ func try_buy(worker_type: int) -> void:
 	# Defensa: si el load del PackedScene falló (ej. sprites sin .import generado),
 	# el valor es null. instantiate() sobre null crashea el juego, así que abortamos.
 	if scene == null:
-		purchase_failed.emit("Escena del worker no se pudo cargar. Reiniciá Godot.")
+		purchase_failed.emit("Escena del worker no se pudo cargar. Reinicia el juego.")
 		# Reembolsar las coins porque ya las gastamos arriba.
 		InventoryManager.devolver_monedas(cost)
 		print("[Shop] FAIL: scene is null for type %d (load failed)" % worker_type)
@@ -100,12 +100,17 @@ func get_save_state() -> Dictionary:
 			continue
 		workers.append({
 			"type": int(w.worker_type),
-			"x": w.global_position.x,
-			"y": w.global_position.y,
+			"x": _donde(w).x,
+			"y": _donde(w).y,
 			# Identidad y progresión (nombre, nivel, XP, rasgo, energía).
 			"state": w.get_save_dict() if w.has_method("get_save_dict") else {},
 		})
 	return {"prices": price_save, "workers": workers}
+
+
+## Quien anda de expedición se guarda en su casa: al cargar, sale andando otra vez.
+static func _donde(w: Node2D) -> Vector2:
+	return w._home_position if w is WorkerBase and not w.expedicion.is_empty() else w.global_position
 
 
 func load_save_state(data: Dictionary) -> void:
@@ -151,10 +156,10 @@ func try_contratar(idx: int) -> void:
 		return
 	var precio: int = int(cand["price"])
 	if InventoryManager.arcane_coins < precio:
-		purchase_failed.emit("Coins insuficientes (necesitas %d ⚜)." % precio)
+		purchase_failed.emit("Te faltan monedas: cuesta %d ⚜." % precio)
 		return
 	if not InventoryManager.spend_coins(precio):
-		purchase_failed.emit("No se pudo descontar coins.")
+		purchase_failed.emit("No se pudo cobrar.")
 		return
 	var scene: PackedScene = worker_scenes[tipo]
 	var inst = scene.instantiate() if scene != null else null
