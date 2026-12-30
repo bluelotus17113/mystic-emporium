@@ -781,7 +781,7 @@ func _pasos(delta: float) -> void:
 		_step_accum -= delta
 		if _step_accum <= 0.0:
 			_step_accum = 0.42
-			AudioManager.play_positional(&"footstep", global_position, 0.3)
+			AudioManager.pisar(global_position)
 			FootDust.spawn(self)
 			FootPrint.maybe(self)
 	else:

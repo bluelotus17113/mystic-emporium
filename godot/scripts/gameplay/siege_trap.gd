@@ -119,4 +119,4 @@ func _process(delta: float) -> void:
 	if hit_any:
 		_cd = interval
 		VFXManager.play(VFXManager.FX.BUILD, global_position)
-		AudioManager.play_beep(320.0, 0.06, -18.0)
+		AudioManager.play_positional(&"trampa", global_position)

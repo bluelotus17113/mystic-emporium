@@ -7,7 +7,7 @@
 script = ExtResource("1_re")
 id = &"res_explotar_bosque"
 display_name = "Cultivo Arcano"
-description = "Investigación tier 1."
+description = "Una arboleda junto a casa, y madera arcana sin ir a buscarla."
 required_station_type = 1
 research_time = 18
 coin_cost = 91

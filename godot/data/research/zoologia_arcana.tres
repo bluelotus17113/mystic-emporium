@@ -8,7 +8,7 @@
 script = ExtResource("1_re")
 id = &"res_zoologia_arcana"
 display_name = "Zoología Arcana"
-description = "Investigación tier 4."
+description = "Un grifo regala una pluma a quien sabe por dónde acercarse."
 required_station_type = 5
 research_time = 70
 coin_cost = 3600

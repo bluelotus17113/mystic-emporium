@@ -8,7 +8,7 @@
 script = ExtResource("1_re")
 id = &"res_invocacion_avanzada"
 display_name = "Invocación Avanzada"
-description = "Investigación tier 5."
+description = "Llamar al tiempo por su nombre, y convencerlo de que entre en un reloj."
 required_station_type = 5
 research_time = 120
 coin_cost = 8960

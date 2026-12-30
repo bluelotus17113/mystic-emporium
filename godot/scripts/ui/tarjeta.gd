@@ -11,10 +11,10 @@ static var _cola: Array = []
 static var _abierta: Tarjeta = null
 
 
-static func mostrar(padre: Node, titulo: String, lineas: Array, extra: String = "", al_extra := Callable()) -> void:
+static func mostrar(padre: Node, titulo: String, lineas: Array, extra: String = "", al_extra := Callable(), gesto: int = -1) -> void:
 	if padre == null or lineas.is_empty():
 		return
-	_cola.append([weakref(padre), titulo, lineas, extra, al_extra])
+	_cola.append([weakref(padre), titulo, lineas, extra, al_extra, gesto])
 	_siguiente()
 
 
@@ -27,16 +27,26 @@ static func _siguiente() -> void:
 		if padre != null:
 			_abierta = Tarjeta.new()
 			padre.add_child(_abierta)
-			_abierta._montar(d[1], d[2], d[3], d[4])
+			_abierta._montar(d[1], d[2], d[3], d[4], d[5])
 			return
 
 
-func _montar(titulo: String, lineas: Array, extra: String, al_extra: Callable) -> void:
+## `gesto`: si lo dice la maga, con qué cara (ver Bocadillo); -1 = sin retrato.
+func _montar(titulo: String, lineas: Array, extra: String, al_extra: Callable, gesto: int) -> void:
 	add_theme_stylebox_override(&"panel", UIPalette.marco("panel", 18.0, 14.0))
 	custom_minimum_size.x = ANCHO
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override(&"separation", 8)
-	add_child(v)
+	if gesto >= 0:
+		custom_minimum_size.x = 580.0   # cabe a la izquierda de la barra de botones
+		var f := HBoxContainer.new()
+		f.add_theme_constant_override(&"separation", 16)
+		add_child(f)
+		f.add_child(Bocadillo.retrato(gesto))
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		f.add_child(v)
+	else:
+		add_child(v)
 	var t := Label.new()
 	t.text = titulo
 	UIPalette.fuente(t)

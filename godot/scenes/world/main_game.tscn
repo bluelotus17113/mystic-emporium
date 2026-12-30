@@ -46,8 +46,6 @@
 [ext_resource type="Script" path="res://scripts/ui/perf_overlay.gd" id="52_perf"]
 [ext_resource type="PackedScene" uid="uid://b5j8r7oam1p01" path="res://scenes/world/ambient_particles.tscn" id="42_amb"]
 [ext_resource type="PackedScene" uid="uid://cppurrkl810vu" path="res://scenes/ui/ending_overlay.tscn" id="43_end"]
-[ext_resource type="AudioStream" uid="uid://olv7u3ep034i" path="res://audio/sfx/ambient_birds.wav" id="44_amb_birds"]
-[ext_resource type="AudioStream" uid="uid://cqnqsl02llgi4" path="res://audio/sfx/ambient_wind.wav" id="45_amb_wind"]
 [ext_resource type="PackedScene" uid="uid://b5j8r7oam1f3a" path="res://scenes/ui/recipe_book_panel.tscn" id="46_rbook"]
 [ext_resource type="PackedScene" uid="uid://b5j8r7n9m1f77" path="res://scenes/ui/album_panel.tscn" id="48_album"]
 [ext_resource type="PackedScene" uid="uid://b5j8r7n9m1w88" path="res://scenes/ui/wardrobe_panel.tscn" id="49_wardrobe"]
@@ -87,21 +85,6 @@ size = Vector2(3840, 2304)
 fill_color = Color(0.18, 0.42, 0.22, 0.04)
 border_color = Color(0.4, 0.85, 0.45, 0.55)
 label_text = "Patio Natural"
-
-[node name="AmbientBirds" type="AudioStreamPlayer2D" parent="Zones/ZoneNature" unique_id=2043676253]
-position = Vector2(400, 200)
-stream = ExtResource("44_amb_birds")
-volume_db = -22.0
-autoplay = true
-max_distance = 1200.0
-attenuation = 1.2
-
-[node name="AmbientWind" type="AudioStreamPlayer2D" parent="Zones/ZoneNature" unique_id=967042544]
-position = Vector2(400, 200)
-stream = ExtResource("45_amb_wind")
-volume_db = -24.0
-autoplay = true
-max_distance = 1400.0
 
 [node name="ZoneWorkshop" type="Node2D" parent="Zones" unique_id=444723087 groups=["taller_visual"]]
 position = Vector2(-1315, 34)

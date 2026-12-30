@@ -177,7 +177,6 @@ func _check_achievements() -> void:
 				PrestigeManager.lifetime_stars += stars
 				reward_txt += " +%d★" % stars
 			NotificationManager.post("🏆 Logro: %s%s" % [ach.label, reward_txt], NotificationManager.Kind.REWARD)
-			AudioManager.play_beep(1480.0, 0.2, -8.0)
 			achievement_unlocked.emit(ach.id, ach.label)
 	_checking = false
 

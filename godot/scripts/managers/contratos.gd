@@ -68,6 +68,12 @@ func al_alcance(tipo: int) -> bool:
 		return not c.is_empty() and int(c.type) == tipo and int(c.price) <= InventoryManager.arcane_coins)
 
 
+## Lo que pide hoy el más barato de ese oficio; 0 si no hay ninguno en la bolsa.
+func precio_de(tipo: int) -> int:
+	var p: Array = candidatos_crudos().filter(func(c): return not c.is_empty() and int(c.type) == tipo).map(func(c): return int(c.price))
+	return 0 if p.is_empty() else p.min()
+
+
 ## ¿Quedan plazas de este tipo? (máx. 10 por tipo).
 func puede_contratar(tipo: int) -> bool:
 	return _contar_activos(tipo) < MAX_POR_TIPO

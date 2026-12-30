@@ -6,8 +6,8 @@
 [resource]
 script = ExtResource("1_re")
 id = &"res_forja_mistica"
-display_name = "Construcción Forja"
-description = "Investigación tier 2."
+display_name = "Planos de la Forja"
+description = "Planos para levantar la Forja: fuego que no se apaga y yunque que canta."
 required_station_type = 2
 research_time = 30
 coin_cost = 290

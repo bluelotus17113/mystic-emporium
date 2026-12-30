@@ -7,7 +7,7 @@
 script = ExtResource("1_re")
 id = &"res_encantamiento_basico"
 display_name = "Encantamiento Básico"
-description = "Investigación tier 3."
+description = "La primera runa que no se borra al tocarla. Se prueba en una daga."
 required_station_type = 3
 research_time = 40
 coin_cost = 1050

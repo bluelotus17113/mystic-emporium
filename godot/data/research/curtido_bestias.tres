@@ -8,7 +8,7 @@
 script = ExtResource("1_re")
 id = &"res_curtido_bestias"
 display_name = "Curtido de Bestias"
-description = "Investigación tier 3."
+description = "Del cuidado del cuero sale un aceite que no deja pasar ni la lluvia."
 required_station_type = 5
 research_time = 35
 coin_cost = 1050

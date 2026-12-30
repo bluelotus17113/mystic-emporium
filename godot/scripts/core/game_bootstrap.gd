@@ -64,14 +64,11 @@ func _ready() -> void:
 	var celeb := preload("res://scripts/fx/celebration_fx.gd").new()
 	celeb.name = "CelebrationFX"
 	add_child(celeb)
-	# Flecha guía del tutorial: apunta al objetivo del paso actual.
-	var tut_ptr := preload("res://scripts/fx/tutorial_pointer.gd").new()
-	tut_ptr.name = "TutorialPointer"
-	add_child(tut_ptr)
-	# Tráfico de fondo en la recepción (transeúntes) + micro-eventos cozy.
-	var village := VillageLife.new()
-	village.name = "VillageLife"
-	add_child(village)
+	# Lo que toca pulsar en el tutorial.
+	var foco := Foco.new()
+	foco.name = "Foco"
+	add_child(foco)
+	# La calle, la fachada y los micro-eventos cozy.
 	var villa_viva := VillaViva.new()
 	villa_viva.name = "VillaViva"
 	add_child(villa_viva)
@@ -90,6 +87,10 @@ func _ready() -> void:
 		var villa_panel: Control = preload("res://scripts/ui/villa_panel.gd").new()
 		villa_panel.name = "VillaPanel"
 		ui_canvas.add_child(villa_panel)
+		var mini := MiniMapa.new()
+		mini.name = "MiniMapa"
+		ui_canvas.add_child(mini)
+		ui_canvas.move_child(mini, 0)   # debajo de los paneles
 		var isla_panel: Control = preload("res://scripts/ui/isla_panel.gd").new()
 		isla_panel.name = "IslaPanel"
 		ui_canvas.add_child(isla_panel)
@@ -119,6 +120,8 @@ func _ready() -> void:
 	add_child(blife)
 	add_child(Pesca.new())
 	add_child(Hallazgos.new())
+	add_child(Cofres.new())
+	add_child(Niebla.new())
 	# Directo, no diferido: el save reinstancia lo construido al final de este
 	# mismo _ready(), y si las sombras aún no existen esas torretas y estaciones
 	# nacen sin sombra hasta reiniciar.
@@ -400,6 +403,7 @@ func _wire_audio_hooks() -> void:
 			VFXManager.call_deferred(&"play", VFXManager.FX.ACHIEVEMENT, proto.global_position + Vector2(0, -32)))
 	ResearchManager.research_completed.connect(func(_research):
 		AudioManager.call_deferred(&"play_named", &"research_complete"))
+	ResearchManager.research_started.connect(func(_research): AudioManager.play_named(&"estudio_empieza", 0.0))
 	OrderManager.order_completed.connect(func(_order):
 		var counter: Node2D = get_tree().get_first_node_in_group("customer_counter")
 		if counter != null:
@@ -423,7 +427,6 @@ func _wire_audio_hooks() -> void:
 		AudioManager.play_named(&"ui_open"))
 	UIManager.panel_closed.connect(func(_panel):
 		AudioManager.play_named(&"ui_close"))
-	# HUD buttons → ui_click (+ hover en ActionBar)
 	call_deferred("_hook_ui_buttons")
 
 
@@ -435,36 +438,22 @@ func _hook_workstation_audio(station: Node) -> void:
 
 
 func _on_workstation_upgraded(_new_level: int) -> void:
-	AudioManager.play_named(&"level_up")
+	AudioManager.play_named(&"mejora")
 
 
+## Todos los botones, también los que nacen después.
 func _hook_ui_buttons() -> void:
-	# Recorre el HUD y conecta cada Button al ui_click sfx.
-	var hud: Node = get_tree().get_first_node_in_group("hud_root")
-	if hud == null:
-		# fallback: busca en hud_canvas_path
-		if hud_canvas_path != NodePath(""):
-			hud = get_node_or_null(hud_canvas_path)
-	if hud == null:
-		return
-	_attach_click_recursive(hud)
-	# Hover solo en ActionBar (los 9 botones principales).
-	var action_bar: Node = hud.get_node_or_null("Root/ActionBar")
-	if action_bar != null:
-		for child in action_bar.get_children():
-			if child is Button:
-				var b: Button = child as Button
-				if not b.mouse_entered.is_connected(_play_ui_hover):
-					b.mouse_entered.connect(_play_ui_hover)
+	for b in get_tree().root.find_children("*", "BaseButton", true, false):
+		_hook_boton(b)
+	get_tree().node_added.connect(func(n: Node):
+		if n is BaseButton:
+			_hook_boton(n))
 
 
-func _attach_click_recursive(node: Node) -> void:
-	if node is Button:
-		var b: Button = node as Button
-		if not b.pressed.is_connected(_play_ui_click):
-			b.pressed.connect(_play_ui_click)
-	for child in node.get_children():
-		_attach_click_recursive(child)
+func _hook_boton(b: BaseButton) -> void:
+	if not b.pressed.is_connected(_play_ui_click):
+		b.pressed.connect(_play_ui_click)
+		b.mouse_entered.connect(_play_ui_hover)
 
 
 func _play_ui_click() -> void:
@@ -565,6 +554,7 @@ func _wire_managers() -> void:
 		var canvas: Node = get_node_or_null(canvas_name)
 		if canvas != null:
 			WindowController.register_main_ui(canvas)
+	WindowController.register_main_ui.call_deferred(get_node_or_null("Foco"))
 
 
 func _wire_scene_objects() -> void:

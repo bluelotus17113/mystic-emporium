@@ -7,8 +7,8 @@
 [resource]
 script = ExtResource("1_re")
 id = &"res_observatorio"
-display_name = "Construcción Observatorio"
-description = "Investigación tier 4."
+display_name = "Caza de Rayos"
+description = "Subir donde caen los rayos, y volver con uno guardado en papel."
 required_station_type = 7
 research_time = 80
 coin_cost = 4000

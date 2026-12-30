@@ -204,7 +204,7 @@ func try_upgrade() -> bool:
 		yield_per_node += 1
 	upgrade_cost = int(upgrade_cost * UPGRADE_COST_MULTIPLIER)
 	VFXManager.play(VFXManager.FX.UPGRADE, global_position)
-	AudioManager.play_beep(1240.0, 0.15, -10.0)
+	AudioManager.play_named(&"mejora")
 	StatsManager.bump("upgrades_done", 1)
 	upgraded.emit(current_level)
 	return true

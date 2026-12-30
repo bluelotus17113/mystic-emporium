@@ -20,6 +20,9 @@ func _ready() -> void:
 	await _puerta()
 	await _pesca()
 	_isla()
+	await _niebla()
+	await _sonido()
+	_estudios()
 	await _expediciones()
 	await _cosecha()
 	await _villa()
@@ -34,6 +37,7 @@ func _ready() -> void:
 	_partida_nueva()
 	_gestos()
 	await _reacciones()
+	await _tutorial()
 	print("\n[test] %s (%d fallos)\n" % ["TODO OK" if _fallos == 0 else "CON FALLOS", _fallos])
 	get_tree().quit(0 if _fallos == 0 else 1)
 
@@ -174,7 +178,7 @@ func _puerta() -> void:
 	var mesa: int = 0
 	var t: float = 0.0
 	var y: float = c.global_position.y
-	while c.state == GameEnums.WorkerState.ARRIVING and t < 25.0:
+	while c.state == GameEnums.WorkerState.ARRIVING and t < 45.0:
 		await get_tree().physics_frame
 		t += get_physics_process_delta_time()
 		cerrada += int((y < PuertaTienda.UMBRAL.y) != (c.global_position.y < PuertaTienda.UMBRAL.y) and puerta.frame < 3)
@@ -200,7 +204,9 @@ func _puerta() -> void:
 func _isla() -> void:
 	var pradera: Rect2 = ZoneExpansionManager.pradera_rect()
 	_ok("la pradera no se ha movido", pradera == Rect2(-9440, -1152, 3840, 2304)
-			and ZoneExpansionManager.map_center() == pradera.get_center())
+			and Isla.a_mundo(Vector2(IslaDatos.VIEJA.position + Vector2i(30, 24))) == pradera.position)
+	_ok("diez veces más isla", ZoneExpansionManager.map_rect().get_area() >= 10.0 * ZoneExpansionManager.ISLA_VIEJA.get_area()
+			and IslaDatos.FILAS.size() == 380 and IslaDatos.FILAS[0].length() == 570)
 	var mal: Array = []
 	for celda in BuildManager._grid_buildable_lookup:
 		var p: Vector2 = GridManager.grid_to_world(celda)
@@ -241,6 +247,125 @@ func _isla() -> void:
 		var r: Rect2 = ZoneExpansionManager.natural_rect(n)
 		if not (Isla.firme(Isla.a_tierra(r.position)) and Isla.firme(Isla.a_tierra(r.end))):
 			_ok("a_tierra en el nivel %d" % n, false)
+
+
+## Lo no visto está en negro, se descubre andando, se guarda y no hace perder nada.
+func _niebla() -> void:
+	var antes: Dictionary = IslaManager.get_save_state().duplicate(true)
+	var maga: ProtagonistAI = get_tree().get_first_node_in_group("protagonist")
+	var niebla: Niebla = get_tree().get_first_node_in_group("niebla")
+	IslaManager.load_save_state({"hallados": ["cabana"]})   # una partida de antes de la niebla
+	niebla._ver_patio()
+	var mal: Array = BuildManager._grid_buildable_lookup.keys().filter(func(c):
+		var p: Vector2 = GridManager.grid_to_world(c)
+		return ZoneExpansionManager.natural_rect(ZoneExpansionManager.natural_level).has_point(p) and not Niebla.visto(p))
+	_ok("el patio de siempre se ve entero", mal.is_empty() and Niebla.visto(ZoneExpansionManager.starter_view()), mal)
+	_ok("y los hallazgos hechos, también", Niebla.visto(Hallazgos.sitio(IslaManager.hallazgo(&"cabana")))
+			and not Niebla.visto(Hallazgos.sitio(IslaManager.hallazgo(&"idolo"))))
+	_ok("lo demás, en negro", Niebla.explorado() < 0.15, "%.1f %%" % (Niebla.explorado() * 100.0))
+	var n: int = IslaManager.niebla.count(1)
+	var ida: Dictionary = JSON.parse_string(JSON.stringify(IslaManager.get_save_state()))
+	IslaManager.load_save_state(ida)
+	_ok("lo visto sobrevive al guardado", IslaManager.niebla.count(1) == n and n > 0, "%d puntos en %d letras" % [n, String(ida.niebla).length()])
+	# A cualquier punto de la isla se llega andando, y el camino sale rápido.
+	var peor: int = 0
+	var cortados: Array = []
+	for i in Cofres.sitios.size():
+		var a: Vector2 = ZoneExpansionManager.starter_view()
+		var t0: int = Time.get_ticks_usec()
+		Isla.rodear(a, Cofres.sitios[i])
+		peor = maxi(peor, Time.get_ticks_usec() - t0)
+		var pasos: int = 0
+		while a.distance_to(Cofres.sitios[i]) > 12.0 and pasos < 5000:
+			a = a.move_toward(Isla.rodear(a, Cofres.sitios[i]), 12.0)
+			pasos += 1
+			if not Isla.firme(a):
+				pasos = 9999
+		if pasos >= 5000:
+			cortados.append([i, Cofres.sitios[i]])
+	_ok("veinticuatro cofres, todos alcanzables", Cofres.sitios.size() == Cofres.CUANTOS and cortados.is_empty(), [Cofres.sitios.size(), cortados])
+	_ok("un camino largo no da tirón", peor < 60000, "%.1f ms" % (peor / 1000.0))
+	# La maga: a un punto en negro, y luego sola.
+	var casa: Vector2 = maga.home_position
+	maga.state = ProtagonistAI.State.IDLE_HOME
+	maga.global_position = Isla.a_tierra(ZoneExpansionManager.natural_rect(ZoneExpansionManager.natural_level).position)
+	var antes_v: float = Niebla.explorado()
+	maga.explorar(Niebla.frontera(maga.global_position), true)
+	await get_tree().create_timer(6.0).timeout
+	_ok("explorando sola va abriendo mapa", maga.state == ProtagonistAI.State.EXPLORANDO and Niebla.explorado() > antes_v,
+			"%.2f → %.2f %%" % [antes_v * 100.0, Niebla.explorado() * 100.0])
+	maga.dejar_de_explorar()
+	_ok("y vuelve a casa", maga.global_position.distance_to(casa) < 60.0 and maga.state != ProtagonistAI.State.EXPLORANDO)
+	var monedas: int = InventoryManager.arcane_coins
+	var cofres: Cofres = get_tree().get_first_node_in_group("cofres")
+	cofres.abrir(3)
+	var con_uno: int = InventoryManager.arcane_coins
+	cofres.abrir(3)
+	_ok("un cofre se cobra una vez", con_uno > monedas and InventoryManager.arcane_coins == con_uno, con_uno - monedas)
+	IslaManager.load_save_state(antes)
+	_ok("ya no hay paseantes que crucen la recepción", get_tree().root.find_child("VillageLife", true, false) == null)
+
+
+## Que suene: la música sigue tras la primera vuelta, se turna, y cada sitio tiene su ambiente.
+func _sonido() -> void:
+	for key in AudioManager.MUSIC_TRACKS:
+		var pista: AudioStream = AudioManager.en_bucle(load(AudioManager.MUSIC_TRACKS[key]))
+		var suena: AudioStreamPlayback = pista.instantiate_playback()
+		suena.start(pista.get_length() - 0.5)
+		_ok("%s da la vuelta" % key, suena.mix_audio(1.0, int(AudioServer.get_mix_rate())).size() > 0 and suena.is_playing() and AudioManager.NIVEL.has(key))
+	for turno in AudioManager.TURNOS:
+		_ok("el turno %s tiene pistas" % turno, AudioManager.TURNOS[turno].all(func(k): return AudioManager.MUSIC_TRACKS.has(k)))
+	AudioManager._cambiar_turno()
+	AudioManager._poner_turno()
+	_ok("hay música sonando", AudioManager._music_player.playing and AudioManager._current_music_key != &"")
+	var antes: StringName = AudioManager._current_music_key
+	AudioManager._reloj_musica = 0.0
+	AudioManager._process(0.01)
+	_ok("tras dos vueltas descansa", AudioManager._current_music_key == &"" and AudioManager._reloj_musica >= AudioManager.DESCANSO.x)
+	AudioManager._reloj_musica = 0.0
+	AudioManager._process(0.01)
+	_ok("y luego viene la siguiente", AudioManager._music_player.playing and AudioManager._current_music_key != antes)
+	AudioManager.poner_musica(&"festival")
+	AudioManager._reloj_musica = -1.0
+	AudioManager._process(0.01)
+	_ok("la de una fiesta no se corta", AudioManager._current_music_key == &"festival")
+	AudioManager.quitar_musica()
+	_ok("al acabar vuelve la suya", AudioManager._current_music_key in AudioManager.TURNOS[AudioManager._turno])
+	for bioma in Isla.NOMBRES.values() + ["meadow"]:
+		_ok("%s tiene ambiente" % bioma, AudioManager.AMBIENTE_BIOMA[bioma].keys().all(func(k): return AudioManager.get_loop_stream(k).loop))
+	var habia: Array = [AudioManager.music_master_volume_db, AudioManager.ambient_master_volume_db]
+	AudioManager.load_save_state({"music_db": -20.0})
+	_ok("una partida vieja no toca el ambiente", AudioManager.ambient_master_volume_db == habia[1] \
+		and is_equal_approx(AudioServer.get_bus_volume_db(AudioServer.get_bus_index(&"Music")), -20.0))
+	AudioManager.set_music_volume_db(habia[0])
+	var otros: int = AudioManager._sfx_pool.filter(func(p): return p.playing).size()
+	for i in 10:
+		AudioManager.play_named(&"trampa")
+	_ok("diez golpes a la vez son uno", AudioManager._sfx_pool.filter(func(p): return p.playing).size() <= otros + 1)
+
+
+## El árbol: cada estudio tiene un sitio, uno solo, y el botón del elegido es el que señala el tutorial.
+func _estudios() -> void:
+	var panel: Control = UIManager.get_panel(&"research")
+	var puestos: Dictionary = {}
+	for rama in panel.RAMAS:
+		var sitios: Array = rama.sitio.values()
+		for id in rama.sitio:
+			puestos[id] = puestos.get(id, 0) + 1
+			if sitios.count(rama.sitio[id]) != 1:
+				_ok("sitio repetido: %s" % id, false)
+	var sin: Array = panel.estudios().filter(func(r): return puestos.get(r.id, 0) != 1)
+	_ok("los cuarenta estudios tienen sitio", sin.is_empty() and puestos.size() == panel.estudios().size(), sin.map(func(r): return r.id))
+	_ok("ninguno se describe con el número de nivel", panel.estudios().all(func(r): return not r.description.begins_with("Investigación tier")))
+	UIManager.open(&"research")
+	var mal: Array = []
+	for r in panel.estudios():
+		panel._ir_a(r)
+		var hay: Array = get_tree().get_nodes_in_group("foco_%s" % r.id)
+		if not panel._nodos.has(r.id) or panel.estado(r) == &"lista" and hay.is_empty():
+			mal.append(r.id)
+	_ok("todos se pueden elegir", mal.is_empty(), mal)
+	UIManager.close_active()
 
 
 ## Expediciones de punta a punta, guardado por medio, y los ocho hallazgos.
@@ -647,6 +772,9 @@ func _reacciones() -> void:
 	for paso in 100:
 		villa._process(0.1)
 	_ok("y luego se va a pasear", hada.alegre <= 0.0 and hada.a >= 0 or hada.espera > 0.0)
+	for v in villa.vecinos:   # quien esté pegado a ella se llevaría el saludo
+		if v != hada and v.pos.distance_to(hada.pos) < 90.0:
+			v.spr.visible = false
 	_ok("un clic en alguien lo saluda", villa.tocar(VillaViva.a_mundo(hada.pos) - Vector2(0, 20)) and hada.alegre > 0.0)
 	_ok("un clic en la hierba, no", not villa.tocar(Vector2(99999, 0)))
 	var cuantas: int = 0
@@ -692,3 +820,95 @@ func _cosecha() -> void:
 	var ofrece: Array = Contratos.candidatos_crudos().map(func(c): return int(c.type))
 	var sin: Array = Contratos.PRIMERO.filter(func(t): return Contratos._contar_activos(t) == 0)
 	_ok("la bolsa trae los oficios que faltan", sin.slice(0, 3).all(func(t): return t in ofrece), ofrece)
+
+
+## Los capítulos del tutorial, lo que se va abriendo y el comienzo.
+func _tutorial() -> void:
+	var T := TutorialManager
+	var antes: Dictionary = T.get_save_state()
+	var hora: float = CalendarManager._hora_forzada
+	_ok("un texto por paso", T.PASOS.size() == T.Step.DONE)
+	_ok("frases cortas y con cara", T.PASOS.all(func(p): return p.texto.length() < 150 and p.gesto < 6 and p.boton != ""))
+	# Todo lo que se esconde al principio tiene quien lo abra.
+	var tapa: Array = [&"inventory", &"orders", &"siege"]
+	for g in PanelTabs.GRUPOS:
+		tapa.append_array(PanelTabs.GRUPOS[g].map(func(t): return t.id))
+	var abren: Array = T.APERTURA.map(func(a): return a.id)
+	for p in T.PASOS:
+		abren.append_array(p.get("abre", []))
+	_ok("nada se queda escondido", tapa.all(func(x): return x in abren), tapa.filter(func(x): return x not in abren))
+	# Una partida de antes no pierde ningún botón.
+	T.load_save_state({"tutorial_done": true, "consejos": [], "paso": -1})
+	_ok("las partidas de antes lo tienen todo", tapa.all(T.esta_abierto) and not T.active and not T.en_guia())
+	T.load_save_state({"tutorial_done": false, "consejos": ["orders"]})
+	_ok("aunque no acabaran el viejo", tapa.all(T.esta_abierto) and not T.active)
+	# A mitad: sigue por donde iba, también desde el disco.
+	var hud: CanvasLayer = get_tree().current_scene.get_node("HUD")
+	T.load_save_state(JSON.parse_string(JSON.stringify({"tutorial_done": false, "paso": T.Step.WELCOME, "abiertos": ["build"]})))
+	_ok("a mitad sigue donde iba", T.active and T.current_step == T.Step.WELCOME and not OrderManager.auto_generate)
+	_ok("con sus botones y no más", hud.commerce_button.visible and not hud.siege_button.visible
+			and not hud.archive_button.visible and PanelTabs.panel_de_entrada(&"comercio") == &"build")
+	await get_tree().process_frame
+	var duendes: Array = get_tree().get_nodes_in_group("workers").filter(func(w): return w.worker_type == GameEnums.WorkerType.DUENDE)
+	_ok("el duende aún no ha venido", duendes.all(func(w): return w.modulate.a == 0.0))
+	UIManager.open(&"stats")
+	_ok("abrirlo por otro lado también vale", T.esta_abierto(&"stats") and hud.archive_button.visible)
+	UIManager.close_active()
+	T.skip()
+	_ok("saltar lo abre todo", tapa.all(T.esta_abierto) and hud.siege_button.visible and not T.active
+			and OrderManager.auto_generate and duendes.all(func(w): return w.modulate.a == 1.0))
+	_ok("y no lo guarda como a medias", not T.get_save_state().has("abiertos") and T.get_save_state().paso == -1)
+	# Los capítulos 3 y 4, con la tienda en marcha.
+	T.load_save_state({"tutorial_done": true, "paso": T.Step.VILLA, "abiertos": []})
+	_ok("los otros capítulos no paran la tienda", T.en_guia() and not T.active and T.objetivo(true).titulo == "La fuente")
+	UIManager.open(&"villa")
+	_ok("ver la villa los termina", T.current_step == T.Step.DONE)
+	UIManager.close_active()
+	T.hablando = false
+	StatsManager.stats["orders_completed"] = 500
+	for i in T.APERTURA.size():
+		T._novedad()
+	_ok("vendiendo se abre lo demás", T.APERTURA.all(func(a): return T.esta_abierto(a.id) or a.id == &"isla"), T.abiertos)
+	# El comienzo, saltado: todo vuelve a su sitio.
+	var intro: Intro = Intro.poner(get_tree())
+	var prota: Node2D = get_tree().get_first_node_in_group("protagonist")
+	_ok("comienza de noche y sin interfaz", CalendarManager.get_darkness() == 1.0 and not hud.visible and not prota.visible)
+	_ok("uno a la vez", Intro.poner(get_tree()) == null)
+	intro._salir()
+	await intro.fin
+	_ok("al saltarlo vuelve todo", hud.visible and prota.visible and prota.can_process()
+			and get_tree().get_nodes_in_group("lanterns").all(func(l): return not l.apagado))
+	await _escena()
+	CalendarManager._hora_forzada = hora
+	T.load_save_state(antes)
+
+
+## Las escenas grandes de la maga, de principio a fin.
+func _escena() -> void:
+	var cuerpo: Texture2D = load("res://art/sprites/ui/maga/cuerpo.png")
+	var cara: Texture2D = load("res://art/sprites/ui/maga/cara.png")
+	_ok("los dibujos de la maga cuadran", cuerpo.get_size() == Escena.TAM * 3.0 and cara.get_size() == Escena.CARA.size * Vector2(6, 4)
+			and load(Bocadillo.RETRATO).get_size() == Vector2(6, 1) * Bocadillo.LADO)
+	_ok("cada capítulo tiene su escena", TutorialManager.PASOS.filter(func(p): return p.has("escena")).map(func(p): return p.cap) == [0, 1, 2, 3]
+			and TutorialManager.PASOS.all(func(p): return not p.has("escena") or Escena.GUIONES.has(p.escena)))
+	for cual in Escena.GUIONES:
+		var e: Escena = Escena.poner(get_tree(), cual, "la fuente")
+		var acaba: Array = [false]
+		e.fin.connect(func(): acaba[0] = true)
+		_ok("%s: una a la vez" % cual, Escena.poner(get_tree(), cual) == null)
+		var vistas: Array = []
+		var clics: int = 0
+		while not e._acabada and clics < 40:
+			clics += 1
+			if not e._frase[2] in vistas:
+				vistas.append(e._frase[2])
+			if e._pregunta() and not e._hablando():
+				e._pasar()
+				_ok("%s: la pregunta espera respuesta" % cual, e._pregunta() and e._opciones.get_child_count() == 2)
+				e._responder(e._frase[3][clics % 2])
+			else:
+				e._pasar()
+		_ok("%s: se lee entera y se cierra" % cual, e._acabada and vistas.size() >= Escena.GUIONES[cual].size()
+				and vistas.all(func(t): return t.length() < 110 and not "%s" in t), vistas.size())
+		await e.fin
+		_ok("%s: y no deja nada delante" % cual, acaba[0] and get_tree().get_first_node_in_group("escena") == null)

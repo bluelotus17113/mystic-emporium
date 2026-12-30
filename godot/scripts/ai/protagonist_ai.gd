@@ -8,7 +8,7 @@ extends CharacterBody2D
 @export var arrival_distance: float = 8.0
 @export var home_position_offset: Vector2 = Vector2.ZERO
 
-enum State { IDLE_HOME, DELIVERING, RETURNING, DRAGGING, WANDERING, CHASING_CAT, THROUGH_DOOR, PESCANDO }
+enum State { IDLE_HOME, DELIVERING, RETURNING, DRAGGING, WANDERING, CHASING_CAT, THROUGH_DOOR, PESCANDO, EXPLORANDO }
 
 const DRAG_FOLLOW_SMOOTH: float = 0.35
 const PICK_RADIUS: float = 50.0
@@ -246,12 +246,14 @@ func _physics_process(_delta: float) -> void:
 			_recover()
 		return
 	# Durante un asedio, defender manda (salvo si la estás arrastrando/entregando).
+	if SiegeManager.is_active() and state == State.EXPLORANDO:
+		dejar_de_explorar()
 	if SiegeManager.is_active() and state != State.DRAGGING and state != State.DELIVERING and _siege_combat(_delta):
 		_update_anim()
 		return
 	# Cliente toma prioridad. No interrumpe drag ni delivering (a medio teleport).
 	# Pescando tampoco: de las entregas automáticas ya se ocupa IdleAutomationManager.
-	if state not in [State.DRAGGING, State.DELIVERING, State.PESCANDO]:
+	if state not in [State.DRAGGING, State.DELIVERING, State.PESCANDO, State.EXPLORANDO]:
 		_try_pickup_task()
 	match state:
 		State.IDLE_HOME:
@@ -323,6 +325,8 @@ func _physics_process(_delta: float) -> void:
 				velocity = Vector2.ZERO
 			else:
 				_move_toward(home_position)
+		State.EXPLORANDO:
+			_tick_explorar(_delta)
 	_update_anim()
 	_tick_footsteps(_delta)
 
@@ -335,7 +339,7 @@ func _tick_footsteps(delta: float) -> void:
 	_step_accum -= delta
 	if _step_accum <= 0.0:
 		_step_accum = 0.34
-		AudioManager.play_positional(&"footstep", global_position, 0.22)
+		AudioManager.pisar(global_position)
 		FootDust.spawn(self)
 		FootPrint.maybe(self)
 
@@ -438,6 +442,75 @@ func dejar_de_pescar() -> void:
 			aparecer_en(_casa)
 			state = State.IDLE_HOME
 		_idle_timer = 0.0
+
+
+## --- Explorar la isla --------------------------------------------------------
+
+const PASO_LIGERO: float = 2.5            ## cuánto más deprisa anda por la isla
+const DESCANSO: float = 25.0              ## lo que espera al llegar antes de volverse a casa
+var _meta: Vector2 = Vector2.ZERO
+var _sola: bool = false                   ## elige ella por dónde seguir
+var _parada: float = 0.0
+var _atasco: float = 0.0
+var _antes: Vector2 = Vector2.ZERO
+
+
+## Va hasta ese punto de la isla. Con `sola`, sigue descubriendo hasta que no quede nada.
+func explorar(destino: Vector2, sola: bool = false) -> void:
+	if ocupada() or state == State.PESCANDO or _downed or SiegeManager.is_active():
+		return
+	if not ZoneExpansionManager.map_rect().has_point(global_position):
+		aparecer_en(Isla.a_tierra(ZoneExpansionManager.starter_view() + Vector2(0, 60)))
+	state = State.EXPLORANDO
+	_sola = sola
+	_meta = destino
+	_parada = 0.0
+	_atasco = 0.0
+	say("!")
+
+
+func dejar_de_explorar() -> void:
+	if state != State.EXPLORANDO:
+		return
+	state = State.IDLE_HOME
+	_idle_timer = 0.0
+	velocity = Vector2.ZERO
+	aparecer_en(home_position)
+
+
+func _tick_explorar(delta: float) -> void:
+	if _sola and Niebla.visto(_meta):
+		_meta = Niebla.frontera(global_position)
+		if _meta == Vector2.INF:
+			_sola = false
+			_meta = global_position
+			NotificationManager.post("Ya no queda nada en negro: conocéis la isla entera.", NotificationManager.Kind.REWARD)
+	if global_position.distance_to(_meta) <= arrival_distance + 6.0:
+		velocity = Vector2.ZERO
+		_parada += delta
+		if _parada >= DESCANSO:
+			dejar_de_explorar()
+		return
+	_combat_drive(_meta, delta, move_speed * PASO_LIGERO)
+	# Si algo le corta el paso un buen rato, lo salta.
+	_atasco += delta
+	if _atasco >= 1.5:
+		if global_position.distance_to(_antes) < 40.0:
+			aparecer_en(Isla.rodear(global_position, _meta) if Isla.celda(global_position).distance_to(Isla.celda(Isla.rodear(global_position, _meta))) < 26.0 else _meta)
+		_antes = global_position
+		_atasco = 0.0
+
+
+func _menu_explorar() -> void:
+	if state == State.EXPLORANDO and _sola:
+		dejar_de_explorar()
+		return
+	var cam: Node = get_tree().get_first_node_in_group("zone_camera")
+	explorar(global_position, true)
+	if state == State.EXPLORANDO:
+		cam.goto_zone(&"natural")
+		if not cam.is_following():
+			cam.follow_node(self, 1.3)
 
 
 func mirar_a(punto: Vector2) -> void:
@@ -550,6 +623,7 @@ func _open_menu() -> void:
 		{"text": "🛎 Ir a Recepción", "cb": Callable(self, "_menu_goto_zone").bind(&"recepcion")},
 		{"text": "🌳 Ir al Patio", "cb": Callable(self, "_menu_goto_zone").bind(&"natural")},
 		{"text": "Pescar en el estanque", "cb": Callable(self, "_menu_pescar")},
+		{"text": "Volver de explorar" if state == State.EXPLORANDO and _sola else "Explorar la isla", "cb": Callable(self, "_menu_explorar")},
 		{"text": "🎀 Vestuario", "cb": Callable(self, "_menu_wardrobe")},
 		{"text": "🛎 Auto-pedidos: %s" % ("ON" if auto else "OFF"), "cb": Callable(self, "_menu_toggle_orders")},
 		{"text": "😴 Descansa un poco", "cb": Callable(self, "_menu_rest")},
@@ -889,13 +963,13 @@ func _siege_combat(delta: float) -> bool:
 
 
 ## Avanza hacia `goal` esquivando obstáculos (mismo steering ligero que workers/ogros).
-func _combat_drive(goal: Vector2, delta: float) -> void:
+func _combat_drive(goal: Vector2, delta: float, veloz: float = move_speed) -> void:
 	var desired: Vector2 = (Isla.rodear(global_position, goal) - global_position).normalized()
 	var move_dir: Vector2 = desired
 	if _pavoid_time > 0.0:
 		_pavoid_time -= delta
 		move_dir = (_pavoid_dir * 0.85 + desired * 0.35).normalized()
-	velocity = move_dir * move_speed
+	velocity = move_dir * veloz
 	move_and_slide()
 	var col := get_last_slide_collision()
 	if col != null:

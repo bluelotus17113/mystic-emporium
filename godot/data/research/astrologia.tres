@@ -8,7 +8,7 @@
 script = ExtResource("1_re")
 id = &"res_astrologia"
 display_name = "Astrología"
-description = "Investigación tier 4."
+description = "Las estrellas sueltan polvo si se las mira a la hora justa."
 required_station_type = 7
 research_time = 60
 coin_cost = 3200

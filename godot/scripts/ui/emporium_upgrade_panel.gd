@@ -122,6 +122,7 @@ func _fila_patio() -> Control:
 	var buy := Button.new()
 	buy.custom_minimum_size = Vector2(96, 0)
 	buy.pressed.connect(func(): ZoneExpansionManager.expand_natural())
+	buy.add_to_group("foco_patio")
 	right.add_child(buy)
 
 	_patio = {"head": head, "cost": cost_lbl, "buy": buy}

@@ -52,7 +52,7 @@ func hit(amount: float) -> void:
 
 func _destroyed() -> void:
 	VFXManager.play(VFXManager.FX.BUILD, global_position)
-	AudioManager.play_beep(160.0, 0.16, -8.0)
+	AudioManager.play_named(&"torreta_rota")
 	if GridManager.has_method("remove_area"):
 		GridManager.remove_area(self)
 	queue_free()
@@ -96,7 +96,7 @@ func _fire(target: Node2D) -> void:
 	parent.add_child(p)
 	p.global_position = global_position + Vector2(0, -22)
 	p.setup(target, damage, slow_factor, slow_dur, proj_color, aoe_radius)
-	AudioManager.play_beep(720.0, 0.06, -16.0)
+	AudioManager.play_positional(&"torreta", global_position, 0.1)
 	if _spr != null:
 		var tw := create_tween()
 		tw.tween_property(_spr, "scale", Vector2(1.15, 0.9), 0.05)
@@ -126,7 +126,7 @@ func _fire_chain(first: Node2D) -> void:
 	parent.add_child(fx)
 	fx.global_position = Vector2.ZERO
 	fx.setup(pts)
-	AudioManager.play_beep(1100.0, 0.05, -14.0)
+	AudioManager.play_positional(&"torreta_rayo", global_position, 0.1)
 
 
 func _next_chain_target(from: Node2D, exclude: Array) -> Node2D:

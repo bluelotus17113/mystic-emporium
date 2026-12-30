@@ -8,7 +8,7 @@
 script = ExtResource("1_re")
 id = &"res_telar_magico"
 display_name = "Telar Mágico"
-description = "Investigación tier 3."
+description = "Los hilos de la noche también sirven de tinta."
 required_station_type = 3
 research_time = 40
 coin_cost = 1200

@@ -24,6 +24,7 @@ func _ready() -> void:
 	PrestigeManager.stars_changed.connect(func(_n): _refresh_prestige())
 	PrestigeManager.prestige_done.connect(func(_g, _t): _refresh_prestige())
 	InventoryManager.reputation_changed.connect(func(_r): _refresh_prestige())
+	_montar_ambiente()
 	_montar_pantalla()
 	_refresh_prestige()
 	_sync_volume_sliders()
@@ -31,12 +32,27 @@ func _ready() -> void:
 
 var _completa: CheckBox
 var _tamano: OptionButton
+var _ambiente: HSlider
+var _ambiente_valor: Label
+
+
+## La fila del ambiente es la de los efectos con otro nombre.
+func _montar_ambiente() -> void:
+	var fila: Node = $Margin/VBox/SFXRow.duplicate(0)
+	$Margin/VBox/SFXRow.add_sibling(fila)
+	fila.name = "AmbienteRow"
+	fila.get_child(0).text = "Ambiente"
+	_ambiente = fila.get_child(1)
+	_ambiente_valor = fila.get_child(2)
+	_ambiente.value_changed.connect(func(v: float):
+		_ambiente_valor.text = "%d%%" % int(v * 100)
+		AudioManager.set_ambient_volume_db(_linear_to_db(v)))
 
 
 ## Pantalla, tamaño del texto y teclas, debajo del sonido.
 func _montar_pantalla() -> void:
 	var v: VBoxContainer = $Margin/VBox
-	var sitio: int = $Margin/VBox/SFXRow.get_index() + 1
+	var sitio: int = $Margin/VBox/SFXRow.get_index() + 2
 	_completa = CheckBox.new()
 	_completa.text = "Pantalla completa (F11)"
 	_completa.toggled.connect(func(si: bool):
@@ -64,6 +80,10 @@ func _montar_pantalla() -> void:
 		UIManager.close_active()
 		get_tree().current_scene.get_node("HotkeyLegend").show())
 	$Margin/VBox/Buttons.add_child(teclas)
+	var tutorial := Button.new()
+	tutorial.text = "Repetir el tutorial"
+	tutorial.pressed.connect(func(): TutorialManager.repaso_pedido.emit())
+	$Margin/VBox/Buttons.add_child(tutorial)
 	v.add_child(Copias.boton())
 	v.move_child(v.get_child(-1), $Margin/VBox/Buttons.get_index() + 1)
 
@@ -72,6 +92,8 @@ func _sync_volume_sliders() -> void:
 	# Re-leer del AudioManager cada vez que abrimos — refleja el valor cargado del save.
 	music_slider.set_value_no_signal(_db_to_linear(AudioManager.music_master_volume_db))
 	sfx_slider.set_value_no_signal(_db_to_linear(AudioManager.sfx_master_volume_db))
+	_ambiente.set_value_no_signal(_db_to_linear(AudioManager.ambient_master_volume_db))
+	_ambiente_valor.text = "%d%%" % int(_ambiente.value * 100)
 	music_value.text = "%d%%" % int(music_slider.value * 100)
 	_completa.set_pressed_no_signal(Preferencias.pantalla_completa)
 	_tamano.select(Preferencias.tamano)
@@ -132,7 +154,7 @@ func _on_music_changed(value: float) -> void:
 func _on_sfx_changed(value: float) -> void:
 	sfx_value.text = "%d%%" % int(value * 100)
 	AudioManager.set_sfx_volume_db(_linear_to_db(value))
-	AudioManager.play_beep(660.0, 0.05, -12.0)
+	AudioManager.play_named(&"ui_click")
 
 
 func _on_save_pressed() -> void:

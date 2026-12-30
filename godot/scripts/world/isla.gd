@@ -8,10 +8,12 @@ const MAR: int = 32        ## ' '
 const AGUA: int = 126      ## '~'
 const ROCA: int = 94       ## '^'
 const SENDA: int = 61      ## '='
-const NOMBRES: Dictionary = {98: "forest", 110: "snow", 100: "desert", 99: "swamp"}
+const NOMBRES: Dictionary = {98: "forest", 110: "snow", 100: "desert", 99: "swamp", 111: "autumn", 118: "ash"}
+## Cuántas celdas se mira hacia delante para enderezar un camino.
+const VISTA: int = 24
 
 static var _rejilla: AStarGrid2D = null
-static var _rutas: Dictionary = {}  ## (celda de salida, celda de llegada) -> siguiente punto
+static var _rutas: Dictionary = {}  ## celda de llegada -> [camino, celda -> por dónde va]
 
 
 static func celda(pos: Vector2) -> Vector2i:
@@ -50,17 +52,18 @@ static func bioma(pos: Vector2) -> String:
 ## El propio punto si es firme; si no, el primero que lo sea yendo hacia el centro.
 static func a_tierra(pos: Vector2) -> Vector2:
 	while not firme(pos):
-		pos = pos.move_toward(ZoneExpansionManager.map_center(), CELDA)
+		pos = pos.move_toward(ZoneExpansionManager.PRADERA.get_center(), CELDA)
 	return pos
 
 
 ## Hasta `n` puntos al azar sobre celdas de esa letra, separados entre sí, sin
-## orilla ni roca pegadas y sin nada construido encima.
+## orilla ni roca pegadas y sin nada construido encima. Solo en la primera isla.
 static func sembrar(rng: RandomNumberGenerator, que: String, n: int, hueco: float) -> Array[Vector2]:
 	var l: int = que.unicode_at(0)
 	var celdas: Array[Vector2i] = []
-	for y in range(1, IslaDatos.FILAS.size() - 1):
-		for x in range(1, IslaDatos.FILAS[0].length() - 1):
+	var v: Rect2i = IslaDatos.VIEJA
+	for y in range(v.position.y + 1, v.end.y - 1):
+		for x in range(v.position.x + 1, v.end.x - 1):
 			var c := Vector2i(x, y)
 			if _letra(c) == l and [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT].all(
 					func(d): return _letra(c + d) == l):
@@ -86,34 +89,72 @@ static func rodear(desde: Vector2, hacia: Vector2) -> Vector2:
 	var b: Vector2i = celda(hacia)
 	if a == b or _letra(a) == 0 or not _firme(a) or not _firme(b) or _letra(b) == 0:
 		return hacia
-	var clave := Vector4i(a.x, a.y, b.x, b.y)
-	if not _rutas.has(clave):
-		if _rutas.size() > 600:
-			_rutas.clear()
-		_rutas[clave] = _siguiente(a, b)
-	var c: Vector2i = _rutas[clave]
+	var c: Vector2i = _siguiente(a, b)
 	return hacia if c == b else a_mundo(Vector2(c) + Vector2(0.5, 0.5))
 
 
-## La celda más lejana del camino a la que se llega en línea recta.
+## La celda más lejana del camino a la que se llega en línea recta. El camino se busca una
+## vez por destino: la isla es enorme y quien anda pregunta en cada fotograma.
 static func _siguiente(a: Vector2i, b: Vector2i) -> Vector2i:
-	if _despejado(a, b):
+	if maxi(absi(a.x - b.x), absi(a.y - b.y)) <= VISTA and _despejado(a, b):
 		return b
+	var ruta: Array = _rutas.get(b, [])
+	var i: int = -1 if ruta.is_empty() else _por_donde(ruta, a)
+	if i < 0:
+		ruta = _camino(a, b)
+		i = 0
+	var camino: Array[Vector2i] = ruta[0]
+	if camino.size() < 2:
+		return b
+	i = mini(i + 1, camino.size() - 1)
+	while i + 1 < camino.size() and maxi(absi(a.x - camino[i + 1].x), absi(a.y - camino[i + 1].y)) <= VISTA \
+			and _despejado(a, camino[i + 1]):
+		i += 1
+	return camino[i]
+
+
+## Por qué punto del camino va quien está en `a`, aunque se haya apartado un poco; -1 si no va por él.
+static func _por_donde(ruta: Array, a: Vector2i) -> int:
+	var idx: Dictionary = ruta[1]
+	for r in 4:
+		var mejor: int = -1
+		for y in range(-r, r + 1):
+			for x in range(-r, r + 1):
+				var c := a + Vector2i(x, y)
+				if maxi(absi(x), absi(y)) == r and idx.get(c, -1) > mejor and (r == 0 or _despejado(a, c)):
+					mejor = idx[c]
+		if mejor >= 0:
+			return mejor
+	# Atajando de celda en celda se aleja más del camino: vale la más avanzada que se vea.
+	for i in range(ruta[0].size() - 1, -1, -6):
+		var c: Vector2i = ruta[0][i]
+		if maxi(absi(a.x - c.x), absi(a.y - c.y)) <= VISTA and _despejado(a, c):
+			return i
+	return -1
+
+
+static func _camino(a: Vector2i, b: Vector2i) -> Array:
 	if _rejilla == null:
 		_rejilla = AStarGrid2D.new()
 		_rejilla.region = Rect2i(0, 0, IslaDatos.FILAS[0].length(), IslaDatos.FILAS.size())
 		_rejilla.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+		_rejilla.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+		_rejilla.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 		_rejilla.update()
 		for y in _rejilla.region.size.y:
+			var fila: String = IslaDatos.FILAS[y]
 			for x in _rejilla.region.size.x:
-				_rejilla.set_point_solid(Vector2i(x, y), not _firme(Vector2i(x, y)))
+				var l: int = fila.unicode_at(x)
+				if l == MAR or l == AGUA or l == ROCA:
+					_rejilla.set_point_solid(Vector2i(x, y))
 	var camino: Array[Vector2i] = _rejilla.get_id_path(a, b)
-	if camino.size() < 2:
-		return b
-	var i: int = 1
-	while i + 1 < camino.size() and _despejado(a, camino[i + 1]):
-		i += 1
-	return camino[i]
+	var idx: Dictionary = {}
+	for i in camino.size():
+		idx[camino[i]] = i
+	if _rutas.size() > 60:
+		_rutas.clear()
+	_rutas[b] = [camino, idx]
+	return _rutas[b]
 
 
 ## ¿Hay línea recta? Se mira el ancho de una celda: quien camina no va por el centro.

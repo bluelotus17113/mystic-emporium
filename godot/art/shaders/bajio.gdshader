@@ -16,19 +16,21 @@ float azar(vec2 c) {
 }
 
 varying vec4 tinte;
+varying vec2 mundo;   // la isla va a trozos: por coordenada de mundo no se ven las juntas
 
 void vertex() {
 	tinte = COLOR;
+	mundo = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
 }
 
 void fragment() {
 	// COLOR ya llega con la textura aplicada: volver a multiplicar por ella elevaba
 	// el mapa al cuadrado (más oscuro y saturado que el mar de fondo, con un corte).
 	vec3 c = texture(TEXTURE, UV).rgb;
-	vec2 px = floor(UV / TEXTURE_PIXEL_SIZE);
+	vec2 px = floor(mundo / 2.0);   // un píxel de arte = 2 unidades
 	if (distance(c, AGUA) < 0.004) {
 		vec2 celda = floor(px / 16.0);
-		vec2 dentro = fract(UV / TEXTURE_PIXEL_SIZE / 16.0);
+		vec2 dentro = fract(mundo / 32.0);
 		// Cada celda va a su aire y la mitad en espejo: sin esto el bajío parpadea a la
 		// vez y se le ve la rejilla. Se puede porque ningún rizo toca el borde del tile.
 		float suerte = azar(celda);

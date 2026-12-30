@@ -37,6 +37,10 @@ func _ready() -> void:
 	cab.add_child(_boton("Ver la isla", func():
 		UIManager.close_active()
 		get_tree().get_first_node_in_group("zone_camera").goto_zone(&"natural")))
+	cab.add_child(_boton("Explorar", func():
+		UIManager.close_active()
+		get_tree().get_first_node_in_group("protagonist")._menu_explorar()))
+	cab.get_child(-1).tooltip_text = "La maga sale a descubrir lo que aún está en negro"
 	cab.add_child(_boton("×", UIManager.close_active))
 	_quien = _boton("", _otro)
 	_quien.tooltip_text = "Clic: elegir a otro ayudante"

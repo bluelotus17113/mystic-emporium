@@ -26,7 +26,7 @@ func _ready() -> void:
 
 
 static func sitio(h: Dictionary) -> Vector2:
-	return Isla.a_mundo(h.celda)
+	return Isla.a_mundo(h.celda + Vector2(IslaDatos.VIEJA.position))
 
 
 func _process(delta: float) -> void:
@@ -35,7 +35,7 @@ func _process(delta: float) -> void:
 		return
 	_reloj = 1.6
 	for id in _sitios:
-		if id not in IslaManager.hallados:
+		if id not in IslaManager.hallados and Niebla.visto(_sitios[id].global_position):
 			_destello(_sitios[id])
 
 
@@ -80,7 +80,7 @@ func tocar(id: StringName) -> void:
 	var lineas: Array = [h.texto]
 	if IslaManager.encontrar(id):
 		lineas.append(IslaManager.premio(h))
-		AudioManager.play_named(&"mezcla_nueva")
+		AudioManager.play_named(&"hallazgo")
 		VFXManager.play(VFXManager.FX.CRAFT_DONE, _sitios[id].global_position)
 		if IslaManager.hallados.size() == IslaManager.HALLAZGOS.size():
 			lineas.append("Ya no le quedan secretos a la isla: las expediciones traen una cuarta parte más.")

@@ -73,6 +73,7 @@ func collect() -> bool:
 		FloatingText.spawn(self, "+%d %s" % [yield_quantity, _res_emoji()], Color(0.72, 1.0, 0.6))
 		print("[Collect] +%d %s" % [yield_quantity, item_data.display_name])
 	VFXManager.play(VFXManager.FX.COLLECT, global_position)
+	AudioManager.play_positional(&"recoge", global_position, 0.1)
 	collected.emit(self)
 	# Notify owner generator (so it can start its cooldown)
 	if _generator_owner != null and _generator_owner.has_method("on_node_collected"):

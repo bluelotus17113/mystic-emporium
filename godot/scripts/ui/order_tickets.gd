@@ -110,6 +110,7 @@ func _ticket(entry) -> Button:
 	b.custom_minimum_size = LADO
 	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(_entregar.bind(entry))
+	b.add_to_group("foco_pedido")
 
 	var v := VBoxContainer.new()
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE

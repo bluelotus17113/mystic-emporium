@@ -406,6 +406,7 @@ func _build_tile(b: BuildableData) -> Dictionary:
 	btn.tooltip_text = b.description if b.description != "" else b.display_name
 	btn.disabled = InventoryManager.arcane_coins < b.cost
 	btn.pressed.connect(_on_tile_pressed.bind(b))
+	btn.add_to_group("foco_%s" % b.id)
 
 	# Tarjeta oscura con una franja izquierda del color de zona: identifica dónde
 	# se puede colocar sin teñir la ficha entera. Antes era papel crema con marco

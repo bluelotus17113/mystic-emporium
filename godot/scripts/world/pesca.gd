@@ -92,14 +92,14 @@ func _process(delta: float) -> void:
 		Fase.YENDO:
 			if _maga.en_la_orilla():
 				_maga.mirar_a(_corcho)
-				AudioManager.play_named(&"bubble", 0.1)
+				AudioManager.play_named(&"chapuzon", 0.1)
 				_lanzar()
 		Fase.ESPERA:
 			if _reloj <= 0.0:
 				fase = Fase.PICA
 				_reloj = VENTANA
 				_maga.say("!", 18.0)
-				AudioManager.play_named(&"bubble", 0.1)
+				AudioManager.play_named(&"pica", 0.05)
 		Fase.PICA:
 			if _reloj <= 0.0:
 				_despistes += 1

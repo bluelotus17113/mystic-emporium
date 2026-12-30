@@ -16,4 +16,4 @@ coin_cost = 294
 buildable_to_unlock = ExtResource("3_b")
 required_item_ids = PackedStringArray("madera_arcana", "cristal_cuarzo")
 required_item_qty = PackedInt32Array(12, 8)
-tier = 1
+tier = 3

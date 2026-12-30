@@ -41,7 +41,13 @@ static func panel_de_entrada(grupo: StringName) -> StringName:
 	var tabs: Array = GRUPOS.get(grupo, [])
 	if tabs.is_empty():
 		return &""
-	return _ultimo.get(grupo, tabs[0].id)
+	var a_la_vista: Array = tabs.map(func(t): return t.id).filter(TutorialManager.esta_abierto)
+	return _ultimo.get(grupo, tabs[0].id if a_la_vista.is_empty() else a_la_vista[0])
+
+
+## ¿Hay ya alguna pestaña que enseñar?
+static func abierto(grupo: StringName) -> bool:
+	return GRUPOS[grupo].any(func(t): return TutorialManager.esta_abierto(t.id))
 
 
 static func grupo_de(panel_name: StringName) -> StringName:
@@ -127,7 +133,7 @@ func _caja_visible(p: Control) -> Rect2:
 func _pintar(grupo: StringName, actual: StringName) -> void:
 	for c in _fila.get_children():
 		c.queue_free()
-	for t in GRUPOS[grupo]:
+	for t in GRUPOS[grupo].filter(func(t): return TutorialManager.esta_abierto(t.id)):
 		_fila.add_child(_boton(t, t.id == actual))
 
 

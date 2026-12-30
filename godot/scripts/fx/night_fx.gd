@@ -1,16 +1,14 @@
 class_name NightFX
 extends Node2D
 ## Ambiente nocturno gobernado por CalendarManager.get_darkness():
-## - Patio natural: luciérnagas extra + destellos + grillos (volumen por noche).
+## - Patio natural: luciérnagas extra + destellos.
 ## - Taller: ventanas cálidas que se encienden de noche.
 ## Lo instala game_bootstrap. Se apaga solo de día.
 
 const UPDATE_INTERVAL: float = 0.15
-const CRICKETS: String = "res://audio/sfx/ambient_crickets.wav"
 
 var _accum: float = 0.0
 var _fade: Array = []          # [{node, max}] → alpha = darkness * max
-var _cricket: AudioStreamPlayer2D = null
 
 
 func _ready() -> void:
@@ -46,17 +44,6 @@ func _setup_natural(rect: Rect2) -> void:
 	spark.add_to_group("natural_visual")
 	add_child(spark)
 	_fade.append({"node": spark, "max": 0.8})
-	# Grillos: audio posicional en el centro del patio, volumen por oscuridad.
-	_cricket = AudioStreamPlayer2D.new()
-	var s: AudioStream = load(CRICKETS)
-	if s is AudioStreamWAV:
-		(s as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
-	_cricket.stream = s
-	_cricket.position = rect.get_center()
-	_cricket.max_distance = 1200.0
-	_cricket.volume_db = -80.0
-	_cricket.autoplay = true
-	add_child(_cricket)
 
 
 ## Emisor radial reutilizable (partículas suaves sin assets).
@@ -108,5 +95,3 @@ func _apply(dark: float) -> void:
 		else:
 			n.visible = true
 			n.modulate.a = dark * float(e.max)
-	if _cricket != null:
-		_cricket.volume_db = lerpf(-34.0, -11.0, dark) if dark > 0.03 else -80.0

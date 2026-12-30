@@ -89,7 +89,7 @@ func _complete() -> void:
 		PrestigeManager.stars += stars
 		PrestigeManager.lifetime_stars += stars
 	NotificationManager.post("✅ Misión diaria completada! +%d⚜ +%d★" % [coins, stars], NotificationManager.Kind.REWARD)
-	AudioManager.play_beep(1760.0, 0.25, -8.0)
+	AudioManager.play_named(&"level_up")
 	quest_completed.emit(current_quest)
 	current_quest = {}  ## next refresh viene en el cambio de día
 

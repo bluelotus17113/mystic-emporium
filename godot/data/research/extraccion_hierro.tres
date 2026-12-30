@@ -6,8 +6,8 @@
 [resource]
 script = ExtResource("1_re")
 id = &"res_extraccion_hierro"
-display_name = "Extracción Hierro"
-description = "Investigación tier 2."
+display_name = "Extracción de Hierro"
+description = "Un filón que se deja trabajar todos los días."
 required_station_type = 2
 research_time = 22
 coin_cost = 210

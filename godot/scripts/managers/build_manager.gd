@@ -564,7 +564,7 @@ func _try_demolish() -> void:
 	_grid_rotation_lookup.erase(center)
 	_center_of.erase(node)
 	VFXManager.play(VFXManager.FX.BUILD, node.global_position)
-	AudioManager.play_beep(220.0, 0.15, -12.0)
+	AudioManager.play_named(&"build_quita")
 	building_demolished.emit(grid_pos, refund)
 	NotificationManager.post("Edificio demolido. +%d ⚜ devueltos." % refund, NotificationManager.Kind.INFO)
 	node.queue_free()
@@ -667,7 +667,6 @@ func _try_place() -> void:
 	_attach_deco_solid(instance, _current_buildable)
 	VFXManager.play(VFXManager.FX.BUILD, instance.global_position)
 	_spawn_pop(instance)
-	AudioManager.play_beep(540.0, 0.1, -12.0)
 	placement_completed.emit(_current_buildable, instance.global_position)
 	# Si ya no alcanza para otra copia, salimos del modo obra: así no queda un
 	# fantasma translúcido pegado al cursor ni un confuso "Faltan X" al siguiente clic.
@@ -696,7 +695,7 @@ func _try_place_portal(grid_pos: Vector2i) -> void:
 		_portal_first_node = _instantiate_portal(grid_pos)
 		_portal_first_grid = grid_pos
 		_respawn_ghost()  # nuevo fantasma para el B; seguimos en modo obra
-		AudioManager.play_beep(500.0, 0.09, -12.0)
+		AudioManager.play_named(&"build_place")
 		NotificationManager.post("Portal A colocado. Ahora coloca su pareja (B). Esc para cancelar.", NotificationManager.Kind.INFO)
 		return
 	# Portal B: cobra el par completo y enlaza ambos.
@@ -712,7 +711,6 @@ func _try_place_portal(grid_pos: Vector2i) -> void:
 	_grid_portal_pair[_portal_first_grid] = pid
 	_grid_portal_pair[grid_pos] = pid
 	VFXManager.play(VFXManager.FX.BUILD, b_node.global_position)
-	AudioManager.play_beep(600.0, 0.1, -12.0)
 	placement_completed.emit(_current_buildable, b_node.global_position)
 	# Limpiar el estado pendiente ANTES de continuar para no deshacer el par completo.
 	_portal_first_node = null

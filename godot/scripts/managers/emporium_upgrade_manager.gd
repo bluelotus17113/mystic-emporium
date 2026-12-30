@@ -85,7 +85,7 @@ func buy(id: StringName) -> bool:
 	var d: Dictionary = _def(id)
 	NotificationManager.post("%s %s ¡mejorado! (Nv %d)" % [d.get("icon", ""), d.get("name", ""), level_of(id)],
 		NotificationManager.Kind.INFO)
-	AudioManager.play_beep(720.0, 0.12, -10.0)
+	AudioManager.play_named(&"mejora")
 	return true
 
 

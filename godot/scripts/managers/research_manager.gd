@@ -165,7 +165,6 @@ func _complete_active() -> void:
 			lib_pos = s.global_position
 			break
 	VFXManager.play(VFXManager.FX.RESEARCH_DONE, lib_pos)
-	AudioManager.play_beep(1320.0, 0.18, -10.0)
 	research_completed.emit(r)
 
 

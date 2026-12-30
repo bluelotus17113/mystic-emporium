@@ -56,7 +56,6 @@ func open(panel_name: StringName) -> void:
 	var p: Control = _panels[panel_name]
 	animate_open(p)
 	_active_panel_name = panel_name
-	AudioManager.play_named(&"menu_select")
 	panel_opened.emit(panel_name)
 
 
@@ -68,7 +67,6 @@ func close_active() -> void:
 		animate_close(p)
 	var was: StringName = _active_panel_name
 	_active_panel_name = &""
-	AudioManager.play_soft(420.0, 0.14, -24.0)
 	panel_closed.emit(was)
 
 

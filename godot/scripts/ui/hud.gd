@@ -92,7 +92,37 @@ func _ready() -> void:
 	_build_auto_chips()
 	$Root.add_child(Objetivo.new())
 	$Root.move_child($Root/Objetivo, 0)
+	commerce_button.add_to_group("foco_comercio")
+	TutorialManager.abierto.connect(_ver_botones)
+	_ver_botones(&"")
 	_refresh_all()
+
+
+## Los botones aparecen cuando empiezan a servir (lo lleva TutorialManager). El que
+## acaba de salir da un par de botes para que se vea.
+func _ver_botones(nuevo: StringName) -> void:
+	var de: Dictionary = {
+		inventory_button: TutorialManager.esta_abierto(&"inventory"),
+		commerce_button: PanelTabs.abierto(&"comercio"),
+		orders_button: TutorialManager.esta_abierto(&"orders"),
+		archive_button: PanelTabs.abierto(&"archivo"),
+		siege_button: TutorialManager.esta_abierto(&"siege"),
+		auto_button: TutorialManager.esta_abierto(&"auto"),
+		research_chip: TutorialManager.esta_abierto(&"research"),
+	}
+	for b in de:
+		var salta: bool = de[b] and not b.visible and nuevo != &""
+		b.visible = de[b]
+		if salta:
+			b.pivot_offset = b.size * 0.5
+			var tw := create_tween().set_loops(3).set_trans(Tween.TRANS_SINE)
+			tw.tween_property(b, "scale", Vector2(1.18, 1.18), 0.18)
+			tw.tween_property(b, "scale", Vector2.ONE, 0.22)
+	var n: int = [inventory_button, commerce_button, orders_button, archive_button, siege_button].filter(func(b): return b.visible).size()
+	var ancho: float = n * 153.0 + 27.0   # la bandeja, del ancho de los que haya
+	$Root/ActionBarTray.visible = n > 0
+	$Root/ActionBarTray.offset_left = -ancho * 0.5
+	$Root/ActionBarTray.offset_right = ancho * 0.5
 
 
 func _setup_action_button_hover() -> void:

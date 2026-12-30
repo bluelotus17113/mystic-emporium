@@ -23,7 +23,7 @@ const NATURAL_LEVELS: Array = [
 	{"width": 3600.0, "height": 2050.0, "cost": 25000,  "label": "Selva"},
 	{"width": 4000.0, "height": 2400.0, "cost": 60000, "label": "Bosque Ancestral"},
 	{"width": 4900.0, "height": 3100.0, "cost": 90000, "label": "Faldas de la Montaña"},
-	{"width": 5760.0, "height": 3840.0, "cost": 150000, "label": "Isla Entera"},
+	{"width": 5760.0, "height": 3840.0, "cost": 150000, "label": "Gran Claro"},
 ]
 
 
@@ -33,8 +33,11 @@ const NATURAL_LEVELS: Array = [
 ## (x≈-1843..0). Es el LÍMITE FÍSICO; lo que se compra por niveles es el claro
 ## usable de dentro (`natural_rect`), no esto.
 const MAP_RIGHT_X: float = -4640.0
-const MAP_W: float = 5760.0   # 180 cols × 16px × 2
-const MAP_H: float = 3840.0   # 120 rows × 16px × 2
+const MAP_W: float = 18240.0   # 570 cols × 16px × 2
+const MAP_H: float = 12160.0   # 380 rows × 16px × 2
+## La primera isla, la de antes del continente: de aquí no pasan ni las ampliaciones ni
+## las expediciones. Lo demás se explora.
+const ISLA_VIEJA := Rect2(-10400.0, -1920.0, 5760.0, 3840.0)
 ## La pradera del centro: el mapa entero de antes de que hubiera biomas. Todo lo
 ## guardado cae aquí dentro, así que no puede moverse ni perder tierra.
 const PRADERA := Rect2(-9440.0, -1152.0, 3840.0, 2304.0)
@@ -48,20 +51,20 @@ func map_rect() -> Rect2:
 func map_center() -> Vector2:
 	return map_rect().get_center()
 
-## Vista inicial: el claro de partida, que ahora está en mitad de la isla. Coincide
-## con `map_center()` a propósito — todos los niveles comparten centro.
+## Vista inicial: el claro de partida, en mitad de la pradera. Todos los niveles
+## comparten centro.
 func starter_view() -> Vector2:
 	return natural_rect(0).get_center()
 
 
-## Porción USABLE del patio para un nivel: sub-rect CENTRADO en la isla que crece
-## por los cuatro lados. Se recorta al mapa (con margen) para no salirse: el
+## Porción USABLE del patio para un nivel: sub-rect CENTRADO en la pradera que crece
+## por los cuatro lados. Se recorta a la primera isla (con margen) para no salirse: el
 ## último nivel pide más de lo que hay, y ese recorte es lo que hace que acabe
 ## justo en la orilla.
 ## Como todos los niveles comparten centro, cada rect contiene al anterior — no
 ## hay nivel que "mueva" el patio, solo que lo ensancha.
 func natural_rect(level: int) -> Rect2:
-	var m: Rect2 = map_rect()
+	var m: Rect2 = ISLA_VIEJA
 	var d: Dictionary = NATURAL_LEVELS[clamp(level, 0, NATURAL_LEVELS.size() - 1)]
 	var w: float = minf(float(d.width), m.size.x - 2.0 * MAP_MARGIN)
 	var h: float = minf(float(d.height), m.size.y - 2.0 * MAP_MARGIN)
@@ -107,7 +110,7 @@ func expand_natural() -> bool:
 		return false
 	natural_level += 1
 	NotificationManager.post("🌳 Patio ampliado a '%s'!" % get_current_data().label, NotificationManager.Kind.SUCCESS)
-	AudioManager.play_beep(720.0, 0.18, -10.0)
+	AudioManager.play_named(&"level_up")
 	natural_level_changed.emit(natural_level)
 	return true
 

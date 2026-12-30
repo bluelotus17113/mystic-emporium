@@ -109,4 +109,4 @@ func _al_talar(_n: ResourceNode) -> void:
 		tocon.add_to_group(g)
 	padre.add_child(tocon)
 	tocon.global_position = global_position
-	AudioManager.play_beep(180.0, 0.18, -9.0)
+	AudioManager.play_named(&"tala")

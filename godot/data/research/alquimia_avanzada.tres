@@ -7,7 +7,7 @@
 script = ExtResource("1_re")
 id = &"res_alquimia_avanzada"
 display_name = "Alquimia Avanzada"
-description = "Investigación tier 3."
+description = "La misma poción, el doble de paciencia: cura heridas de las serias."
 required_station_type = 1
 research_time = 45
 coin_cost = 1350

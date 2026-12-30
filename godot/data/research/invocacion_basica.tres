@@ -8,7 +8,7 @@
 script = ExtResource("1_re")
 id = &"res_invocacion_basica"
 display_name = "Invocación Básica"
-description = "Investigación tier 4."
+description = "Una invitación bien escrita y vendrá gente muy importante."
 required_station_type = 5
 research_time = 70
 coin_cost = 3600

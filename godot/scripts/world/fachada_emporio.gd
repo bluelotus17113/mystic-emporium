@@ -12,6 +12,7 @@ const HUMO: Texture2D = preload("res://art/sprites/environment/villa_humo.png")
 const Z_TEJADO: int = 150      ## por encima de todo lo de dentro, letreros incluidos
 const APARECER: float = 0.45   ## segundos
 
+var apagada: bool = false      ## en el comienzo de la partida no hay nadie dentro
 var tapado: float = 0.0        ## 0 se ve el interior, 1 tejado puesto
 var _tejado: Node2D
 var _mat: ShaderMaterial
@@ -80,7 +81,7 @@ func _process(delta: float) -> void:
 	tapado = move_toward(tapado, 1.0 if cam != null and cam.exterior else 0.0, delta / APARECER)
 	_tejado.visible = tapado > 0.0
 	_tejado.modulate.a = tapado
-	_mat.set_shader_parameter("noche", CalendarManager.get_darkness())
+	_mat.set_shader_parameter("noche", 0.0 if apagada else CalendarManager.get_darkness())
 	_mat.set_shader_parameter("estacion", CalendarManager.current_season)
 	if not _tejado.visible:
 		return
@@ -91,7 +92,7 @@ func _process(delta: float) -> void:
 
 
 func _pintar_luces() -> void:
-	var noche: float = CalendarManager.get_darkness()
+	var noche: float = 0.0 if apagada else CalendarManager.get_darkness()
 	if noche < 0.03:
 		return
 	for i in VillaDatos.FACHADA_LUCES.size():

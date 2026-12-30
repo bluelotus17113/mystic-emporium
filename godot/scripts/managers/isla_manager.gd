@@ -70,6 +70,8 @@ var hallados: Array[StringName] = []
 var pistas: Array[StringName] = []
 var cuaderno: Array = []        ## [{quien, texto, trajo}], lo último primero
 var apartado: Dictionary = {}   ## id de ítem -> cantidad que no cupo
+var niebla: PackedByteArray = []   ## lo visto del mapa: 1 por celda de Niebla
+var cofres: Array[int] = []     ## los que ya se abrieron
 var repetir: bool = false       ## al volver, sale otra vez al mismo sitio
 var _reloj: float = 0.0
 
@@ -183,6 +185,20 @@ func encontrar(id: StringName) -> bool:
 	return true
 
 
+## Un cofre da lo suyo una vez: más cuanto más lejos de casa. Devuelve lo que traía.
+func abrir_cofre(i: int, donde: Vector2) -> String:
+	if i in cofres:
+		return ""
+	cofres.append(i)
+	var monedas: int = snappedi(120 + int(donde.distance_to(ZoneExpansionManager.PRADERA.get_center()) * 0.045), 10)
+	var item: ItemData = item_de(BIOMAS.keys()[i % BIOMAS.size()])
+	InventoryManager.devolver_monedas(monedas)
+	apartado[item.id] = int(apartado.get(item.id, 0)) + 3
+	repartir()
+	cambio.emit()
+	return "+%d monedas, +3 %s" % [monedas, item.display_name]
+
+
 ## Lo que trae un hallazgo, para contarlo.
 func premio(h: Dictionary) -> String:
 	var t: String = "+%d monedas, +%d %s" % [h.monedas, h.trae, item_de(h.bioma).display_name]
@@ -192,7 +208,8 @@ func premio(h: Dictionary) -> String:
 
 func get_save_state() -> Dictionary:
 	return {"hallados": hallados.map(func(i): return String(i)), "pistas": pistas.map(func(i): return String(i)),
-		"cuaderno": cuaderno, "apartado": apartado, "repetir": repetir}
+		"cuaderno": cuaderno, "apartado": apartado, "repetir": repetir,
+		"niebla": Niebla.empaquetar(niebla), "cofres": cofres}
 
 
 func load_save_state(data: Dictionary) -> void:
@@ -211,4 +228,8 @@ func load_save_state(data: Dictionary) -> void:
 		if ResourceLoader.exists("res://data/items/%s.tres" % i):
 			apartado[StringName(i)] = int(a[i])
 	repetir = bool(data.get("repetir", false))
+	cofres.assign(data.get("cofres", []).map(func(i): return int(i)))
+	niebla = Niebla.desempaquetar(String(data.get("niebla", "")))
+	for id in hallados:   # de antes de que hubiera niebla
+		Niebla.revelar(Hallazgos.sitio(hallazgo(id)), 9.0)
 	cambio.emit()

@@ -117,7 +117,8 @@ func stop_follow() -> void:
 	if _tween != null and _tween.is_valid():
 		_tween.kill()
 	_tween = create_tween().set_parallel(true)
-	_tween.tween_property(self, "position", _zone_center if _zone_center != Vector2.ZERO else z.pos, 0.4)
+	if z.name != &"natural":   # en la isla se queda donde estaba: el centro del mapa cae lejísimos
+		_tween.tween_property(self, "position", _zone_center if _zone_center != Vector2.ZERO else z.pos, 0.4)
 	_tween.tween_property(self, "zoom", Vector2(z.zoom, z.zoom), 0.4)
 
 
@@ -313,6 +314,29 @@ func salir_fuera() -> void:
 	_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_tween.tween_property(self, "position", EXTERIOR_POS, 0.6)
 	_tween.tween_property(self, "zoom", Vector2(z, z), 0.6)
+
+
+## Desde fuera, de cerca y mirando a un punto de la villa, sin asomarse al borde.
+func mirar_villa(punto: Vector2, z: float = 1.3) -> void:
+	if get_current_zone().name == &"natural":
+		goto_zone(&"recepcion")
+		await zone_changed
+	salir_fuera()
+	_tween.kill()
+	var hueco: Vector2 = (EXTERIOR_MAX - get_viewport_rect().size / z) * 0.5
+	_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	_tween.tween_property(self, "position", EXTERIOR_POS + (punto - EXTERIOR_POS).clamp(-hueco, hueco), 1.4)
+	_tween.tween_property(self, "zoom", Vector2(z, z), 1.4)
+
+
+## Lleva la vista a un punto de la isla (el minimapa).
+func mirar_isla(punto: Vector2) -> void:
+	follow_target = null
+	follow_protagonist = false
+	if _tween != null and _tween.is_valid():
+		_tween.kill()
+	position = punto
+	_clamp_to_zone_bounds()
 
 
 ## Vuelve a la sala que queda bajo esa x del mundo.

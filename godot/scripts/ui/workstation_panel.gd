@@ -252,6 +252,7 @@ func _build_recipe_row(recipe: RecipeData) -> Control:
 	craft_button.add_theme_font_size_override(&"font_size", 18)
 	craft_button.disabled = not _can_afford(recipe)
 	craft_button.pressed.connect(_on_craft_pressed.bind(recipe))
+	craft_button.add_to_group("foco_%s" % recipe.id)
 	row.add_child(craft_button)
 	return card
 

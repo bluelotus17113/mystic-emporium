@@ -100,7 +100,7 @@ func _show_summary() -> void:
 		row.text = "Una semana tranquila… nada que reportar."
 		_rows.add_child(row)
 	_slide_in()
-	AudioManager.play_beep(660.0, 0.15, -12.0)
+	AudioManager.play_named(&"notification")
 
 
 func _slide_in() -> void:

@@ -43,6 +43,14 @@ func _ready() -> void:
 			print("[Calendar] hora forzada a %s" % get_clock_string())
 
 
+## Para una escena: congela la hora (0..1) y con -1 vuelve la del reloj.
+func fijar_hora(h: float) -> void:
+	_hora_forzada = h
+	if h >= 0.0:
+		time_of_day = h
+	_sync_accum = 999.0
+
+
 func _process(_delta: float) -> void:
 	# ponytail: Time.get_*_dict_from_system aloca un Dictionary nuevo cada llamada.
 	# 60Hz → 120 alocaciones/seg innecesarias. La resolución de un reloj de juego

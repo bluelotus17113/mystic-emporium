@@ -7,6 +7,7 @@ const LAMP_TEX: String = "res://art/sprites/environment/decoration_lantern.png"
 const GLOW_TEX: String = "res://art/sprites/fx/lantern_glow.png"
 const UPDATE_INTERVAL: float = 0.1
 
+var apagado: bool = false   ## en el comienzo de la partida aún no hay luz
 var _glow: Sprite2D = null
 var _accum: float = 0.0
 var _phase: float = 0.0
@@ -63,4 +64,4 @@ func _apply(dark: float) -> void:
 
 
 func _darkness() -> float:
-	return CalendarManager.get_darkness()
+	return 0.0 if apagado else CalendarManager.get_darkness()

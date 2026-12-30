@@ -8,7 +8,7 @@
 script = ExtResource("1_re")
 id = &"res_mineria_legendaria"
 display_name = "Minería Legendaria"
-description = "Investigación tier 5."
+description = "En lo más hondo hay lágrimas de hada, duras como el cristal."
 required_station_type = 2
 research_time = 100
 coin_cost = 8960

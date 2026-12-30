@@ -125,8 +125,8 @@ func _setup_positional_loop() -> void:
 		return
 	var p := AudioStreamPlayer2D.new()
 	p.stream = stream
-	p.bus = &"SFX"
-	p.volume_db = -16.0
+	p.bus = AudioManager.AMBIENT_BUS
+	p.volume_db = -6.0
 	p.max_distance = 520.0
 	p.attenuation = 1.4
 	add_child(p)
@@ -214,7 +214,9 @@ func _exit_tree() -> void:
 func _total_craft_time() -> float:
 	if _current_recipe == null:
 		return 0.0
-	return _current_recipe.crafting_time * crafting_time_multiplier / EmporiumUpgradeManager.craft_speed_multiplier()
+	var t: float = _current_recipe.crafting_time * crafting_time_multiplier / EmporiumUpgradeManager.craft_speed_multiplier()
+	# La primera poción, sin prisa: que dé tiempo a ver el botón de remover.
+	return maxf(t, 12.0) if TutorialManager.current_step == TutorialManager.Step.CRAFT_POWDER else t
 
 
 func _process(delta: float) -> void:
@@ -445,7 +447,6 @@ func try_upgrade() -> bool:
 	crafting_time_multiplier *= UPGRADE_TIME_REDUCTION
 	upgrade_cost = int(upgrade_cost * UPGRADE_COST_MULTIPLIER)
 	VFXManager.play(VFXManager.FX.UPGRADE, global_position)
-	AudioManager.play_beep(1240.0, 0.15, -10.0)
 	StatsManager.bump("upgrades_done", 1)
 	upgraded.emit(current_level)
 	return true

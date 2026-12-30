@@ -118,6 +118,10 @@ func _refresh_all() -> void:
 		var hay_plaza: bool = Contratos.puede_contratar(tipo)
 		var puede_pagar: bool = InventoryManager.arcane_coins >= precio
 		tile.worker_type = tipo
+		if tipo == GameEnums.WorkerType.APPRENTICE:
+			tile.btn.add_to_group("foco_aprendiz")
+		elif tile.btn.is_in_group("foco_aprendiz"):
+			tile.btn.remove_from_group("foco_aprendiz")
 		tile.icon.texture = _icono_de(info)
 		tile.name_lbl.text = "%s · %s" % [String(c["name"]), String(info.name)]
 		tile.name_lbl.add_theme_color_override(&"font_color", Color(info.color).lightened(0.55))

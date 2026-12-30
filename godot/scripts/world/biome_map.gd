@@ -4,6 +4,8 @@ extends Sprite2D
 ## cordillera nevada al norte, bosque al oeste, ciénaga al sudoeste y dunas al este.
 ##
 ## La isla viene pintada (tools/tiles/isla.py) y qué hay en cada celda lo sabe `Isla`.
+## Mide 9440×6400 píxeles, así que va a TROZOS: solo están cargados los que rodean a la
+## cámara, y debajo hay una vista general borrosa por si alguno tarda.
 ## El mar no es adorno: la vista se sale del mapa por los bordes, y sin él asoma una
 ## banda negra. Detrás va un `Sprite2D` de agua profunda que cubre cualquier cámara.
 
@@ -17,7 +19,14 @@ const MARGEN: int = 10
 const MAR_EXTRA: float = 4096.0
 ## Bosquecillo de la pradera, en sus celdas. La elipse inscrita es la que cuenta.
 const BOSQUE := Rect2(3, 3, 30, 19)
+const TROZOS: String = "res://art/sprites/tiles/isla/"
+const LADO: float = 2048.0         ## lo que mide un trozo en el mundo
+const CERCA: float = 500.0         ## se piden antes de que asomen
+const LEJOS: float = 2600.0        ## y se sueltan bastante después
 const SHADER_BAJIO: String = "res://art/shaders/bajio.gdshader"
+
+
+signal trozo_puesto(cual: Vector2i, dibujo: Sprite2D)
 
 
 func _ready() -> void:
@@ -25,11 +34,60 @@ func _ready() -> void:
 	centered = false
 	region_enabled = false
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	scale = Vector2(2, 2)
-	texture = load("res://art/sprites/tiles/isla.png")
+	scale = Vector2(16, 16)
+	texture = load(TROZOS + "general.png")
 	position = ZoneExpansionManager.map_rect().position - Vector2(MARGEN, MARGEN) * WCELL
 	_animar_agua()
 	_crear_mar()
+
+
+var _puestos: Dictionary = {}   ## trozo -> Sprite2D, o null si es mar abierto
+var _pedidos: Array[Vector2i] = []
+
+
+func _process(_delta: float) -> void:
+	if not is_visible_in_tree():
+		return
+	var vista: Rect2 = get_viewport().get_canvas_transform().affine_inverse() * get_viewport_rect()
+	var a := Vector2i(((vista.grow(CERCA).position - position) / LADO).floor())
+	var b := Vector2i(((vista.grow(CERCA).end - position) / LADO).floor())
+	for y in range(a.y, b.y + 1):
+		for x in range(a.x, b.x + 1):
+			var t := Vector2i(x, y)
+			if not _puestos.has(t) and t not in _pedidos:
+				if ResourceLoader.exists(_ruta(t)):
+					ResourceLoader.load_threaded_request(_ruta(t))
+					_pedidos.append(t)
+				else:
+					_puestos[t] = null
+	for t in _pedidos:
+		var como: int = ResourceLoader.load_threaded_get_status(_ruta(t))
+		if como == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			continue
+		_pedidos.erase(t)
+		_poner(t, ResourceLoader.load_threaded_get(_ruta(t)))
+		break   # uno por fotograma: subirlos a la gráfica cuesta
+	for t in _puestos.keys():
+		if not vista.grow(LEJOS).intersects(Rect2(position + Vector2(t) * LADO, Vector2(LADO, LADO))):
+			if _puestos[t] != null:
+				_puestos[t].queue_free()
+			_puestos.erase(t)
+
+
+static func _ruta(t: Vector2i) -> String:
+	return TROZOS + "t_%d_%d.png" % [t.x, t.y]
+
+
+func _poner(t: Vector2i, tex: Texture2D) -> void:
+	var s := Sprite2D.new()
+	s.texture = tex
+	s.centered = false
+	s.use_parent_material = true
+	s.scale = Vector2(2, 2) / scale
+	s.position = Vector2(t) * LADO / scale
+	add_child(s)
+	_puestos[t] = s
+	trozo_puesto.emit(t, s)
 
 
 func biome_at_world(pos: Vector2) -> String:

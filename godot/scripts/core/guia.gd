@@ -173,8 +173,14 @@ static func objetivo() -> Dictionary:
 			return d
 		if peor.is_empty() or (p.paso == &"fabricar" and peor.plan.paso != &"fabricar"):
 			peor = d
+	var guia: Dictionary = TutorialManager.objetivo(true)
+	if not guia.is_empty():
+		return guia
 	if not peor.is_empty():
 		return peor
+	guia = TutorialManager.objetivo(false)
+	if not guia.is_empty():
+		return guia
 	var g: Dictionary = _crecer()
 	if not g.is_empty():
 		return g

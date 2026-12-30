@@ -8,7 +8,7 @@
 script = ExtResource("1_re")
 id = &"res_aelodynamic_familiares"
 display_name = "Familiares"
-description = "Investigación tier 5."
+description = "Un familiar siempre sabe volver a casa. Escrito en pergamino, tú también."
 required_station_type = 5
 research_time = 180
 coin_cost = 13440

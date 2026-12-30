@@ -1,6 +1,5 @@
 extends PanelContainer
-## Mezclador de sonidos de ambiente. Cada track usa AudioStreamGenerator
-## con un buffer corto rellenado periódicamente con ruido/tonos según el tipo.
+## Mezclador de sonidos de ambiente: los mismos bucles del juego, a gusto de cada cual.
 
 const PANEL_NAME: StringName = &"ambient"
 
@@ -14,35 +13,30 @@ const TRACK_NAMES: Dictionary = {
 	Track.FIRE: "🔥 Fuego",
 	Track.WATER: "💧 Agua",
 }
+const SONIDO: Dictionary = {
+	Track.RAIN: &"ambient_rain",
+	Track.WIND: &"ambient_wind",
+	Track.FIRE: &"ambient_fire",
+	Track.WATER: &"ambient_water",
+}
 
 var _players: Dictionary = {}       # Track -> AudioStreamPlayer
-var _playbacks: Dictionary = {}     # Track -> AudioStreamGeneratorPlayback
-var _volumes: Dictionary = {}       # Track -> 0..1
-var _phases: Dictionary = {}        # Track -> float
 
 
 func _ready() -> void:
 	UIManager.register_panel(PANEL_NAME, self)
 	close_button.pressed.connect(UIManager.close_active)
 	for t in TRACK_NAMES.keys():
-		_volumes[t] = 0.0
-		_phases[t] = 0.0
 		_create_player(t)
 		list.add_child(_build_row(t))
 
 
 func _create_player(track: int) -> void:
 	var player := AudioStreamPlayer.new()
-	player.bus = AudioManager.SFX_BUS
-	var gen := AudioStreamGenerator.new()
-	gen.mix_rate = 22050.0
-	gen.buffer_length = 0.5
-	player.stream = gen
-	player.volume_db = -60.0
+	player.bus = AudioManager.AMBIENT_BUS
+	player.stream = AudioManager.get_loop_stream(SONIDO[track])
 	add_child(player)
-	player.play()
 	_players[track] = player
-	_playbacks[track] = player.get_stream_playback()
 
 
 func _build_row(track: int) -> Control:
@@ -68,12 +62,10 @@ func _build_row(track: int) -> Control:
 
 
 func _on_volume_changed(value: float, track: int) -> void:
-	_volumes[track] = value
 	var player: AudioStreamPlayer = _players[track]
-	if value < 0.001:
-		player.volume_db = -60.0
-	else:
-		player.volume_db = lerp(-30.0, -6.0, value)
+	player.volume_db = lerpf(-24.0, 3.0, value)
+	if player.playing != (value > 0.0):
+		player.playing = value > 0.0
 	# update text
 	for child in list.get_children():
 		var slider: HSlider = child.get_node_or_null("HSlider") as HSlider
@@ -83,52 +75,3 @@ func _on_volume_changed(value: float, track: int) -> void:
 		var value_label: Label = child.get_child(2) as Label
 		if value_label != null and slider == child.get_child(1):
 			value_label.text = "%d%%" % int(slider.value * 100)
-
-
-func _process(_delta: float) -> void:
-	for t in TRACK_NAMES.keys():
-		if _volumes[t] < 0.001:
-			continue
-		_fill_buffer(t)
-
-
-func _fill_buffer(track: int) -> void:
-	var playback: AudioStreamGeneratorPlayback = _playbacks[track]
-	if playback == null:
-		return
-	var frames: int = playback.get_frames_available()
-	if frames <= 0:
-		return
-	var amp: float = _volumes[track] * 0.5
-	var phase: float = _phases[track]
-	match track:
-		Track.RAIN:
-			# White-ish noise with high-frequency sparkle
-			for _i in frames:
-				var s: float = (randf() - 0.5) * amp
-				playback.push_frame(Vector2(s, s))
-		Track.WIND:
-			# Low-passed noise — running average of a few random samples
-			var prev: float = 0.0
-			for _i in frames:
-				var raw: float = randf() - 0.5
-				prev = prev * 0.92 + raw * 0.08
-				var s: float = prev * amp * 1.4
-				playback.push_frame(Vector2(s, s))
-		Track.FIRE:
-			# Crackles: noise modulated by another low-pass envelope
-			for _i in frames:
-				var env: float = clamp(0.6 + (randf() - 0.5) * 0.4, 0.0, 1.0)
-				var s: float = (randf() - 0.5) * env * amp * 1.2
-				playback.push_frame(Vector2(s, s))
-		Track.WATER:
-			# Bubbling: low sine + tiny irregular pops
-			var freq: float = 90.0
-			var step: float = TAU * freq / 22050.0
-			for _i in frames:
-				phase += step + randf() * 0.001
-				var bubble: float = sin(phase) * 0.25
-				var pop: float = (randf() - 0.5) * 0.15
-				var s: float = (bubble + pop) * amp
-				playback.push_frame(Vector2(s, s))
-	_phases[track] = phase

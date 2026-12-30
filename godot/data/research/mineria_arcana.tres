@@ -7,7 +7,7 @@
 script = ExtResource("1_re")
 id = &"res_mineria_arcana"
 display_name = "Minería Arcana"
-description = "Investigación tier 1."
+description = "El cuarzo crece solo si se le canta. Aquí está la letra."
 required_station_type = 2
 research_time = 20
 coin_cost = 91

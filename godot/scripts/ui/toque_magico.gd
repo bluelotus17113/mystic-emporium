@@ -26,6 +26,7 @@ func _ready() -> void:
 	_boton.custom_minimum_size.y = 42
 	UIPalette.fuente(_boton)
 	_boton.pressed.connect(empezar)
+	_boton.add_to_group("foco_toque")
 	add_child(_boton)
 	_ayuda = MesaMezcla._texto("", UIPalette.GOLD)
 	_ayuda.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

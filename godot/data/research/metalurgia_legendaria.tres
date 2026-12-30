@@ -8,7 +8,7 @@
 script = ExtResource("1_re")
 id = &"res_metalurgia_legendaria"
 display_name = "Metalurgia Legendaria"
-description = "Investigación tier 5."
+description = "El mitril pesa menos que una pluma y cuesta más que un castillo."
 required_station_type = 2
 research_time = 120
 coin_cost = 10080

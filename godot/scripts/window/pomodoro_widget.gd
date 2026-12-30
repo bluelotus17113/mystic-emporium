@@ -60,7 +60,7 @@ func _reset() -> void:
 
 func _complete_phase() -> void:
 	running = false
-	AudioManager.play_beep(880.0, 0.18, -8.0)
+	AudioManager.play_sfx(load("res://audio/sfx/notification.wav"))
 	if phase == Phase.WORK:
 		cycles_completed += 1
 		if cycles_completed % 4 == 0:

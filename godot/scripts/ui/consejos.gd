@@ -16,6 +16,7 @@ const DE_PANEL: Dictionary = {
 	&"settings": ["Ajustes", "El prestigio reinicia la tienda a cambio de estrellas, que suben todo lo que ganas para siempre. Pide 100 de reputación."],
 }
 const DEL_PATIO: Array = ["El patio", "Haz clic en el estanque y la maga se pondrá a pescar. Cuando salga la exclamación, clic otra vez para recoger."]
+const DE_LA_NIEBLA: Array = ["Más allá", "Lo negro es lo que nadie ha visto. Haz clic ahí y la maga irá a mirar, o pídele en su menú que explore sola. Hay biomas nuevos y cofres por el camino."]
 const DEL_ASEDIO: Array = ["Asedio", "Los ogros entran por la izquierda en tres oleadas y van a por el cultivo. Las torretas y tus ayudantes lo defienden."]
 
 
@@ -28,12 +29,13 @@ func _ready() -> void:
 	if cam != null:
 		cam.zone_changed.connect(func(z: StringName):
 			if z == &"natural":
-				_dar(&"patio", DEL_PATIO))
+				_dar(&"patio" if "patio" not in TutorialManager.consejos_vistos else &"niebla",
+						DEL_PATIO if "patio" not in TutorialManager.consejos_vistos else DE_LA_NIEBLA))
 
 
 func _dar(id: StringName, consejo: Array) -> void:
 	# Con el tutorial en marcha ya hay alguien explicando cosas.
-	if consejo.is_empty() or TutorialManager.active or TutorialManager.sin_consejos \
+	if consejo.is_empty() or TutorialManager.active or TutorialManager.en_guia() or TutorialManager.sin_consejos \
 			or String(id) in TutorialManager.consejos_vistos:
 		return
 	TutorialManager.consejos_vistos.append(String(id))

@@ -90,6 +90,7 @@ func _slot_bak_path(slot: int) -> String:
 	return "user://save_slot_%d.json.bak" % slot
 
 
+## Las «s0_guardada_…» son aparte: salen en la lista y no se borran nunca solas.
 ## Copias rotativas: una cada media hora de juego como mucho, y las últimas de cada
 ## partida que se dio por terminada. Van aparte: borrar una partida no las toca.
 const COPIAS_DIR: String = "user://copias/"
@@ -124,7 +125,7 @@ func copias(slot: int = current_slot) -> Array:
 			continue
 		var d = _read_and_parse(COPIAS_DIR + f)
 		if d != null:
-			lista.append({"ruta": COPIAS_DIR + f, "hora": int(d.get("timestamp", 0)), "fin": "_fin_" in f,
+			lista.append({"ruta": COPIAS_DIR + f, "hora": int(d.get("timestamp", 0)), "fin": "_fin_" in f or "_guardada_" in f,
 				"dia": int(d.get("calendar", {}).get("current_day", 1)), "monedas": int(d.get("inventory", {}).get("arcane_coins", 0))})
 	lista.sort_custom(func(a, b): return a.hora > b.hora)
 	return lista

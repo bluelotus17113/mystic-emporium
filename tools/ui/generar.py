@@ -81,6 +81,28 @@ _y, _x = np.mgrid[0:13, 0:13]; _d = np.minimum(np.minimum(_x, 12 - _x), np.minim
 _f[_d == 0] = rgb(COL["G"]); _f[(np.minimum(_x, 12 - _x) + np.minimum(_y, 12 - _y)) == 0] = 0
 MARCOS["foco"] = _f
 
+
+
+def medalla(aro, luz, sombra, fondo, centro, gemas=None):
+    """Medallón redondo del árbol de estudios: 30 puntos, luz de arriba a la izquierda."""
+    n = 30; y, x = np.mgrid[0:n, 0:n] - (n - 1) / 2; d = np.hypot(x, y)
+    a = np.zeros((n, n, 4), np.uint8)
+    a[d <= 14.6] = rgb(K); a[d <= 13.6] = rgb(aro)
+    a[(d <= 13.6) & (d > 12.5) & (x + y < -6)] = rgb(luz); a[(d <= 13.6) & (d > 12.5) & (x + y > 6)] = rgb(sombra)
+    a[d <= 11.4] = rgb(K); a[d <= 10.4] = rgb(fondo); a[np.hypot(x + 1, y + 2) <= 7.4] = rgb(centro)
+    for gx, gy in ((0, -1), (0, 1), (-1, 0), (1, 0)) if gemas else ():
+        q = np.abs(x - gx * 12.5) + np.abs(y - gy * 12.5)
+        a[q <= 3] = rgb(K); a[q <= 2] = rgb(gemas); a[(q <= 1) & (x + y < gx * 12.5 + gy * 12.5)] = rgb(COL["W"])
+    return a
+
+
+MARCOS |= {
+    "medalla_off": medalla("3a3050", "54446f", "2a2040", "1a1426", "211a30"),
+    "medalla_lista": medalla("c99b47", "fff0b8", "8a6238", "3a2e50", "54446f", "f6c26a"),
+    "medalla_estudio": medalla("7a5fd0", "d8c8ff", "4a3494", "2c2150", "46358a", "a88cff"),
+    "medalla_hecha": medalla("5f9a72", "c4f0c8", "356048", "26403c", "35594c", "7ed694"),
+}
+
 # ── glifos: 10x10 más contorno ───────────────────────────────────────────
 GLIFOS = {
     "auto": "....WW....|.WW.WW.WW.|.WWWWWWWW.|..WWwwWW..|WWWw..wWWW|wwWw..wWww|..WWwwWW..|.WWWWWWWW.|.ww.WW.ww.|....ww....",
@@ -110,6 +132,7 @@ GLIFOS = {
     "tab_villa": "....RR....|...RRRR.SS|..RRRRRRSS|.RRRRRRRRS|RRRRRRRRRR|.CCCCCCCC.|.CBBCCMMC.|.CBBCCMMC.|.CCCCCMMC.|.cccccmmc.",
     "tab_isla": "...WW.....|..WWWW.WW.|.VVVVVVWWV|VVVVVVVVVV|GGGGGGGGYY|GGGGGGGYYY|.GGGGGGYY.|BB.GGYY.BB|.BBB..BBB.|...BBBB...",
     "candado": "...WWWW...|..WW..WW..|..W....W..|..W....W..|.GGGGGGGG.|.GGGKKGGg.|.GGGKKGGg.|.GGGGKGGg.|.GGGGGGGg.|.gggggggg.",
+    "hecho": "..VVVVVV..|.VVVVVVVV.|VVVVVVVWWV|VVVVVVWWWV|VWWVVWWWVV|VWWWWWWVVV|VVWWWWVVVv|vVVWWVVVvv|.vvvvvvvv.|..vvvvvv..",
     "mezcla": "...WWWW...|....WW....|....WW....|...W..W...|...W..W...|..W.V..W..|.WVVVVVVW.|.WVVYVVVW.|.WvvvvvvW.|..wwwwww..",
     "objetivo": ".G........|.GRRRR....|.GRRRRRRR.|.GRRWRRRR.|.GRRRRRRR.|.GrrrrRRR.|.G...rrrr.|.G........|.G........|GGG.......",
     "duda": "..WWWWWW..|.WW....WW.|.WW....WW.|.......WW.|.....WWW..|....WW....|....WW....|..........|....WW....|....ww....",
@@ -147,7 +170,7 @@ def glifo(txt):
 # ── iconos grandes: los mismos volúmenes que los muebles del juego ───────
 
 def grandes():
-    sys.path.insert(0, str(RAIZ / "tools/objetos"))
+    sys.path.append(str(RAIZ / "tools/objetos"))
     from estaciones import cofre
     from iconos import rollo
     from motor import Obj

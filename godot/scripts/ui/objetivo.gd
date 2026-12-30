@@ -92,7 +92,7 @@ func _process(delta: float) -> void:
 	if _acum < 0.5:
 		return
 	_acum = 0.0
-	visible = not TutorialManager.active and not SiegeManager.is_active()
+	visible = not TutorialManager.active and not TutorialManager.hablando and not SiegeManager.is_active()
 	if visible:
 		refrescar()
 
@@ -104,7 +104,7 @@ func refrescar() -> void:
 	_icono.texture = _hay.icono
 	_boton.tooltip_text = "%s\n%s" % [_hay.titulo, _hay.detalle]
 	var p: Dictionary = VillaManager.siguiente()
-	_meta.visible = not p.is_empty()
+	_meta.visible = not p.is_empty() and TutorialManager.esta_abierto(&"villa")
 	if p.is_empty():
 		return
 	var f: float = clampf(float(InventoryManager.arcane_coins) / p.coste, 0.0, 1.0)
@@ -118,7 +118,9 @@ func refrescar() -> void:
 
 
 func ir() -> void:
-	if _hay.get("panel", &"") != &"":
+	if _hay.has("ir"):
+		_hay.ir.call()
+	elif _hay.get("panel", &"") != &"":
 		UIManager.toggle(_hay.panel)
 	elif _hay.has("plan"):
 		Guia.ir(_hay.plan)

@@ -157,7 +157,7 @@ func pet() -> void:
 	for i in 3:
 		var t := get_tree().create_timer(0.18 * float(i))
 		t.timeout.connect(func(): _puff(_emote, "♥"))
-	AudioManager.play_beep(880.0, 0.12, -14.0)
+	AudioManager.play_named(&"gato", 0.12)
 
 
 func _physics_process(delta: float) -> void:
