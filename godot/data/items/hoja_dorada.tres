@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/sprites/items/hoja_dorada.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+icon = ExtResource("2")
+id = &"hoja_dorada"
+display_name = "Hoja que no Cae"
+description = "Lleva en su rama más otoños de los que nadie recuerda."
+max_stack = 99
+category = 0
+base_value = 40
+tier = 3

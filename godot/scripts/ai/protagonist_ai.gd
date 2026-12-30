@@ -469,6 +469,15 @@ func explorar(destino: Vector2, sola: bool = false) -> void:
 	say("!")
 
 
+## Aparece en ese punto de la isla y se queda un rato por allí. Falso si ahora no puede.
+func viajar(punto: Vector2) -> bool:
+	explorar(punto)
+	if state != State.EXPLORANDO:
+		return false
+	aparecer_en(punto)
+	return true
+
+
 func dejar_de_explorar() -> void:
 	if state != State.EXPLORANDO:
 		return
@@ -489,6 +498,10 @@ func _tick_explorar(delta: float) -> void:
 		velocity = Vector2.ZERO
 		_parada += delta
 		if _parada >= DESCANSO:
+			# Se vuelve ella; quien mira la isla se queda mirándola.
+			var cam: Node = get_tree().get_first_node_in_group("zone_camera")
+			if cam.follow_target == self:
+				cam.stop_follow()
 			dejar_de_explorar()
 		return
 	_combat_drive(_meta, delta, move_speed * PASO_LIGERO)

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/sprites/items/corona_otono.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+icon = ExtResource("2")
+id = &"corona_otono"
+display_name = "Corona de Otoño"
+description = "Quien la lleva camina más despacio, y no le importa."
+max_stack = 99
+category = 2
+base_value = 178
+tier = 3

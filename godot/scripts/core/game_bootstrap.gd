@@ -120,6 +120,8 @@ func _ready() -> void:
 	add_child(blife)
 	add_child(Pesca.new())
 	add_child(Hallazgos.new())
+	add_child(Fauna.new())
+	add_child(Lugares.new())
 	add_child(Cofres.new())
 	add_child(Niebla.new())
 	# Directo, no diferido: el save reinstancia lo construido al final de este

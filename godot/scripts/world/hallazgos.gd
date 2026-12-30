@@ -8,13 +8,13 @@ var _reloj: float = 0.0
 
 
 func _ready() -> void:
-	add_to_group("hallazgos")
+	add_to_group(_grupo())
 	add_to_group("natural_visual")
 	await get_tree().process_frame
 	var padre: Node = get_tree().get_first_node_in_group("world_container")
-	for h in IslaManager.HALLAZGOS:
+	for h in _lista():
 		var s := Sprite2D.new()
-		s.texture = load("res://art/sprites/environment/secreto_%s.png" % h.id)
+		s.texture = load("res://art/sprites/environment/%s.png" % _dibujo(h.id))
 		s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		s.scale = Vector2(2, 2)
 		s.offset.y = -s.texture.get_height() * 0.5 + 4
@@ -23,6 +23,23 @@ func _ready() -> void:
 		s.global_position = sitio(h)
 		SolidBase.attach(s, Vector2(s.texture.get_width() * 1.3, 14.0), Vector2(0, -2))
 		_sitios[h.id] = s
+
+
+# Lo que cambia en Lugares, que se comporta igual con otra lista.
+func _grupo() -> StringName:
+	return &"hallazgos"
+
+
+func _lista() -> Array:
+	return IslaManager.HALLAZGOS
+
+
+func _dibujo(id: StringName) -> String:
+	return "secreto_%s" % id
+
+
+func _tocado(id: StringName) -> bool:
+	return id in IslaManager.hallados
 
 
 static func sitio(h: Dictionary) -> Vector2:
@@ -35,7 +52,7 @@ func _process(delta: float) -> void:
 		return
 	_reloj = 1.6
 	for id in _sitios:
-		if id not in IslaManager.hallados and Niebla.visto(_sitios[id].global_position):
+		if not _tocado(id) and Niebla.visto(_sitios[id].global_position):
 			_destello(_sitios[id])
 
 

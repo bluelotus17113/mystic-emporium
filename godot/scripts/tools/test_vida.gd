@@ -21,6 +21,7 @@ func _ready() -> void:
 	await _pesca()
 	_isla()
 	await _niebla()
+	await _lugares()
 	await _sonido()
 	_estudios()
 	await _expediciones()
@@ -304,6 +305,83 @@ func _niebla() -> void:
 	_ok("un cofre se cobra una vez", con_uno > monedas and InventoryManager.arcane_coins == con_uno, con_uno - monedas)
 	IslaManager.load_save_state(antes)
 	_ok("ya no hay paseantes que crucen la recepción", get_tree().root.find_child("VillageLife", true, false) == null)
+
+
+## Lugares con nombre, viaje, criaturas y los dos biomas de fuera.
+func _lugares() -> void:
+	var antes: Dictionary = IslaManager.get_save_state().duplicate(true)
+	var nodo: Lugares = get_tree().get_first_node_in_group("lugares")
+	var fauna: Fauna = get_tree().get_first_node_in_group("fauna")
+	var maga: ProtagonistAI = get_tree().get_first_node_in_group("protagonist")
+	var casa: Vector2 = maga.home_position
+	var mal: Array = []
+	for l in IslaManager.LUGARES:
+		var p: Vector2 = Hallazgos.sitio(l)
+		var delante: Vector2 = p + Lugares.DELANTE
+		var a: Vector2 = ZoneExpansionManager.starter_view()
+		var pasos: int = 0
+		while a.distance_to(delante) > 12.0 and pasos < 5000:
+			a = a.move_toward(Isla.rodear(a, delante), 12.0)
+			pasos += 1
+		if Isla.bioma(p) != String(l.bioma) or not Isla.firme(delante) or pasos >= 5000 \
+				or Cofres.sitios.any(func(c): return c.distance_to(p) < 160.0) \
+				or (l.receta != &"" and RecipeManager.find_recipe_by_id(l.receta) == null):
+			mal.append([l.id, Isla.bioma(p), pasos])
+	_ok("diez lugares, en su bioma y se llega andando", IslaManager.LUGARES.size() == 10 and mal.is_empty(), mal)
+	IslaManager.load_save_state({})   # partida de antes: sin nada de esto apuntado
+	var cam: Node = get_tree().get_first_node_in_group("zone_camera")
+	var zona: StringName = cam.get_current_zone().name
+	_ok("sin ver no se puede viajar", not nodo.viajar(&"faro") and IslaManager.lugares.is_empty())
+	Niebla.revelar(Hallazgos.sitio(IslaManager.lugar(&"faro")), 6.0)
+	IslaManager.apuntar_lugares()
+	_ok("al verlo queda en el mapa", IslaManager.lugares.size() == 1 and &"faro" in IslaManager.lugares, IslaManager.lugares)
+	maga.state = ProtagonistAI.State.IDLE_HOME
+	_ok("y la maga va de un salto", nodo.viajar(&"faro") and maga.state == ProtagonistAI.State.EXPLORANDO
+			and maga.global_position.distance_to(Hallazgos.sitio(IslaManager.lugar(&"faro"))) < 80.0)
+	await get_tree().create_timer(3.0).timeout   # el telón de nubes
+	_ok("con la cámara puesta en el sitio", cam.get_current_zone().name == &"natural"
+			and cam.position.distance_to(maga.global_position) < 60.0, cam.position.distance_to(maga.global_position))
+	maga._parada = ProtagonistAI.DESCANSO
+	maga._tick_explorar(0.1)
+	_ok("vuelve sola y no se lleva la cámara", maga.global_position.distance_to(casa) < 60.0
+			and not cam.is_following() and cam.get_current_zone().name == &"natural")
+	cam.goto_zone(zona)
+	await get_tree().create_timer(3.0).timeout
+	var monedas: int = InventoryManager.arcane_coins
+	nodo.tocar(&"faro")
+	nodo.tocar(&"faro")
+	_ok("un lugar se cobra una vez", InventoryManager.arcane_coins == monedas + 600 and IslaManager.visitados.size() == 1)
+	_ok("y enseña su receta", RecipeManager.is_unlocked(RecipeManager.find_recipe_by_id(&"craft_lacre_ascua")))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	for b in [&"autumn", &"ash"]:
+		var d: Dictionary = IslaManager.BIOMAS[b]
+		var s: Array = Isla.sembrar(rng, d.letra, 20, 0.0, d.zona)
+		_ok("hay sitio para una expedición a %s" % d.nombre, s.size() == 20 and Isla.bioma(s[0]) == String(b), s.size())
+	mal.clear()
+	for l in Fauna.ESPECIES:
+		for i in 4000:
+			var p: Vector2 = Isla.a_mundo(Vector2(rng.randf() * 570.0, rng.randf() * 380.0))
+			if Isla.letra(p) != l:
+				continue
+			Niebla.revelar(p, 6.0)
+			if not fauna._vale(p, l):
+				continue
+			var s: Sprite2D = fauna.soltar(p)
+			for k in 400:
+				fauna._vivir(s, 0.1, Rect2(p - Vector2(500, 300), Vector2(1000, 600)), null)
+				if Isla.letra(s.global_position) != l:
+					mal.append([Fauna.ESPECIES[l].id, "se sale"])
+					break
+			fauna.apartar(s, s.global_position + Vector2(20, 0))
+			fauna._todas.erase(s)
+			s.queue_free()
+			break
+	_ok("siete criaturas, cada una en su tierra y al álbum", mal.is_empty() and IslaManager.criaturas.size() == 7, [mal, IslaManager.criaturas])
+	IslaManager.load_save_state(JSON.parse_string(JSON.stringify(IslaManager.get_save_state())))
+	_ok("todo sobrevive al guardado", IslaManager.criaturas.size() == 7 and &"faro" in IslaManager.lugares
+			and &"faro" in IslaManager.visitados)
+	IslaManager.load_save_state(antes)
 
 
 ## Que suene: la música sigue tras la primera vuelta, se turna, y cada sitio tiene su ambiente.

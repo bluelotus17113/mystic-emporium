@@ -13,13 +13,22 @@ const COLS: int = 6
 func _ready() -> void:
 	UIManager.register_panel(PANEL_NAME, self)
 	_close.pressed.connect(UIManager.close_active)
+	_pestana = IslaPanel._boton("", func():
+		_fauna = not _fauna
+		_abrir(&""))
+	_close.add_sibling(_pestana)
+	_close.get_parent().move_child(_pestana, _close.get_index())
 	_grid.columns = COLS
 	visibility_changed.connect(func():
 		_dentro_de = &""
+		_fauna = false
 		if visible:
 			_rebuild())
 	AlbumManager.album_updated.connect(func(_s):
 		if visible:
+			_rebuild())
+	IslaManager.cambio.connect(func():
+		if visible and _fauna:
 			_rebuild())
 
 
@@ -32,6 +41,8 @@ func _all_skins() -> Array:
 
 ## La ficha de alguien por dentro: sus capítulos y el encargo que tiene pendiente.
 var _dentro_de: StringName = &""
+var _fauna: bool = false   ## la página de criaturas en vez de la de clientes
+var _pestana: Button
 
 
 func _abrir(skin: StringName) -> void:
@@ -88,11 +99,42 @@ func _rebuild() -> void:
 	if _dentro_de != &"":
 		_historia(_dentro_de)
 		return
+	_pestana.text = "Clientes" if _fauna else "Criaturas"
+	if _fauna:
+		_criaturas()
+		return
 	_grid.columns = COLS
 	var skins: Array = _all_skins()
 	_title.text = "📔 Álbum de Clientes  ·  %d/%d" % [AlbumManager.discovered_total(), skins.size()]
 	for skin in skins:
 		_grid.add_child(_build_entry(StringName(skin)))
+
+
+func _criaturas() -> void:
+	_title.text = "Criaturas de la isla: %d de %d" % [IslaManager.criaturas.size(), Fauna.ESPECIES.size()]
+	_grid.columns = 2
+	for l in Fauna.ESPECIES:
+		var e: Dictionary = Fauna.ESPECIES[l]
+		var ya: bool = e.id in IslaManager.criaturas
+		var caja := IslaPanel._caja(UIPalette.borde(0.5 if ya else 0.2))
+		caja.custom_minimum_size = Vector2(470, 130)
+		_grid.add_child(caja)
+		var f := HBoxContainer.new()
+		f.add_theme_constant_override(&"separation", 12)
+		caja.add_child(f)
+		var dibujo := AtlasTexture.new()
+		dibujo.atlas = load("res://art/sprites/characters/fauna_%s.png" % e.id)
+		dibujo.region = Rect2(0, 0, 64, 64)
+		var i := MesaMezcla._icono(dibujo, 128)
+		if not ya:
+			i.modulate = Color(0.06, 0.05, 0.09, 0.9)
+		f.add_child(i)
+		var v := VBoxContainer.new()
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		f.add_child(v)
+		v.add_child(MesaMezcla._texto(e.nombre if ya else "???", UIPalette.GOLD if ya else UIPalette.TEXT_OFF))
+		v.add_child(MesaMezcla._texto(e.texto if ya else "Vive en: %s" % e.donde, UIPalette.TEXT if ya else UIPalette.TEXT_OFF))
 
 
 func _build_entry(skin: StringName) -> Control:

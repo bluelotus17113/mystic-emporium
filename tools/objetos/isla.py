@@ -1,6 +1,8 @@
-"""Lo que da la isla: los cuatro ingredientes de los biomas, lo que se hace con ellos
-y los ocho hallazgos escondidos por el mapa."""
+"""Lo que da la isla: los seis ingredientes de los biomas, lo que se hace con ellos,
+los ocho hallazgos escondidos y los diez lugares con nombre."""
 from math import cos, pi, sin
+
+import numpy as np
 
 from decoracion import cristal
 from iconos import O
@@ -92,7 +94,47 @@ def esfera_vientos():
     return o.D(0, 13, 9, [".ww.gg.", "ww...gg", "w..o..g", "bb...dd", ".bb.dd."], w="ffffff", g="63ab3e", d="f0a850", b="7240b8", o="f6c964")
 
 
-lote(**{f.__name__: f for f in (bellota_vieja, flor_hielo, farolillo_cienaga, rosa_desierto, infusion_escarcha,
+def hoja_dorada():
+    o = O(30).L((-8, 1, 0), (0, 9, 0), 1.1, "oscura")
+    for a, r in ((90, 9), (28, 8), (152, 8), (-30, 6), (210, 6)):
+        t = a * pi / 180
+        o.E(r * .62 * cos(t), 12 + r * .62 * sin(t), 0, r * .62, 2.9, 1.4, "oro", rz=a)
+    return o.L((0, 9, 1.6), (0, 18, 1.6), .6, "naranja").L((0, 12, 1.6), (6, 15, 1.6), .5, "naranja").L((0, 12, 1.6), (-6, 15, 1.6), .5, "naranja").D(7, 19, 4, CHISPA, w="fffbe8")
+
+
+def ascua_dormida():
+    o = O(20).E(0, 7, 0, 10, 7.4, 8, "negro").E(-5, 11, 1, 5, 4, 5, "negro").E(6, 5, 3, 5, 4, 5, "negro")
+    for a, b in (((-8, 8, 7), (-2, 11, 7)), ((-2, 11, 7), (2, 6, 9)), ((2, 6, 9), (8, 9, 7)), ((2, 6, 9), (1, 2, 8))):
+        o.L(a, b, 1.1, "fuego")
+    return o.D(3, 19, 0, [".w.", "w..", ".w."], w="ffb040")
+
+
+def te_dorado():
+    o = O(18).C(0, 0, 0, 9, 1.4, "crema").C(0, 1, 0, 5, 8.4, "cristal", r2=8).C(0, 8.4, 0, 7, .9, "oro").T(9.4, 5.4, 0, 2.8, 1, "cristal", eje="z")
+    return o.E(0, 9.8, 1, 3.4, .7, 2, "naranja").D(-1, 17, 0, ["w..", ".w.", "w.."], w="fffbe8")
+
+
+def calientamanos():
+    o = O(16).C(0, 0, 0, 7, 3, "hierro").E(0, 9, 0, 8.4, 7.4, 7, "hierro").B(0, 5, 6, 8, 7, 3, "fuego", r=1)
+    for x in (-2.6, 0, 2.6):
+        o.B(x, 4.6, 7.4, 1, 8, 1.4, "hierro")
+    return o.C(0, 15, 0, 3, 2.4, "oro").T(0, 20, 0, 3.4, .8, "oro", eje="z")
+
+
+def corona_otono():
+    o = O(26).T(0, 5, 0, 10, 2, "madera")
+    for i in range(9):
+        a = i * 2 * pi / 9
+        o.E(10 * cos(a), 8.4, 10 * sin(a), 3.4, 4.2, 2.2, ("oro", "naranja", "rojo")[i % 3], rz=-22 * cos(a))
+    return o.E(0, 7, 11, 1.7, mat="cristal")
+
+
+def lacre_ascua():
+    o = O(16).C(-3, 0, 0, 3.4, 17, "rojo", rz=16).C(-7.4, 15, 0, 2.6, 4, "fuego", r2=1, rz=16)
+    return o.C(6, 0, 3, 6.4, 2.2, "rojo", red=1).D(6, 3, 4, [".o.", "ooo", ".o."], o="ffb040")
+
+
+lote(**{f.__name__: f for f in (hoja_dorada, ascua_dormida, te_dorado, calientamanos, corona_otono, lacre_ascua, bellota_vieja, flor_hielo, farolillo_cienaga, rosa_desierto, infusion_escarcha,
                                pan_bellota, farol_cienaga, reloj_sol, amuleto_bellota, tinta_cienaga, carta_isla, esfera_vientos)})
 
 # ── hallazgos ────────────────────────────────────────────────────────────
@@ -177,3 +219,142 @@ def botella_mar():
     o = Obj().E(0, .6, 0, 12, 1.6, 7, "clara")
     o.C(-1, 5, 0, 4.6, 13, "cristal", eje="x").C(8, 5.4, 0, 2, 5, "cristal", eje="x").C(11, 5.4, 0, 2.3, 2.4, "madera", eje="x")
     return o.C(-1, 5, 3, 2.4, 9, "crema", eje="x").B(0, 5, 5.4, 1.4, 4, 1, "rojo")
+
+
+# ── lugares con nombre ───────────────────────────────────────────────────
+# Se tienen que reconocer de lejos: una silueta cada uno.
+
+
+@pieza("lugar_circulo", 96, 72, 66, 88, 62)
+def circulo():
+    o = Obj().E(0, 0, 0, 20, .6, 14, "hoja")
+    for x, z, h, g in ((-9, -18, 25, 0), (9, -18, 25, 0), (-28, -7, 19, 5), (28, -7, 17, -6), (-21, 13, 13, -5), (21, 13, 15, 4)):
+        o.B(x, 0, z, 7, h, 5, "piedra", r=2, rz=g)
+        if h < 25:
+            o.E(x - g * h / 115, h, z, 3.6, 1.4, 2.6, "hoja")
+    o.B(0, 24.4, -18, 29, 5, 6.4, "piedra", r=1.4)
+    return o.C(0, 0, 0, 7, 3, "piedra").E(0, 5, 0, 2.6, mat="cristal").D(0, 13, 0, ["..w..", ".....", "w.w.w", ".....", "..w.."], w="d6f0f8")
+
+
+@pieza("lugar_torre", 64, 104, 98, 52, 96)
+def torre():
+    o = Obj().C(0, 0, 0, 13, 6, "piedra", r2=11.4, tex="ladrillo").C(0, 6, 0, 10.4, 44, "piedra", r2=9, tex="ladrillo")
+    o.C(0, 48, 0, 13.4, 4, "madera", tex="silla").C(0, 52, 0, 11, 9, "oscura")
+    for i in range(6):
+        a = i * pi / 3
+        o.C(12 * cos(a), 52, 12 * sin(a), 1.1, 9, "clara")
+    o.C(0, 60, 0, 16, 17, "rojo", r2=1, tex="hojas").C(0, 76, 0, .8, 9, "oro").B(4.4, 80, 0, 8, 4.4, .8, "oro")
+    o.B(0, 0, 11, 8, 13, 4, "oscura", r=1, tex="tv")
+    for y in (22, 36):
+        o.B(0, y, 9.2, 4, 6, 2.4, "fuego", r=.6)
+    return o.E(-10, 2, 9, 5, 5, 3, "hoja").E(10, 9, 5, 3, 8, 3, "hoja")
+
+
+@pieza("lugar_refugio", 88, 72, 66, 80, 62)
+def refugio():
+    o = Obj().B(0, 0, 0, 40, 7, 26, "piedra", tex="ladrillo").B(0, 7, 0, 38, 12, 24, "madera", tex="th")
+    for i in range(7):
+        for l in (-1, 1):
+            o.B(l * (21 - i * 3.4), 18 + i * 3, 0, 5.8, 3, 31, "blanco" if i > 0 else "oscura", rz=-l * 40)
+    o.B(0, 38, 0, 6, 3.4, 31, "blanco", r=1.4).B(0, 0, 13, 9, 15, 2, "oscura", tex="tv").E(2.8, 7, 14.4, 1, mat="oro")
+    for x in (-13, 13):
+        o.B(x, 8, 12, 7, 7, 2, "fuego").B(x, 8, 13.2, 1, 7, 1, "oscura").B(x, 11, 13.2, 7, 1, 1, "oscura")
+    o.C(12, 27, -6, 3.4, 16, "piedra").C(12, 43, -6, 4.2, 2, "blanco")
+    return o.E(-24, 1, 10, 9, 5, 6, "blanco").E(25, 1, 8, 8, 4, 6, "blanco").D(12, 54, -6, [".ww.", "ww..", ".w.."], w="efeef4")
+
+
+@pieza("lugar_observatorio", 80, 80, 74, 72, 70)
+def observatorio():
+    o = Obj().C(0, 0, 0, 23, 4, "piedra").C(0, 4, 0, 18, 18, "calida", tex="ladrillo").C(0, 22, 0, 20, 3, "oro")
+    o.E(0, 25, 0, 18, 17, 18, "azul").C(5, 38, 8, 4.4, 20, "oro", rx=48, rz=-24).C(9, 45, 16, 5, 4, "hierro", rx=48, rz=-24)
+    o.B(0, 4, 17, 9, 13, 4, "oscura", tex="tv")
+    for x in (-12, 12):
+        o.B(x, 9, 13, 5, 7, 3, "fuego", r=1)
+    return o.D(-9, 34, 14, ["w..", ".w.", "..."], w="fffbe8").D(-2, 38, 14, ["w"], w="fffbe8").E(-20, 2, 10, 7, 3, 4, "blanco").E(21, 2, 9, 7, 3, 4, "blanco")
+
+
+@pieza("lugar_palafito", 88, 80, 74, 80, 70)
+def palafito():
+    o = Obj()
+    for x in (-15, 15):
+        for z in (-9, 9):
+            o.C(x, 0, z, 2, 18, "oscura")
+    o.B(0, 17, 0, 42, 3, 28, "clara", tex="tz").B(0, 20, -3, 28, 16, 17, "madera", tex="tv")
+    o.C(0, 34, -3, 24, 18, "paja", r2=2, tex="paja").C(0, 51, -3, 2.6, 4, "oscura")
+    o.B(-4, 20, 6, 8, 13, 2, "oscura").B(9, 25, 6, 6, 6, 2, "turquesa")
+    for i in range(6):
+        o.B(-4, 3 * i, 23 - i * 1.6, 9, 1.4, 2, "clara")
+    for x in (-19, 19):
+        o.C(x, 20, 12, 1, 10, "oscura").C(x, 27, 12, 3, 5, "turquesa", red=1).D(x, 29, 15, ["w"], w="f5ffe8")
+    return o.E(-19, 1, 8, 8, 2.4, 5, "bosque").E(20, 1, 6, 8, 2.4, 5, "bosque")
+
+
+@pieza("lugar_campamento", 104, 64, 58, 96, 54)
+def campamento():
+    o = Obj()
+    for x, m, n, k in ((-25, "rojo", "crema", 1), (24, "azul", "crema", .86)):
+        o.C(x, 0, 0, 17 * k, 27 * k, m, r2=1.4)
+        for d in (-9, 0, 9):
+            o.L((x + d * k, 1, 15.4 * k - abs(d) * .3), (x, 26 * k, 0), 1.5, n)
+        o.B(x, 0, 15 * k, 7, 12 * k, 5, "negro", r=2).C(x, 26 * k, 0, .7, 8, "oro").B(x + 3.4, 26 * k + 5, 0, 6, 3.4, .8, m)
+    for i in range(7):
+        a = i * 2 * pi / 7
+        o.E(6 * cos(a), 1, 12 + 5 * sin(a), 2, 1.6, 1.8, "calida")
+    o.L((-4, 2, 12), (4, 3, 13), 1.3, "oscura").C(0, 2, 12, 3.4, 9, "fuego", r2=.6)
+    return o.B(-5, 0, 24, 13, 1, 7, "violeta").B(10, 0, 22, 7, 6, 6, "clara", tex="th").E(42, 3, 8, 4, 5, 4, "naranja")
+
+
+@pieza("lugar_molino", 88, 104, 98, 80, 96)
+def molino():
+    o = Obj().C(0, 0, 0, 17, 5, "piedra", tex="ladrillo").C(0, 5, 0, 15, 40, "crema", r2=10, tex="ladrillo").C(0, 45, 0, 13, 15, "naranja", r2=1.4, tex="hojas")
+    o.B(0, 0, 14, 9, 14, 5, "madera", r=1, tex="tv").B(0, 25, 11.4, 6, 7, 3, "fuego", r=.8).C(0, 46, 14, 3, 8, "oscura", eje="z")
+    for i in range(4):
+        a = i * pi / 2 + .5; u = np.array([cos(a), sin(a), 0]); v = np.array([-sin(a), cos(a), 0]); c = np.array([0, 46, 18])
+        o.L(c, c + u * 31, 1.1, "oscura")
+        for k in range(5):
+            b = c + u * (9 + k * 5)
+            o.L(b, b + v * 7.4, .8, "oscura").L(b + u * 2.4 + v * 1.4, b + u * 2.4 + v * 7, 1.4, "blanco")
+    return o.E(0, 46, 19, 2.6, mat="oro").E(-15, 2, 10, 6, 4, 4, "naranja").E(17, 2, 9, 6, 4, 4, "oro").C(22, 0, 12, 4, 7, "paja")
+
+
+@pieza("lugar_glorieta", 80, 72, 66, 72, 62)
+def glorieta():
+    o = Obj().C(0, 0, 0, 24, 3, "calida").C(0, 3, 0, 21, 2, "clara")
+    for i in range(6):
+        a = i * pi / 3 + pi / 6
+        o.C(18 * cos(a), 5, 18 * sin(a), 1.6, 22, "blanco")
+        if i not in (0, 1, 2):
+            b = a + pi / 3
+            o.L((18 * cos(a), 12, 18 * sin(a)), (18 * cos(b), 12, 18 * sin(b)), 1, "blanco")
+    o.C(0, 27, 0, 23, 3, "oro").C(0, 30, 0, 23, 14, "rojo", r2=3, tex="hojas").E(0, 46, 0, 3, mat="oro")
+    o.C(0, 5, 0, 4, 6, "madera").C(0, 11, 0, 7, 1.4, "madera").C(0, 12.4, 0, 2.4, 4, "crema")
+    for x, z, m in ((-22, 12, "naranja"), (22, 12, "oro"), (-13, 21, "rojo"), (14, 21, "naranja")):
+        o.E(x, 1.4, z, 6, 2.6, 3.4, m)
+    return o
+
+
+@pieza("lugar_fragua", 88, 80, 74, 80, 70)
+def fragua():
+    o = Obj()
+    for x, y, z, r in ((-19, 9, -4, 13), (19, 9, -4, 13), (-12, 25, -6, 13), (12, 25, -6, 13), (0, 34, -7, 13), (-29, 3, 2, 8), (29, 3, 2, 8)):
+        o.E(x, y, z, r, r * .9, r * .8, "negro")
+    o.B(0, 0, 5, 21, 23, 9, "fuego", r=6).B(0, 0, 8, 13, 15, 7, "negro", r=4)
+    for a, b in (((-10, 24, 6), (-17, 33, 4)), ((10, 24, 6), (19, 30, 4)), ((0, 25, 6), (3, 38, 4)), ((-14, 10, 7), (-25, 13, 5)), ((14, 10, 7), (26, 11, 5))):
+        o.L(a, b, 1.3, "fuego")
+    o.B(0, 0, 19, 7, 5, 6, "hierro").B(0, 5, 19, 15, 4, 7, "hierro", r=1).L((4, 11, 19), (11, 15, 21), 1, "madera").B(3, 9.4, 19, 5, 4, 4, "piedra")
+    return o.C(0, 44, -7, 5, 9, "hierro", r2=4).D(0, 56, -7, ["..o.", ".y..", "..o.", ".o.."], o="ff7a30", y="ffe07a")
+
+
+@pieza("lugar_faro", 72, 120, 114, 60, 112)
+def faro():
+    o = Obj().E(0, 0, 0, 21, 6, 15, "piedra").E(-13, 2, 6, 8, 6, 6, "piedra").E(14, 2, 5, 8, 5, 6, "piedra")
+    for i in range(5):
+        o.C(0, 4 + i * 12, 0, 13 - i * 1.1, 12, "rojo" if i % 2 else "blanco", r2=11.9 - i * 1.1, red=.1)
+    o.C(0, 64, 0, 12, 3, "hierro").C(0, 67, 0, 6.4, 11, "fuego").C(0, 78, 0, 9.4, 8, "rojo", r2=1).E(0, 87, 0, 1.8, mat="oro")
+    for i in range(8):
+        a = i * pi / 4
+        o.C(10.6 * cos(a), 67, 10.6 * sin(a), .8, 5, "hierro")
+    o.T(0, 72, 0, 10.6, .8, "hierro").B(0, 4, 12, 8, 13, 3, "madera", r=1, tex="tv")
+    for y in (28, 46):
+        o.B(0, y, 10.4 - y * .06, 4, 6, 3, "azul", r=.6)
+    return o

@@ -57,13 +57,12 @@ static func a_tierra(pos: Vector2) -> Vector2:
 
 
 ## Hasta `n` puntos al azar sobre celdas de esa letra, separados entre sí, sin
-## orilla ni roca pegadas y sin nada construido encima. Solo en la primera isla.
-static func sembrar(rng: RandomNumberGenerator, que: String, n: int, hueco: float) -> Array[Vector2]:
+## orilla ni roca pegadas y sin nada construido encima. En la primera isla, o en las celdas de `zona`.
+static func sembrar(rng: RandomNumberGenerator, que: String, n: int, hueco: float, zona: Rect2i = IslaDatos.VIEJA) -> Array[Vector2]:
 	var l: int = que.unicode_at(0)
 	var celdas: Array[Vector2i] = []
-	var v: Rect2i = IslaDatos.VIEJA
-	for y in range(v.position.y + 1, v.end.y - 1):
-		for x in range(v.position.x + 1, v.end.x - 1):
+	for y in range(zona.position.y + 1, zona.end.y - 1):
+		for x in range(zona.position.x + 1, zona.end.x - 1):
 			var c := Vector2i(x, y)
 			if _letra(c) == l and [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT].all(
 					func(d): return _letra(c + d) == l):

@@ -59,7 +59,7 @@ func _poblar(t: Vector2i, dibujo: Sprite2D) -> void:
 		var suerte: float = rng.randf()
 		var cual: int = rng.randi()
 		var l: int = Isla.letra(pos)
-		if fuera.has_point(pos) or not SILVESTRE.has(l) or suerte > ESPESURA[l] or Isla.letra(pos + Vector2(40, 0)) != l \
+		if fuera.has_point(pos) or Lugares.tapa(pos) or not SILVESTRE.has(l) or suerte > ESPESURA[l] or Isla.letra(pos + Vector2(40, 0)) != l \
 				or Isla.letra(pos - Vector2(40, 0)) != l or puestos.any(func(q): return q.distance_to(pos) < 95.0):
 			continue
 		puestos.append(pos)

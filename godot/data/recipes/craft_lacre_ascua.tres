@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RecipeData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_data.gd" id="1"]
+[ext_resource type="Resource" path="res://data/items/ascua_dormida.tres" id="2"]
+[ext_resource type="Resource" path="res://data/items/resina_encantada.tres" id="3"]
+[ext_resource type="Resource" path="res://data/items/lacre_ascua.tres" id="4"]
+
+[resource]
+script = ExtResource("1")
+id = &"craft_lacre_ascua"
+display_name = "Lacre que Ronronea"
+description = "Resina fundida sobre un ascua."
+ingredients = Array[ItemData]([ExtResource("2"), ExtResource("3")])
+ingredient_quantities = Array[int]([1, 1])
+output_item = ExtResource("4")
+output_quantity = 1
+crafting_time = 10.0
+required_station_type = 4
+unlocked_by_default = false
+tier = 3

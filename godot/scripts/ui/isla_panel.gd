@@ -106,6 +106,14 @@ func _montar() -> void:
 	_cuerpo.add_child(g)
 	for h in IslaManager.HALLAZGOS:
 		g.add_child(_hallazgo(h))
+	_cuerpo.add_child(_rotulo("Lugares: %d de %d" % [IslaManager.lugares.size(), IslaManager.LUGARES.size()]))
+	var gl := GridContainer.new()
+	gl.columns = 4
+	gl.add_theme_constant_override(&"h_separation", 8)
+	gl.add_theme_constant_override(&"v_separation", 8)
+	_cuerpo.add_child(gl)
+	for l in IslaManager.LUGARES:
+		gl.add_child(_lugar(l))
 	if not IslaManager.cuaderno.is_empty():
 		_cuerpo.add_child(_rotulo("Cuaderno de viaje"))
 	for c in IslaManager.cuaderno.slice(0, 6):
@@ -191,6 +199,33 @@ func _hallazgo(h: Dictionary) -> Control:
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(l)
+	return caja
+
+
+func _lugar(l: Dictionary) -> Control:
+	var ya: bool = l.id in IslaManager.lugares
+	var visto: bool = l.id in IslaManager.visitados
+	var donde: String = "La pradera" if l.bioma == &"meadow" else IslaManager.BIOMAS[l.bioma].nombre
+	var caja := _caja(UIPalette.OK if visto else UIPalette.GOLD_DIM if ya else UIPalette.borde(0.4))
+	caja.custom_minimum_size = Vector2(218, 190)
+	caja.tooltip_text = l.texto if visto else "Tócalo en la isla para saber su historia" if ya else "Sigue en negro. Está en: %s." % donde
+	var v := VBoxContainer.new()
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	caja.add_child(v)
+	var i := MesaMezcla._icono(load("res://art/sprites/environment/lugar_%s.png" % l.id), 72)
+	if not ya:
+		i.material = MesaMezcla._silueta()
+	v.add_child(i)
+	var t := MesaMezcla._texto(l.nombre if ya else donde, UIPalette.TEXT if ya else UIPalette.TEXT_OFF)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(t)
+	if ya:
+		v.add_child(_boton("Ir", func():
+			if get_tree().get_first_node_in_group("lugares").viajar(l.id):
+				UIManager.close_active()))
+		v.get_child(-1).tooltip_text = "La maga aparece allí"
 	return caja
 
 

@@ -31,6 +31,18 @@ const BIOMAS: Dictionary = {
 		"Encontró una escalera que baja. Decidió que otro día.",
 		"Se guió por las estrellas, a pleno sol. Funcionó igual.",
 		"Trajo los bolsillos llenos de arena. Todavía sigue saliendo."]},
+	&"autumn": {"nombre": "Arboleda dorada", "letra": "o", "item": &"hoja_dorada", "zona": Rect2i(410, 320, 60, 24), "relatos": [
+		"Las hojas caen hacia arriba si nadie mira. Miró, y se quedaron quietas.",
+		"Un banco, dos tazas y el té aún caliente. Se sentó un rato, por educación.",
+		"Pisó hojas secas toda la tarde. Dice que era necesario.",
+		"Preguntó el camino a un erizo. El erizo también se había perdido.",
+		"Allí siempre es la misma tarde. Volvió con la hora cambiada."]},
+	&"ash": {"nombre": "Tierras de ceniza", "letra": "v", "item": &"ascua_dormida", "zona": Rect2i(512, 40, 48, 20), "relatos": [
+		"El suelo estaba tibio, como una cama recién dejada.",
+		"Sopló sobre una piedra y la piedra bostezó.",
+		"Huele a chimenea y a cuento. No vio ninguna de las dos cosas.",
+		"Dejó huellas grises hasta la puerta. La Aprendiz no está contenta.",
+		"Oyó un yunque a lo lejos. Cuando llegó, todavía sonaba."]},
 }
 ## Tiempo real, aunque el juego esté cerrado. `pista`: probabilidad de volver con una.
 const VIAJES: Array = [
@@ -65,11 +77,38 @@ const HALLAZGOS: Array = [
 		"pista": "En la punta más al este, la marea siempre trae algo.",
 		"texto": "«Si lees esto, hay otra isla. Tenemos una tienda pequeña y un gato. Escribe cuando puedas.» Por detrás, un mapa."},
 ]
+## Sitios con nombre, repartidos por la isla entera: se apuntan al verlos y se puede
+## volver a ellos. Van aparte de los hallazgos para que nadie pierda lo que da tenerlos todos.
+const LUGARES: Array = [
+	{"id": &"circulo", "nombre": "Las Seis que Esperan", "bioma": &"forest", "celda": Vector2(-60, -92), "monedas": 350, "trae": 4, "receta": &"",
+		"texto": "Seis piedras en corro alrededor de una luz. Hay sitio para una séptima, y la hierba de ese hueco está recién pisada."},
+	{"id": &"torre", "nombre": "La torre del vigía", "bioma": &"forest", "celda": Vector2(-238, 6), "monedas": 450, "trae": 5, "receta": &"",
+		"texto": "Arriba hay un catalejo apuntando a tu emporio y un diario con una sola frase por día: «Hoy también han abierto»."},
+	{"id": &"refugio", "nombre": "El refugio del puerto", "bioma": &"snow", "celda": Vector2(-230, -57), "monedas": 450, "trae": 5, "receta": &"",
+		"texto": "La norma está clavada en la puerta: coge leña si la necesitas, deja leña si te sobra. Lleva cien años funcionando."},
+	{"id": &"observatorio", "nombre": "El observatorio", "bioma": &"snow", "celda": Vector2(62, -29), "monedas": 400, "trae": 5, "receta": &"",
+		"texto": "El telescopio sigue una estrella que no está en ningún mapa. Alguien le ha puesto nombre a lápiz. Es el tuyo."},
+	{"id": &"palafito", "nombre": "La casa sobre el agua", "bioma": &"swamp", "celda": Vector2(2, 158), "monedas": 400, "trae": 5, "receta": &"",
+		"texto": "Las luces de la ciénaga vienen aquí a dormir. Hay una cama pequeña para cada una."},
+	{"id": &"campamento", "nombre": "El campamento de paso", "bioma": &"desert", "celda": Vector2(-292, 195), "monedas": 500, "trae": 5, "receta": &"",
+		"texto": "La caravana se fue hace un rato o hace un siglo: el café está templado. Te dejaron una taza."},
+	{"id": &"molino", "nombre": "El molino sin prisa", "bioma": &"autumn", "celda": Vector2(-173, 37), "monedas": 500, "trae": 5, "receta": &"craft_te_dorado",
+		"texto": "Muele hojas en lugar de trigo, y solo cuando sopla del oeste. En la pared, la molinera apuntó cómo hacer el té."},
+	{"id": &"glorieta", "nombre": "La glorieta del último baile", "bioma": &"autumn", "celda": Vector2(72, 203), "monedas": 500, "trae": 5, "receta": &"craft_corona_otono",
+		"texto": "La música paró hace mucho, pero las hojas del suelo aún dan vueltas de dos en dos. En la barandilla quedó una corona a medio trenzar."},
+	{"id": &"fragua", "nombre": "La fragua que no se apaga", "bioma": &"ash", "celda": Vector2(-296, 115), "monedas": 600, "trae": 5, "receta": &"craft_calientamanos",
+		"texto": "Nadie la alimenta y nadie la apaga. Junto al yunque, unos guantes pequeños y el dibujo de una jaula para ascuas."},
+	{"id": &"faro", "nombre": "El faro de la otra orilla", "bioma": &"meadow", "celda": Vector2(128, 143), "monedas": 600, "trae": 0, "receta": &"craft_lacre_ascua",
+		"texto": "Su luz no avisa de las rocas: contesta a otra, muy lejos, que parpadea cada noche. En el escritorio hay cartas lacradas, listas para salir."},
+]
 
 var hallados: Array[StringName] = []
 var pistas: Array[StringName] = []
 var cuaderno: Array = []        ## [{quien, texto, trajo}], lo último primero
 var apartado: Dictionary = {}   ## id de ítem -> cantidad que no cupo
+var lugares: Array[StringName] = []     ## los que ya salen en el mapa
+var visitados: Array[StringName] = []   ## los que ya contaron su historia
+var criaturas: Array[StringName] = []   ## las vistas, para el álbum
 var niebla: PackedByteArray = []   ## lo visto del mapa: 1 por celda de Niebla
 var cofres: Array[int] = []     ## los que ya se abrieron
 var repetir: bool = false       ## al volver, sale otra vez al mismo sitio
@@ -83,8 +122,16 @@ func hallazgo(id: StringName) -> Dictionary:
 	return {}
 
 
+func lugar(id: StringName) -> Dictionary:
+	for l in LUGARES:
+		if l.id == id:
+			return l
+	return {}
+
+
+## Lo que se trae de ese bioma; null en la pradera, que no tiene nada propio.
 func item_de(bioma: StringName) -> ItemData:
-	return load("res://data/items/%s.tres" % BIOMAS[bioma].item)
+	return null if not BIOMAS.has(bioma) else load("res://data/items/%s.tres" % BIOMAS[bioma].item)
 
 
 ## El bioma que da este ítem; &"" si no sale de ninguno.
@@ -119,7 +166,7 @@ func enviar(w: WorkerBase, bioma: StringName, viaje: int) -> bool:
 		return false
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
-	var sitio: Vector2 = Isla.sembrar(rng, BIOMAS[bioma].letra, 1, 0.0)[0]
+	var sitio: Vector2 = Isla.sembrar(rng, BIOMAS[bioma].letra, 1, 0.0, BIOMAS[bioma].get("zona", IslaDatos.VIEJA))[0]
 	var ahora: float = Time.get_unix_time_from_system()
 	w.salir_de_expedicion({"bioma": bioma, "viaje": viaje, "ini": ahora,
 		"fin": ahora + VIAJES[viaje].min * 60.0, "x": sitio.x, "y": sitio.y})
@@ -173,16 +220,53 @@ func encontrar(id: StringName) -> bool:
 	if h.is_empty() or id in hallados:
 		return false
 	hallados.append(id)
-	InventoryManager.devolver_monedas(h.monedas)
-	var item: ItemData = item_de(h.bioma)
-	apartado[item.id] = int(apartado.get(item.id, 0)) + int(h.trae)
-	repartir()
-	if h.receta != &"":
-		RecipeManager.unlock_recipe(RecipeManager.find_recipe_by_id(h.receta))
+	_cobrar(h)
 	NotificationManager.post("Hallazgo: %s." % h.nombre, NotificationManager.Kind.REWARD)
 	hallado.emit(id)
 	cambio.emit()
 	return true
+
+
+func _cobrar(h: Dictionary) -> void:
+	InventoryManager.devolver_monedas(h.monedas)
+	var item: ItemData = item_de(h.bioma)
+	if item != null:
+		apartado[item.id] = int(apartado.get(item.id, 0)) + int(h.trae)
+		repartir()
+	if h.receta != &"":
+		RecipeManager.unlock_recipe(RecipeManager.find_recipe_by_id(h.receta))
+
+
+## Pone en el mapa los lugares que ya han salido de la niebla. Un solo aviso aunque
+## salgan varios: a quien ya había explorado le aparecen todos de golpe.
+func apuntar_lugares() -> void:
+	var nuevos: Array = LUGARES.filter(func(l): return l.id not in lugares and Niebla.visto(Hallazgos.sitio(l)))
+	if nuevos.is_empty():
+		return
+	for l in nuevos:
+		lugares.append(l.id)
+	NotificationManager.post("En el mapa: %s." % nuevos[0].nombre if nuevos.size() == 1
+			else "%d lugares nuevos en el mapa de la isla." % nuevos.size(), NotificationManager.Kind.REWARD)
+	cambio.emit()
+
+
+## La primera visita a un lugar da lo suyo; las demás solo cuentan la historia.
+func visitar(id: StringName) -> bool:
+	if lugar(id).is_empty() or id in visitados:
+		return false
+	visitados.append(id)
+	_cobrar(lugar(id))
+	cambio.emit()
+	return true
+
+
+func apuntar_criatura(id: StringName) -> void:
+	if id in criaturas or Fauna.especie(id).is_empty():
+		return
+	criaturas.append(id)
+	AudioManager.play_named(&"claro", 0.05)
+	NotificationManager.post("Al álbum: %s." % Fauna.especie(id).nombre, NotificationManager.Kind.REWARD)
+	cambio.emit()
 
 
 ## Un cofre da lo suyo una vez: más cuanto más lejos de casa. Devuelve lo que traía.
@@ -201,7 +285,8 @@ func abrir_cofre(i: int, donde: Vector2) -> String:
 
 ## Lo que trae un hallazgo, para contarlo.
 func premio(h: Dictionary) -> String:
-	var t: String = "+%d monedas, +%d %s" % [h.monedas, h.trae, item_de(h.bioma).display_name]
+	var item: ItemData = item_de(h.bioma)
+	var t: String = "+%d monedas" % h.monedas + ("" if item == null else ", +%d %s" % [h.trae, item.display_name])
 	var r: RecipeData = RecipeManager.find_recipe_by_id(h.receta)
 	return t if r == null else "%s y la receta: %s" % [t, r.display_name]
 
@@ -209,7 +294,9 @@ func premio(h: Dictionary) -> String:
 func get_save_state() -> Dictionary:
 	return {"hallados": hallados.map(func(i): return String(i)), "pistas": pistas.map(func(i): return String(i)),
 		"cuaderno": cuaderno, "apartado": apartado, "repetir": repetir,
-		"niebla": Niebla.empaquetar(niebla), "cofres": cofres}
+		"niebla": Niebla.empaquetar(niebla), "cofres": cofres,
+		"lugares": lugares.map(func(i): return String(i)), "visitados": visitados.map(func(i): return String(i)),
+		"criaturas": criaturas.map(func(i): return String(i))}
 
 
 func load_save_state(data: Dictionary) -> void:
@@ -222,6 +309,11 @@ func load_save_state(data: Dictionary) -> void:
 	for i in data.get("pistas", []):
 		if not hallazgo(StringName(i)).is_empty():
 			pistas.append(StringName(i))
+	var nombres := func(k: String, hay: Callable) -> Array:
+		return data.get(k, []).map(func(i): return StringName(i)).filter(func(i): return not hay.call(i).is_empty())
+	lugares.assign(nombres.call("lugares", lugar))
+	visitados.assign(nombres.call("visitados", lugar))
+	criaturas.assign(nombres.call("criaturas", Fauna.especie))
 	cuaderno = data.get("cuaderno", [])
 	var a: Dictionary = data.get("apartado", {})
 	for i in a:

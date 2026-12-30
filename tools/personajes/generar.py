@@ -15,6 +15,7 @@ import numpy as np
 from PIL import Image
 
 import criaturas
+import fauna
 import fichas
 import motor
 
@@ -36,7 +37,7 @@ def revisar(nombre, a):
 def tarea(t):
     nombre, F, tipo = t
     if tipo == "criatura":
-        a = criaturas.HOJAS[nombre]()
+        a = {**criaturas.HOJAS, **fauna.HOJAS}[nombre]()
         return {nombre: a}, revisar(nombre, a)
     hoja = motor.hoja(F, 8 if tipo != "npc" else 4)
     if tipo != "npc":
@@ -59,7 +60,7 @@ def main():
     T += [(f"protagonist_outfit_{k}", F, "maga") for k, F in fichas.TRAJES.items()]
     T += [(f"{k}_anim", F, "ayudante") for k, F in fichas.AYUDANTES.items()]
     T += [(f"npc_{k}", F, "npc") for k, F in fichas.NPCS.items()]
-    T += [(k, None, "criatura") for k in criaturas.HOJAS]
+    T += [(k, None, "criatura") for k in [*criaturas.HOJAS, *fauna.HOJAS]]
     if o.nombres:
         T = [t for t in T if any(n in t[0] for n in o.nombres)]
     o.salida.mkdir(parents=True, exist_ok=True)

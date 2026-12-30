@@ -9,6 +9,8 @@ ITEMS = {
     "flor_hielo": ("Flor de Hielo", "Solo se abre en la cordillera, y no se derrite en la mano.", 0, 36, 2),
     "farolillo_cienaga": ("Farolillo de Ciénaga", "Una seta que alumbra lo justo para no pisarla.", 0, 34, 2),
     "rosa_desierto": ("Rosa del Desierto", "Arena que un día decidió ser flor.", 0, 38, 2),
+    "hoja_dorada": ("Hoja que no Cae", "Lleva en su rama más otoños de los que nadie recuerda.", 0, 40, 3),
+    "ascua_dormida": ("Ascua Dormida", "Parece carbón. Acércala al oído y ronca.", 0, 46, 3),
     "infusion_escarcha": ("Infusión de Escarcha", "Se bebe caliente y refresca. Nadie ha sabido explicarlo.", 2, 84, 2),
     "pan_bellota": ("Pan de Bellota", "Pesa como una piedra y sabe a otoño.", 2, 112, 2),
     "farol_cienaga": ("Farol de Ciénaga", "No necesita aceite, solo que le hables de vez en cuando.", 2, 160, 3),
@@ -17,6 +19,10 @@ ITEMS = {
     "tinta_cienaga": ("Tinta que Brilla", "Lo que escribas se podrá leer a oscuras.", 1, 80, 2),
     "carta_isla": ("Carta de la Isla", "Tiene los cuatro rumbos y un dragón, por costumbre.", 2, 232, 3),
     "esfera_vientos": ("Esfera de los Cuatro Vientos", "Dentro nieva, llueve, sopla y hace sol. A la vez.", 2, 340, 4),
+    "te_dorado": ("Té de Hoja Dorada", "Sabe a la última tarde de las vacaciones.", 2, 140, 3),
+    "calientamanos": ("Calientamanos", "Un ascua en una jaulita. Pide que la lleven en brazos.", 2, 162, 3),
+    "corona_otono": ("Corona de Otoño", "Quien la lleva camina más despacio, y no le importa.", 2, 178, 3),
+    "lacre_ascua": ("Lacre que Ronronea", "Solo deja abrir la carta a quien va dirigida.", 2, 128, 3),
 }
 # salida: estación (1 caldero, 2 forja, 3 encantamiento, 4 escriba), segundos, ingredientes, descripción
 RECETAS = {
@@ -29,6 +35,10 @@ RECETAS = {
     "carta_isla": (4, 16, {"tinta_cienaga": 1, "rosa_desierto": 1, "pergamino_blanco": 1}, "Un mapa que se lee de noche."),
     "esfera_vientos": (3, 22, {"bellota_vieja": 1, "flor_hielo": 1, "farolillo_cienaga": 1, "rosa_desierto": 1},
                        "Un poco de cada rumbo de la isla."),
+    "te_dorado": (1, 11, {"hoja_dorada": 2, "agua_arcana": 2}, "Hojas doradas en agua del pozo, sin que hierva."),
+    "calientamanos": (2, 14, {"ascua_dormida": 1, "lingote_hierro": 2}, "Una jaula de hierro para un ascua dormida."),
+    "corona_otono": (3, 14, {"hoja_dorada": 2, "ascua_dormida": 1}, "Hojas que no caen, prendidas con un ascua."),
+    "lacre_ascua": (4, 10, {"ascua_dormida": 1, "resina_encantada": 1}, "Resina fundida sobre un ascua."),
 }
 # salida: quién lo pide, cantidad, reputación mínima
 PEDIDOS = {
@@ -36,6 +46,8 @@ PEDIDOS = {
     "farol_cienaga": ("El farolero de la villa", 1, 30), "reloj_sol": ("Quien siempre llega tarde", 1, 30),
     "amuleto_bellota": ("Una excursión al bosque", 2, 15), "tinta_cienaga": ("Un diario secreto", 2, 20),
     "carta_isla": ("Una exploradora impaciente", 1, 45), "esfera_vientos": ("La academia, con urgencia", 1, 80),
+    "te_dorado": ("La tertulia de los jueves", 2, 35), "calientamanos": ("Los del turno de noche", 1, 40),
+    "corona_otono": ("La fiesta de la cosecha", 1, 50), "lacre_ascua": ("Correspondencia delicada", 2, 35),
 }
 CAB = '[gd_resource type="Resource" script_class="{c}" load_steps={n} format=3]\n\n[ext_resource type="Script" path="res://scripts/data/{s}.gd" id="1"]\n'
 item = lambda i, k: f'[ext_resource type="Resource" path="res://data/items/{i}.tres" id="{k}"]\n'
