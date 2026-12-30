@@ -261,9 +261,14 @@ func _ready() -> void:
 		cam.zone_changed.connect(_on_zone_changed)
 
 
+const PISTA := "Clic para colocar, clic derecho para soltarlo, R para girar. Cada sala tiene lo suyo: cambia de sala y verás otras cosas."
+var _pista: Label
+
+
 func _build_hotkey_hint() -> void:
 	var hint := Label.new()
-	hint.text = "Clic para colocar, clic derecho para soltarlo, R para girar. Cada sala tiene lo suyo: cambia de sala y verás otras cosas."
+	_pista = hint
+	hint.text = PISTA
 	hint.add_theme_font_size_override(&"font_size", 20)
 	hint.modulate = Color(0.7, 0.72, 0.8, 1)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -361,6 +366,8 @@ func _rebuild() -> void:
 	_active_tiles.clear()
 	var unlocked: Array[BuildableData] = BuildManager.get_unlocked_buildables()
 	var active_zone: GameEnums.ZoneType = _get_active_zone()
+	_pista.text = preload("res://scripts/ui/vitrina_panel.gd").frase_encanto() + " Repetir suma menos." \
+			if active_zone == GameEnums.ZoneType.RECEPTION else PISTA
 	var has_func: bool = false
 	var has_deco: bool = false
 	var pedido: StringName = TutorialManager.pide_construir()
@@ -370,7 +377,7 @@ func _rebuild() -> void:
 	for b in unlocked:
 		# Filtrado por zona: si el buildable tiene allowed_zone específica y no coincide
 		# con la zona activa de la cámara, lo ocultamos. NONE = universal (siempre visible).
-		if active_zone != GameEnums.ZoneType.NONE and b.allowed_zone != GameEnums.ZoneType.NONE and b.allowed_zone != active_zone:
+		if active_zone != GameEnums.ZoneType.NONE and not BuildManager.cabe_en(b, active_zone):
 			continue
 		var tile: Dictionary = _build_tile(b)
 		if b.id == pedido:
@@ -481,6 +488,9 @@ func _build_tile(b: BuildableData) -> Dictionary:
 	else:
 		cost_lbl.modulate = UIPalette.GOLD
 	cost_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if b.is_decorative and _get_active_zone() == GameEnums.ZoneType.RECEPTION:
+		cost_lbl.text += "  ✨ %d" % RecepcionManager.encanto_de(b)
+		btn.tooltip_text += "\nEncanto para la recepción: +%d" % RecepcionManager.encanto_de(b)
 	vb.add_child(cost_lbl)
 
 	btn.mouse_entered.connect(_tile_hover.bind(btn, true))

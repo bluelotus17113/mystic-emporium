@@ -18,6 +18,7 @@ func _ready() -> void:
 	await _venta()
 	await _letreros()
 	await _puerta()
+	await _recepcion()
 	await _pesca()
 	_isla()
 	await _niebla()
@@ -155,7 +156,8 @@ func _letreros() -> void:
 	gente[0]._bocadillo("Contigo da gusto.")
 	await get_tree().create_timer(1.2).timeout
 	var pisados: int = 0
-	var cajas: Array = gente.map(func(c):
+	# Quien se está yendo lleva el suyo oculto: ese no cuenta.
+	var cajas: Array = gente.filter(func(c): return c.label.visible).map(func(c):
 		var r: Rect2 = c.label.get_global_rect()
 		return r.merge(c._globo.get_global_rect()) if is_instance_valid(c._globo) else r)
 	for i in cajas.size():
@@ -165,6 +167,111 @@ func _letreros() -> void:
 	for c in gente:
 		c.queue_free()
 	OrderManager.reset_for_prestige()
+
+
+## La sala, el encanto, la vitrina y quien entra solo a mirar.
+func _recepcion() -> void:
+	var R := RecepcionManager
+	OrderManager.reset_for_prestige()
+	var sala: SalaRecepcion = get_tree().get_first_node_in_group("world_container").get_node("SalaRecepcion")
+	var rep: int = InventoryManager.reputation
+	var monedas: int = InventoryManager.arcane_coins
+	var estado: Dictionary = R.get_save_state()
+	var piezas: Array = []
+	for r in [0, 300, 3000]:
+		InventoryManager.reputation = r
+		R.load_save_state({})
+		piezas.append([R.nivel(), sala._retirables.size()])
+	_ok("la sala crece con la reputación", piezas == [[1, 4], [2, 5], [3, 6]], piezas)
+	InventoryManager.reputation = 0
+	R.recontar()
+	_ok("y no encoge si baja", R.nivel() == 3)
+	# Colocar como lo hace quien juega: con sus reglas.
+	var caso: BuildableData = BuildManager._find_buildable_by_id(R.VITRINA)
+	BuildManager._current_buildable = caso
+	InventoryManager.arcane_coins = 5000
+	_ok("sobre el mostrador no se construye", BuildManager._placement_error(GridManager.world_to_grid(Vector2(-300, 40))) == "Ahí está el mostrador."
+			and not BuildManager._is_valid_placement(GridManager.world_to_grid(Vector2(-300, 40))))
+	var celda := Vector2i.MAX
+	for x in range(-20, 3):
+		if celda == Vector2i.MAX and BuildManager._is_valid_placement(Vector2i(x, 4)):
+			celda = Vector2i(x, 4)
+	BuildManager._current_buildable = null
+	var antes: int = R.encanto
+	var v: Vitrina = caso.scene.instantiate()
+	BuildManager._object_parent().add_child(v)
+	v.global_position = GridManager.grid_to_world(celda)
+	BuildManager.register_prebuilt(v, v.global_position, caso.id, caso.cost)
+	R.recontar()
+	_ok("la vitrina suma encanto", v.en_la_sala() and R.encanto > antes, [antes, R.encanto])
+	_ok("repetir suma menos", R.encanto_de(caso) >> 1 < R.encanto_de(caso))
+	var joya: ItemData = load("res://data/items/amuleto_fenix.tres")   # nadie lo recoge ni lo fabrica solo
+	InventoryManager.remove_item(joya, InventoryManager.get_item_count(joya))
+	InventoryManager.add_item(joya, 2)
+	v.poner(joya)
+	var ida: Dictionary = JSON.parse_string(JSON.stringify(R.get_save_state()))
+	v.poner(null)
+	R.load_save_state(ida)
+	_ok("lo que enseña sobrevive al guardado", v.item == joya)
+	OrderManager.load_save_state({"active": [{"is_procedural": true, "id": "p", "item_id": "amuleto_fenix", "qty": 1}]})
+	_ok("no vende lo que ya han pedido", R.disponible(joya) == 1)
+	OrderManager.reset_for_prestige()
+	# Un curioso de principio a fin.
+	var c: CustomerAI = R.entra_curioso()
+	c.especial = false
+	c.move_speed = 160.0
+	c._browse_points = [{"pos": v.global_position + Vector2(0, 34), "tipo": &"vitrina", "nodo": v, "mira": &"up"},
+		{"pos": SalaRecepcion.BUTACAS[0], "tipo": &"butaca", "nodo": null, "mira": &"down"}]
+	var paso: Dictionary = {}
+	var cobros: Array = []
+	var apunta := func(_c, m): cobros.append(m)
+	R.vendido.connect(apunta)
+	var t: float = 0.0
+	while is_instance_valid(c) and t < 50.0:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		if is_instance_valid(c):
+			paso.pide = paso.get("pide", false) or c.label.visible
+			paso.sentado = paso.get("sentado", false) or c._is_seated
+			if c._browse_pause > 1.0:
+				c._browse_pause = 1.0
+	_ok("el curioso mira, se sienta y se va", not is_instance_valid(c) and paso.sentado and not paso.pide, "%.1f s" % t)
+	var vendido: int = 2 - InventoryManager.get_item_count(joya)
+	R.vendido.disconnect(apunta)
+	_ok("si compra, paga", vendido in [0, 1] and cobros.size() == vendido and cobros.all(func(m): return m > 0), cobros)
+	var otro: CustomerAI = R.entra_curioso()
+	var hay: int = InventoryManager.arcane_coins
+	_ok("vender en la vitrina cobra y descuenta", R.vender(v, otro) and InventoryManager.arcane_coins > hay
+			and InventoryManager.get_item_count(joya) == 1 - vendido)
+	InventoryManager.remove_item(joya, InventoryManager.get_item_count(joya))
+	_ok("sin género no vende", not R.vender(v, otro))
+	# Va a charlar con alguien que ya se ha marchado: cerraba el juego.
+	var ido: CustomerAI = R.entra_curioso()
+	otro._browse_points = [{"pos": otro.global_position, "tipo": &"charla", "nodo": ido, "mira": &"side"}]
+	ido.free()
+	otro._parar(true)
+	otro._acabar_parada()
+	_ok("si ya se ha ido, no pasa nada", otro._browse_points.is_empty())
+	otro.free()
+	# Los muebles de quien juega mandan sobre los de la sala.
+	var estante: Sprite2D = sala._retirables[0][0]
+	var tope := Node2D.new()
+	add_child(tope)
+	GridManager.place_object(sala._retirables[0][1][0], tope)
+	sala._retirar()
+	_ok("la sala se aparta de tus muebles", not estante.visible)
+	GridManager.remove_object(sala._retirables[0][1][0])
+	tope.free()
+	sala._retirar()
+	_ok("y vuelve al quitarlos", estante.visible)
+	GridManager.remove_area(v)
+	for d in [BuildManager._grid_buildable_lookup, BuildManager._grid_cost_lookup, BuildManager._grid_rotation_lookup]:
+		d.erase(celda)
+	v.free()
+	InventoryManager.reputation = rep
+	InventoryManager.arcane_coins = monedas
+	R.mejor_reputacion = 0
+	R.load_save_state(estado)
 
 
 ## Entra desde la calle, no cruza con la puerta cerrada ni el mostrador, y sale igual.
@@ -586,6 +693,15 @@ func _tejado() -> void:
 	await get_tree().create_timer(1.2).timeout
 	_ok("se entra a la sala señalada", not cam.exterior and f.tapado == 0.0 and cam.get_current_zone().name == &"recepcion")
 	cam.salir_fuera()
+	var villa := get_tree().get_first_node_in_group("villa_viva") as VillaViva
+	var sin_caja: Array = VillaDatos.EDIFICIOS.filter(func(r): return villa.edificio_en(VillaViva.a_mundo(r.get_center())).is_empty())
+	_ok("todo edificio de la villa se puede señalar", sin_caja.is_empty() and VillaDatos.EDIFICIOS.size() > 15, sin_caja)
+	var torre: Vector2 = VillaViva.a_mundo(VillaDatos.RUINAS[&"torre"].get_center())
+	_ok("un clic en un edificio lo enfoca", cam._enfoca(torre) and cam.exterior and cam.enfocado.has_point(torre))
+	await get_tree().create_timer(1.0).timeout
+	_ok("y queda dentro del cuadro", cam.zoom.x >= 1.5 and absf(cam.position.x - torre.x) < 200.0, [cam.position, cam.zoom])
+	_ok("otro clic aleja", cam._enfoca(torre) and cam.exterior and not cam.enfocado.has_area())
+	_ok("el emporio no se enfoca: se entra", not cam._enfoca(Vector2(-850, 0)))
 	cam.goto_zone(&"recepcion")
 	_ok("pedir la misma sala también entra", not cam.exterior)
 
@@ -611,6 +727,7 @@ func _recetas() -> void:
 				cambia = true
 	var imposibles: Array = RecipeManager.get_all_recipes().filter(func(r): return not hay.has(r.output_item.id)).map(func(r): return r.id)
 	_ok("toda receta se puede fabricar", imposibles.is_empty(), imposibles)
+	_alcanzable()
 	var estacion: int = -1
 	for t in range(1, 8):
 		if not RecipeManager.por_descubrir(t).is_empty():
@@ -631,6 +748,17 @@ func _recetas() -> void:
 	RecipeManager.load_save_state(estado)
 	_ok("lo descubierto se guarda", RecipeManager.is_unlocked(b.receta)
 			and RecipeManager.ya_probada(estacion, [pide[0].id]))
+	# Un ingrediente de dos recetas: sabida una, probarlo solo tiene que servir para la otra.
+	_guia_escondida()
+	var comun: Array = _ingrediente_comun()
+	_ok("hay ingredientes que comparten recetas", not comun.is_empty())
+	if not comun.is_empty():
+		var solo: Array = [comun[1]]
+		InventoryManager.items[comun[1].id] = 5
+		var x1: RecipeData = RecipeManager.mezclar(comun[0], solo).receta
+		var tapada: bool = RecipeManager.ya_probada(comun[0], [comun[1].id])
+		RecipeManager.unlock_recipe(x1)
+		_ok("una mezcla se bloquea solo mientras no enseñe nada nuevo", tapada and not RecipeManager.ya_probada(comun[0], [comun[1].id]), comun[1].id)
 	# Dos recetas pueden pedir lo mismo: repetir la mezcla tiene que dar la otra.
 	var sin_salir: Array = []
 	for x in RecipeManager.get_all_recipes().filter(RecipeManager.se_descubre):
@@ -646,6 +774,81 @@ func _recetas() -> void:
 	_ok("todas las escondidas salen mezclando", sin_salir.is_empty(), sin_salir)
 	RecipeManager.load_save_state(estado)
 
+
+## Partida ideal: con lo del patio y las expediciones, investigando, construyendo y
+## mezclando todo lo posible, no puede quedar nada fuera; la Estrella tampoco.
+func _alcanzable() -> void:
+	var hay: Dictionary = {}
+	for t in GameEnums.RESOURCE_TO_WORKER:
+		var i: ItemData = ResourceManager.get_item_for_type(t)
+		if i != null:
+			hay[i.id] = true
+	for b in IslaManager.BIOMAS:
+		hay[IslaManager.BIOMAS[b].item] = true
+	var sabe: Dictionary = {}
+	var obras: Dictionary = {}
+	var estudios: Dictionary = {}
+	for r in RecipeManager.get_all_recipes():
+		if r.unlocked_by_default:
+			sabe[r.id] = true
+	for b in BuildManager._catalog:
+		if b.unlocked_by_default:
+			obras[_estacion_de(b)] = true
+	var cambia: bool = true
+	while cambia:
+		cambia = false
+		for r in RecipeManager.get_all_recipes():
+			if hay.has(r.output_item.id) or not obras.has(int(r.required_station_type)):
+				continue
+			if (sabe.has(r.id) or RecipeManager.se_descubre(r)) and r.get_ingredient_pairs().all(func(p): return hay.has(p.item.id)):
+				hay[r.output_item.id] = true
+				cambia = true
+		for e in ResearchManager._all_research:
+			if estudios.has(e.id) or not e.prerequisites.all(func(p): return estudios.has(p.id)) \
+					or not Array(e.required_item_ids).all(func(i): return hay.has(StringName(i))):
+				continue
+			estudios[e.id] = true
+			cambia = true
+			for r in [e.recipe_to_unlock] + Array(e.extra_recipes_to_unlock):
+				if r != null:
+					sabe[r.id] = true
+			if e.buildable_to_unlock != null:
+				obras[_estacion_de(e.buildable_to_unlock)] = true
+	var sin_estudio: Array = ResearchManager._all_research.filter(func(e): return not estudios.has(e.id)).map(func(e): return e.id)
+	_ok("todo estudio se puede llegar a hacer", sin_estudio.is_empty(), sin_estudio)
+	var sin_hacer: Array = RecipeManager.get_all_recipes().filter(func(r): return not hay.has(r.output_item.id)).map(func(r): return r.id)
+	_ok("jugando se llega a toda receta, Estrella incluida", sin_hacer.is_empty(), sin_hacer)
+
+
+## Si lo escondido lleva algo también escondido, la guía manda primero a por eso.
+func _guia_escondida() -> void:
+	var plata: ItemData = load("res://data/items/plata_pura.tres")
+	InventoryManager.items.erase(plata.id)
+	var lingote: ItemData = load("res://data/items/lingote_plata.tres")
+	InventoryManager.items.erase(lingote.id)
+	var p: Dictionary = Guia.plan(lingote)
+	_ok("la guía lleva a la receta que falta antes", p.item == plata, p.texto)
+
+
+func _ingrediente_comun() -> Array:
+	for t in range(1, 8):
+		var visto: Dictionary = {}
+		for r in RecipeManager.por_descubrir(t):
+			for p in r.get_ingredient_pairs():
+				if visto.has(p.item.id):
+					return [t, p.item]
+				visto[p.item.id] = true
+	return []
+
+
+func _estacion_de(b: BuildableData) -> int:
+	if b.scene == null:
+		return 0
+	var e: SceneState = b.scene.get_state()
+	for i in e.get_node_property_count(0):
+		if e.get_node_property_name(0, i) == &"station_type":
+			return int(e.get_node_property_value(0, i))
+	return 0
 
 func _economia() -> void:
 	var poco: Array = []

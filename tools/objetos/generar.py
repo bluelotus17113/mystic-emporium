@@ -30,11 +30,11 @@ RAIZ = AQUI.parents[1]
 MED = json.loads((AQUI / "medidas.json").read_text())
 
 SUELTOS = {"cauldron": est.caldero, "forge": est.forja, "desk": est.escritorio, "bookshelf": est.estanteria,
-           "chest": est.cofre, "spellbook": est.grimorio}
+           "chest": est.cofre, "spellbook": est.grimorio, "summoning": est.circulo, "observatory": est.observatorio}
 SUELTOS |= {f"customer_chair_{d}": (lambda d=d: est.silla(d)) for d in ("down", "up", "left", "right")}
 SUELTOS |= {f"decoration_{n}": f for n, f in DECO.items()}
 SUELTOS |= {f"{n}_node": f for n, f in NODOS.items()}
-TIRAS = {"cauldron_anim": est.caldero, "forge_anim": est.forja}
+TIRAS = {"cauldron_anim": est.caldero, "forge_anim": est.forja, "summoning_anim": est.circulo, "observatory_anim": est.observatorio}
 
 
 def patio(n):

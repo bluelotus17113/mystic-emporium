@@ -145,3 +145,47 @@ def silla(lado="down", s=1.0):
     a, b = R(0, -6)
     o.B(a, 14, b, 11 if not v else 2, 9, 2 if not v else 11, "rojo", r=.8, tex="silla"); o.B(a, 22, b, 13 if not v else 2.6, 2.6, 2.6 if not v else 13, "madera")
     return o
+
+
+def circulo(f=0):
+    """Círculo de invocación: losa con runas que se encienden por turno y algo que quiere asomar."""
+    o = Obj()
+    o.C(0, 0, 0, 21, 4, "piedra", tex="ladrillo").C(0, 4, 0, 18.5, 1.6, "oscura")
+    o.T(0, 5.8, 0, 16.4, 1.2, "turquesa").T(0, 5.8, 0, 9.4, .9, "violeta")
+    for i in range(6):                                                # estrella de seis puntas
+        a, b = i * pi / 3 + pi / 6, (i + 2) * pi / 3 + pi / 6
+        o.L((15.6 * cos(a), 5.8, 15.6 * sin(a)), (15.6 * cos(b), 5.8, 15.6 * sin(b)), .8, "cristal")
+    for i in range(6):                                                # velas y cristales alternos
+        a = i * pi / 3
+        x, z = 18.4 * cos(a), 18.4 * sin(a)
+        if i % 2:
+            o.C(x, 4, z, 1.9, 6, "crema"); llama(o, x, 10, z, .42, f + i)
+        else:
+            o.C(x, 4, z, 2.4, 9 + 1.6 * sin(f * pi / 3 + i), "amatista", r2=.5)
+    y = 17 + 1.6 * sin(f * pi / 3)
+    o.E(0, y, 0, 5.4, mat="amatista", tex=lambda x, y, z: 1.4 * np.sin(np.arctan2(z, x) * 3 + y * .8 - f * pi / 3))
+    o.T(0, y, 0, 8.4, .8, "oro", rx=22 * sin(f * pi / 3), rz=20)
+    for i in range(3):
+        e = (f / 6 + i / 3) % 1
+        o.D(9 * cos(i * 2.1 + e * 3), 9 + e * 22, 9 * sin(i * 2.1 + e * 3), ["w"] if e > .6 else ["bw", "wb"], w="f5ecff", b="c89bff")
+    return o
+
+
+def observatorio(f=0):
+    """Observatorio de interior: un telescopio de latón sobre peana, con su esfera armilar."""
+    o = Obj()
+    o.C(0, 0, 0, 20, 3.6, "piedra", tex="ladrillo").C(0, 3.6, 0, 16.5, 2, "azul").T(0, 5.4, 0, 14.6, .8, "oro")
+    for i in range(3):                                                # trípode
+        a = i * 2.1 + .5
+        o.L((9 * sin(a), 5, 8 * cos(a)), (0, 21, 0), 1.7, "madera", 1.3)
+    o.E(0, 22, 0, 3.6, mat="oro")
+    A, B = np.array((-13., 15., 7.)), np.array((14., 39., -3.))        # el tubo, de tu ojo al cielo
+    p = lambda k: tuple(A + (B - A) * k)
+    o.L(p(0), p(.35), 2.5, "oscura", 2.7).L(p(.3), p(.68), 3.7, "oro", 4).L(p(.64), p(1), 5, "azul", 5.8)
+    o.L(p(.62), p(.68), 5.8, "oro").L(p(.96), p(1.02), 6.6, "oro").E(*p(1.05), 5, mat="cristal")
+    o.C(-12, 5, -6, 1.4, 14, "oro")                                   # esfera armilar que gira
+    o.E(-12, 25, -6, 2.6, mat="fuego").T(-12, 25, -6, 6.6, .8, "oro", rx=24, rz=f * 30).T(-12, 25, -6, 6.6, .8, "turquesa", rx=90, ry=f * 30)
+    o.B(12, 5, 9, 9, 2.2, 7, "violeta", ry=-14).B(12, 7.2, 9, 8, .9, 6.2, "crema", ry=-14)
+    for i, (x, y) in enumerate(((-3, 43), (19, 25), (4, 46))):        # estrellas que parpadean
+        o.D(x, y, 0, [".w.", "www", ".w."] if (f + i * 2) % 6 < 2 else ["w"], w="fbe8a8")
+    return o

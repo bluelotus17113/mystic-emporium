@@ -346,12 +346,12 @@ def potion_rack():
 
 @deco
 def display_case():
+    """Vacía por dentro: lo que se expone lo pone el juego (scripts/gameplay/vitrina.gd)."""
     o = Obj()
-    o.B(0, 0, 0, 27, 27, 9, "madera"); o.B(0, 5, 4, 23, 19.6, 9, "oscura", quita=True); o.B(0, 5, -3, 23, 19, 1, "violeta")
-    o.B(0, 14, .6, 23.6, 1.4, 7, "clara"); o.B(0, 1, 4.6, 22, 3, 1, "clara"); o.E(0, 2.6, 5.6, .9, mat="oro"); o.B(0, 27, 0, 29, 2, 10.6, "madera")
-    o.C(-6, 15.4, 1, 2, 2, "oro").E(-6, 19, 1, 2.6, mat="naranja"); cristal(o, 6, 1, 7.4, 2.2, "cristal", y=15.4)
-    o.E(-6, 8.4, 1, 3, mat="amatista").C(6, 5, 1, 2, 5, "oro", r2=3).D(-9, 20, 5, ["..w", ".w.", "w.."], w="ffffff")
-    return o
+    o.B(0, 0, 0, 27, 8, 9, "madera"); o.B(0, 2, 4.4, 21, 4, 1.4, "clara"); o.E(0, 4, 5.4, .9, mat="oro")
+    o.B(0, 8, 0, 27, 21, 6, "madera"); o.B(0, 9.6, 3, 23, 17.8, 7, "violeta", quita=True); o.B(0, 8.4, .6, 23, 1.4, 5, "rojo")
+    o.B(0, 29, 0, 29, 1.6, 7.4, "oro")
+    return o.D(-8, 24, 4, ["...w", "..w.", ".w..", "w..."], w=("violeta", 4)).D(-5, 24, 4, ["..w", ".w.", "w.."], w=("violeta", 4))
 
 
 @deco

@@ -197,6 +197,7 @@ func save_game(slot: int = -1) -> void:
 		"album": AlbumManager.get_save_state(),
 		"villa": VillaManager.get_save_state(),
 		"isla": IslaManager.get_save_state(),
+		"recepcion": RecepcionManager.get_save_state(),
 		"wardrobe": WardrobeManager.get_save_state(),
 		"zones": ZoneExpansionManager.get_save_state(),
 		"tutorial": TutorialManager.get_save_state(),
@@ -290,6 +291,7 @@ func load_game(slot: int = -1) -> bool:
 		ResearchManager.load_save_state(parsed.research)
 	if parsed.has("build"):
 		BuildManager.load_save_state(parsed.build)
+	RecepcionManager.load_save_state(parsed.get("recepcion", {}))
 	if parsed.has("prestige"):
 		PrestigeManager.load_save_state(parsed.prestige)
 	if parsed.has("daily_quest"):

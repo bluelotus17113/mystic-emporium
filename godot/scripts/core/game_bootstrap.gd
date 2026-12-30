@@ -72,6 +72,9 @@ func _ready() -> void:
 	var villa_viva := VillaViva.new()
 	villa_viva.name = "VillaViva"
 	add_child(villa_viva)
+	var sala := SalaRecepcion.new()
+	sala.name = "SalaRecepcion"
+	get_tree().get_first_node_in_group("world_container").add_child(sala)
 	var fachada := FachadaEmporio.new()
 	fachada.name = "FachadaEmporio"
 	add_child(fachada)
@@ -87,6 +90,9 @@ func _ready() -> void:
 		var villa_panel: Control = preload("res://scripts/ui/villa_panel.gd").new()
 		villa_panel.name = "VillaPanel"
 		ui_canvas.add_child(villa_panel)
+		var vitrina_panel: Control = preload("res://scripts/ui/vitrina_panel.gd").new()
+		vitrina_panel.name = "VitrinaPanel"
+		ui_canvas.add_child(vitrina_panel)
 		var mini := MiniMapa.new()
 		mini.name = "MiniMapa"
 		ui_canvas.add_child(mini)

@@ -671,6 +671,8 @@ const UMBRAL := Vector2({fachada.ORIGEN[0]}, {fachada.ORIGEN[1] + 2 * (fachada.N
 const FACHADA_LUCES: Array[Vector2] = {v2(luces)}
 const FACHADA_HUMO: Array[Vector2] = {v2(tiros)}
 const FUENTE := Vector2({PLAZAS["fuente"][0]}, {PLAZAS["fuente"][1] + 18})
+## Lo que se puede mirar de cerca con un clic, de atrás adelante.
+const EDIFICIOS: Array[Rect2] = [{", ".join(f"Rect2({int(x - p.w // 2)}, {b - p.h}, {p.w}, {p.h})" for b, x, p, q in cosas if q == "casa" and 0 < x < W and 40 < b < H + 20)}]
 """
 
 

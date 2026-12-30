@@ -43,6 +43,8 @@ var _zone_half_size: Vector2 = Vector2.ZERO
 var pan_por_borde: bool = true
 ## Cámara alejada del edificio: FachadaEmporio le pone el tejado encima.
 var exterior: bool = false
+## El edificio de la villa que se mira de cerca; sin área, ninguno.
+var enfocado := Rect2()
 var _raton_dentro: bool = true  ## fuera de la ventana no hay paneo por borde
 
 
@@ -107,6 +109,7 @@ func follow_node(node: Node2D, cerca: float = 2.1) -> void:
 		cerca = NITIDO
 	_cerca = cerca
 	exterior = false
+	enfocado = Rect2()
 	follow_target = node
 	follow_protagonist = true
 	if _tween != null and _tween.is_valid():
@@ -263,6 +266,7 @@ func _viaje_largo(i: int, telon: Node) -> void:
 func _saltar_a(i: int, instantaneo: bool) -> void:
 	_current_index = i
 	exterior = false
+	enfocado = Rect2()
 	var z: Dictionary = ZONES[i]
 	if _tween != null and _tween.is_valid():
 		_tween.kill()
@@ -325,6 +329,9 @@ func _zoom_by(factor: float) -> void:
 	if get_current_zone().name != &"natural":
 		if factor < 1.0 and not exterior and not BuildManager.is_active():
 			salir_fuera()
+		elif enfocado.has_area():
+			if factor < 1.0:
+				salir_fuera()
 		elif factor > 1.0 and exterior:
 			_entrar_por(get_global_mouse_position().x)
 		return
@@ -340,6 +347,7 @@ func salir_fuera() -> void:
 	follow_target = null
 	follow_protagonist = false
 	exterior = true
+	enfocado = Rect2()
 	var vp: Vector2 = get_viewport_rect().size
 	var z: float = maxf(EXTERIOR_ZOOM, maxf(vp.x / EXTERIOR_MAX.x, vp.y / EXTERIOR_MAX.y))
 	if _tween != null and _tween.is_valid():
@@ -350,7 +358,7 @@ func salir_fuera() -> void:
 
 
 ## Desde fuera, de cerca y mirando a un punto de la villa, sin asomarse al borde.
-func mirar_villa(punto: Vector2, z: float = 1.3) -> void:
+func mirar_villa(punto: Vector2, z: float = 1.3, dura: float = 1.4) -> void:
 	if get_current_zone().name == &"natural":
 		goto_zone(&"recepcion")
 		await zone_changed
@@ -358,8 +366,31 @@ func mirar_villa(punto: Vector2, z: float = 1.3) -> void:
 	_tween.kill()
 	var hueco: Vector2 = (EXTERIOR_MAX - get_viewport_rect().size / z) * 0.5
 	_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-	_tween.tween_property(self, "position", EXTERIOR_POS + (punto - EXTERIOR_POS).clamp(-hueco, hueco), 1.4)
-	_tween.tween_property(self, "zoom", Vector2(z, z), 1.4)
+	_tween.tween_property(self, "position", EXTERIOR_POS + (punto - EXTERIOR_POS).clamp(-hueco, hueco), dura)
+	_tween.tween_property(self, "zoom", Vector2(z, z), dura)
+
+
+## Un clic en un edificio de la villa lo trae cerca; otro clic en él, o la rueda, aleja.
+func _enfoca(donde: Vector2) -> bool:
+	var villa := get_tree().get_first_node_in_group("villa_viva") as VillaViva
+	if villa == null or not villa.is_visible_in_tree() or WindowController.is_compact() \
+			or BuildManager.is_active() or BuildManager.is_move_active() or BuildManager.is_demolish_active() \
+			or BuildManager.is_copy_active() or BuildManager.is_rotate_active() or EDIFICIO.has_point(donde):
+		return false
+	var e: Dictionary = villa.edificio_en(donde)
+	if e.is_empty() or e.caja == enfocado:
+		if not enfocado.has_area():
+			return false
+		salir_fuera()
+		return true
+	var hueco: Vector2 = get_viewport_rect().size / (e.caja.size * 1.7)
+	mirar_villa(e.caja.get_center(), clampf(snappedf(minf(hueco.x, hueco.y), 0.5), 1.5, 3.0), 0.7)
+	enfocado = e.caja
+	if e.nombre != "":   # al llegar: el cartel se mide con el zoom que haya
+		_tween.chain().tween_callback(func():
+			var techo: float = position.y - (get_viewport_rect().size.y * 0.5 - 150.0) / zoom.y   # bajo la barra de arriba
+			villa.rotulo(Vector2(e.caja.get_center().x, maxf(e.caja.position.y - 8.0, techo)), e.nombre, 2.2))
+	return true
 
 
 ## Lleva la vista a un punto de la isla (el minimapa).
@@ -385,7 +416,7 @@ func _input(event: InputEvent) -> void:
 	var encima: Control = get_viewport().gui_get_hovered_control()
 	if encima != null and encima.mouse_filter == Control.MOUSE_FILTER_STOP:
 		return
-	if event.pressed and not _saluda(get_global_mouse_position()):
+	if event.pressed and not _saluda(get_global_mouse_position()) and not _enfoca(get_global_mouse_position()):
 		_entrar_por(get_global_mouse_position().x)
 	get_viewport().set_input_as_handled()
 
@@ -398,7 +429,7 @@ func _saluda(donde: Vector2) -> bool:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
-			and _saluda(get_global_mouse_position()):
+			and (_saluda(get_global_mouse_position()) or _enfoca(get_global_mouse_position())):
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.pressed and not event.echo:

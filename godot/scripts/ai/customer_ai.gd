@@ -22,6 +22,8 @@ const PERSONALITIES: Array = [
 		"greetings": ["Espero la calidad de siempre.", "Quiero solo lo mejor.", "Más vale que esté impecable."]},
 ]
 const GREETING_DURATION: float = 2.8
+const ALTO_GLOBO: float = 38.0
+const SOBRE_LA_CABEZA: float = -76.0
 
 # Pool de skins para clientes (sprites estáticos del catálogo).
 # VIP_POOL se usa cuando OrderData.reward_tier >= 2 (clientes premium).
@@ -74,8 +76,8 @@ const VIP_POOL: Array[String] = [
 	"res://art/sprites/characters/npc_celebrities.png",
 ]
 
-## Lo que ocupa en el suelo el mostrador (CounterMark en la escena), con holgura.
-const MOSTRADOR := Rect2(-362, -4, 124, 36)
+## Lo que ocupa en el suelo el mostrador (lo pone SalaRecepcion), con holgura.
+const MOSTRADOR := Rect2(-408, -2, 216, 62)
 
 var order: OrderData
 var counter_point: Node2D
@@ -95,7 +97,9 @@ func get_patience_fraction() -> float:
 	return clampf(_patience_remaining / maxf(1.0, patience_seconds), 0.0, 1.0)
 var _has_expired: bool = false
 ## Curioseo: puntos que el cliente visita mirando la tienda antes del mostrador.
-var _browse_points: Array = []
+var _browse_points: Array = []   ## paradas de RecepcionManager.paradas()
+var especial: bool = false       ## curioso importante: en las vitrinas paga el doble
+var butaca: Vector2 = Vector2.INF   ## la que ocupa o va a ocupar
 var _browse_pause: float = 0.0
 var _browse_watchdog: float = 0.0
 var skin_name: StringName = &""  ## quién es (AlbumManager); lo fija OrderManager antes de setup
@@ -113,8 +117,7 @@ static func _is_animated(base_name: String) -> bool:
 
 var personality: Dictionary = PERSONALITIES[0]  ## se asigna en setup()
 
-@onready var label: Label = $Label if has_node("Label") else null
-var _patience_bar: ProgressBar
+var label: PedidoGlobo   ## lo que pide, sobre la cabeza
 
 
 func setup(p_order: OrderData, p_counter: Node2D, p_exit: Node2D) -> void:
@@ -124,7 +127,7 @@ func setup(p_order: OrderData, p_counter: Node2D, p_exit: Node2D) -> void:
 	_sits = p_counter != null and p_counter.is_in_group("customer_chairs")
 	state = GameEnums.WorkerState.ARRIVING
 	_assign_personality()
-	patience_seconds *= 1.0 + VillaManager.efecto(&"paciencia")
+	patience_seconds *= 1.0 + VillaManager.efecto(&"paciencia") + RecepcionManager.paciencia()
 	_patience_remaining = patience_seconds * personality.patience_mult
 	move_speed *= personality.speed_mult
 	_apply_skin()
@@ -134,15 +137,15 @@ func setup(p_order: OrderData, p_counter: Node2D, p_exit: Node2D) -> void:
 		_en_la_calle(true)
 		modulate.a = 0.0
 		create_tween().tween_property(self, "modulate:a", 1.0, 0.5)
-	# 60% de los clientes curiosean 1-2 puntos de la recepción antes de pedir.
+	# El 60 % de quien trae pedido mira algo antes; quien no lo trae ha venido a eso.
 	_browse_points.clear()
-	if randf() < 0.6 and p_counter != null:
-		var rect: Rect2 = GridManager.get_zone_rect_at(p_counter.global_position)
-		if rect.size != Vector2.ZERO:
-			for i in randi_range(1, 2):
-				_browse_points.append(Vector2(
-					randf_range(rect.position.x + 48.0, rect.end.x - 48.0),
-					randf_range(rect.position.y + 70.0, rect.end.y - 30.0)))
+	if order == null:
+		_browse_points = RecepcionManager.paradas(self).slice(0, randi_range(2, 4))
+	elif randf() < 0.6 and p_counter != null:
+		_browse_points = RecepcionManager.paradas(self).filter(func(p): return p.tipo != &"butaca").slice(0, 1)
+	for p in _browse_points:
+		if p.tipo == &"butaca":
+			butaca = p.pos
 
 
 func _apply_skin() -> void:
@@ -260,16 +263,10 @@ func get_rep_mult() -> float:
 
 func _ready() -> void:
 	add_to_group("customers")
-	if label != null:
-		# Cae sobre el suelo claro de la recepción: sin contorno no se leía.
-		label.add_theme_color_override(&"font_outline_color", UIPalette.INK)
-		label.add_theme_constant_override(&"outline_size", 7)
-		label.add_theme_font_size_override(&"font_size", 20)
-		label.modulate = Color.WHITE
-		label.z_index = 24
+	label = PedidoGlobo.new()
+	label.hide()
+	add_child(label)
 	CharShadow.attach(self)
-	_update_label()
-	_create_patience_bar()
 	_react_accum = randf_range(3.0, 7.0)
 	if OrderManager.has_signal("order_completed"):
 		OrderManager.order_completed.connect(_on_other_served)
@@ -330,17 +327,6 @@ func _on_other_served(_o) -> void:
 		_emote(["😒", "⏳", "😑", "😤"].pick_random())
 
 
-func _create_patience_bar() -> void:
-	_patience_bar = ProgressBar.new()
-	_patience_bar.custom_minimum_size = Vector2(50, 4)
-	_patience_bar.show_percentage = false
-	_patience_bar.max_value = 100.0
-	_patience_bar.value = 100.0
-	_patience_bar.position = Vector2(-25, -74)
-	_patience_bar.visible = false
-	add_child(_patience_bar)
-
-
 func _process(delta: float) -> void:
 	# Los coloca el primero de la lista, una vez por fotograma y para todos.
 	if get_tree().get_first_node_in_group("customers") == self:
@@ -348,8 +334,7 @@ func _process(delta: float) -> void:
 	if state == GameEnums.WorkerState.WAITING and not _has_expired:
 		_patience_remaining -= delta
 		_maybe_react(delta)
-		if _patience_bar != null:
-			_patience_bar.value = (_patience_remaining / patience_seconds) * 100.0
+		label.paciencia(get_patience_fraction())
 		if _patience_remaining <= 0.0:
 			_has_expired = true
 			expired.emit(self)
@@ -369,18 +354,24 @@ func _physics_process(_delta: float) -> void:
 			if _browse_pause > 0.0:
 				velocity = Vector2.ZERO
 				_browse_pause -= _delta
-				_update_anim(false)
+				if _browse_pause <= 0.0:
+					_acabar_parada()
+				elif not _is_seated:
+					_update_anim(false)
 				return
 			if not _browse_points.is_empty():
-				var bp: Vector2 = _browse_points[0]
+				var bp: Vector2 = _browse_points[0].pos
 				_move_toward(bp)
 				_browse_watchdog += _delta
 				if global_position.distance_to(bp) <= arrival_distance + 4.0 \
 						or _browse_watchdog > 6.0:
 					_browse_watchdog = 0.0
-					_browse_points.pop_front()
-					_browse_pause = randf_range(1.0, 2.4)
-				_update_anim(velocity.length_squared() > 4.0)
+					_parar(global_position.distance_to(bp) <= 14.0)
+				if not _is_seated:
+					_update_anim(velocity.length_squared() > 4.0)
+				return
+			if order == null:   # ya lo ha visto todo
+				leave()
 				return
 			var target_pos: Vector2 = counter_point.global_position + counter_offset
 			_move_toward(target_pos)
@@ -389,8 +380,7 @@ func _physics_process(_delta: float) -> void:
 				velocity = Vector2.ZERO
 				if _sits:
 					_sit_down()
-				if _patience_bar != null:
-					_patience_bar.visible = true
+				label.esperando()
 				_show_greeting()
 				arrived_at_counter.emit(self)
 		GameEnums.WorkerState.WAITING:
@@ -399,8 +389,6 @@ func _physics_process(_delta: float) -> void:
 			if exit_point == null:
 				queue_free()
 				return
-			if _patience_bar != null:
-				_patience_bar.visible = false
 			_move_toward(exit_point.global_position)
 			if global_position.distance_to(exit_point.global_position) <= arrival_distance:
 				_salir()
@@ -412,7 +400,7 @@ func _physics_process(_delta: float) -> void:
 func _en_la_calle(si: bool) -> void:
 	z_index = -12 if si else 0
 	if label != null:
-		label.visible = not si and not _yendose
+		label.visible = not si and not _yendose and order != null
 
 
 func _seguir_ruta(delta: float) -> void:
@@ -476,6 +464,52 @@ static func _cruza_mostrador(a: Vector2, b: Vector2) -> bool:
 	return false
 
 
+## Llega a una parada (o se rinde, si algo le corta el paso) y hace lo que toque.
+func _parar(ha_llegado: bool) -> void:
+	velocity = Vector2.ZERO
+	_browse_pause = randf_range(2.0, 3.5)
+	var p: Dictionary = _browse_points[0]
+	# Ojo: un nodo ya liberado es == null, así que se pregunta por el tipo de parada.
+	if p.tipo in [&"gato", &"charla", &"vitrina"] and (not is_instance_valid(p.nodo)
+			or p.nodo.global_position.distance_to(p.pos) > 60.0):
+		ha_llegado = false   # quien esperaba encontrar ya no está
+	if not ha_llegado:
+		_browse_pause = 0.2
+		_browse_points[0].tipo = &"nada"
+		return
+	_facing = p.mira
+	_facing_x = -1.0
+	match p.tipo:
+		&"butaca":
+			_browse_pause = randf_range(8.0, 16.0)
+			global_position = p.pos + Vector2(0, 2)
+			_sit_down()
+		&"fuego":
+			_browse_pause = randf_range(4.0, 8.0)
+			_emote("♪")
+		&"gato":
+			p.nodo.pet()
+			_emote("♥")
+		&"charla":
+			_browse_pause = randf_range(4.0, 6.0)
+			_emote("💬")
+			p.nodo._emote("😊")
+		&"vitrina":
+			_emote("👀")
+
+
+func _acabar_parada() -> void:
+	var p: Dictionary = _browse_points.pop_front()
+	if _is_seated:
+		_is_seated = false
+		z_index = 0
+	if p.tipo == &"butaca":
+		butaca = Vector2.INF
+	if p.tipo == &"vitrina" and is_instance_valid(p.nodo) and randf() < (0.6 if order == null else 0.25) \
+			and RecepcionManager.vender(p.nodo, self):
+		_bocadillo("¡Me lo llevo! Y quédate el cambio." if especial else ["¡Me lo llevo!", "Justo lo que buscaba.", "Qué bonito, para mí."].pick_random())
+
+
 func _sit_down() -> void:
 	var spr: AnimatedSprite2D = get_node_or_null("AnimatedSprite2D")
 	if spr == null or spr.sprite_frames == null:
@@ -511,8 +545,6 @@ func celebrar(regalo: ItemData = null) -> void:
 	_has_expired = true   # ya está servido: se acabó la cuenta atrás
 	if label != null:
 		label.hide()
-	if _patience_bar != null:
-		_patience_bar.visible = false
 	var spr: AnimatedSprite2D = get_node_or_null("AnimatedSprite2D")
 	if regalo != null:
 		_ofrecer(regalo)
@@ -547,6 +579,7 @@ func _ofrecer(regalo: ItemData) -> void:
 
 
 func leave() -> void:
+	butaca = Vector2.INF
 	if _is_seated:
 		_is_seated = false
 		z_index = 0
@@ -560,23 +593,13 @@ func leave() -> void:
 
 
 func _update_label() -> void:
-	if label == null or order == null or order.requested_item == null:
+	if order == null or order.requested_item == null:
 		return
-	var prefix: String = ""
-	if personality.emoji != "":
-		prefix = "%s " % personality.emoji
-	label.text = "%s%d × %s" % [prefix, order.requested_quantity, order.requested_item.display_name]
-	if AlbumManager.es_conocido(skin_name):
-		label.text = "%s\n%s" % [AlbumManager.nombre(skin_name), label.text]
-
-
-## Dónde empieza el letrero sin nadie cerca: siempre acaba justo sobre la barra de paciencia.
-func _base_letrero() -> float:
-	return -80.0 - label.size.y
+	label.pedir(order, personality.emoji, AlbumManager.nombre(skin_name) if AlbumManager.es_conocido(skin_name) else "")
 
 
 func _alto_letrero() -> float:
-	return label.position.y if label != null else -100.0
+	return label.position.y if label.visible else SOBRE_LA_CABEZA
 
 
 ## Reparte los letreros de todos los clientes para que no se pisen: el que está más
@@ -590,10 +613,10 @@ static func _repartir_letreros(arbol: SceneTree, delta: float) -> void:
 	var puestos: Array[Rect2] = []
 	for c in gente:
 		c.label.reset_size()
-		var tam: Vector2 = c.label.size
-		var alto: float = 32.0 if is_instance_valid(c._globo) else 0.0
+		var tam: Vector2 = c.label.size if c.label.visible else Vector2.ZERO   # quien no pide no guarda sitio
+		var alto: float = ALTO_GLOBO if is_instance_valid(c._globo) else 0.0
 		var ancho: float = maxf(tam.x, c._globo.get_minimum_size().x if alto > 0.0 else 0.0)
-		var y: float = c._base_letrero()
+		var y: float = SOBRE_LA_CABEZA - tam.y
 		var r := Rect2(c.global_position + Vector2(-ancho * 0.5, y - alto), Vector2(ancho, tam.y + alto))
 		var choca: bool = true
 		while choca:
@@ -607,7 +630,7 @@ static func _repartir_letreros(arbol: SceneTree, delta: float) -> void:
 		# Se desliza en vez de saltar cuando alguien pasa por delante.
 		c.label.position = Vector2(-tam.x * 0.5, lerpf(c.label.position.y, y, 1.0 - exp(-12.0 * delta)))
 		if alto > 0.0:
-			c._globo.position.y = c.label.position.y - 32.0
+			c._globo.position.y = c.label.position.y - ALTO_GLOBO
 
 
 func _show_greeting() -> void:
@@ -634,17 +657,16 @@ func _saludos_de_conocido() -> Array:
 func _bocadillo(texto: String) -> void:
 	var bubble := Label.new()
 	bubble.text = texto
-	bubble.position = Vector2(-160, _alto_letrero() - 32.0)
-	_globo = bubble
-	bubble.size = Vector2(320, 28)
+	bubble.add_theme_stylebox_override(&"normal", UIPalette.marco("chip", 9.0, 3.0))
 	bubble.add_theme_font_size_override(&"font_size", 20)
+	_globo = bubble
 	bubble.z_index = 26
 	bubble.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bubble.add_theme_color_override(&"font_color", Color(1, 1, 1, 1))
-	bubble.add_theme_color_override(&"font_outline_color", Color(0, 0, 0, 1))
-	bubble.add_theme_constant_override(&"outline_size", 4)
 	bubble.modulate = Color(1, 1, 1, 0)
 	add_child(bubble)
+	bubble.reset_size()
+	bubble.position = Vector2(-bubble.size.x * 0.5, _alto_letrero() - ALTO_GLOBO)
 	var tw := create_tween()
 	tw.tween_property(bubble, "modulate:a", 1.0, 0.2)
 	tw.tween_interval(GREETING_DURATION - 0.4)

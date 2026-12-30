@@ -12,14 +12,5 @@ script = ExtResource("1_cust")
 texture_filter = 1
 offset = Vector2(0, -32)
 
-[node name="Label" type="Label" parent="."]
-offset_left = -60.0
-offset_top = -100.0
-offset_right = 60.0
-offset_bottom = -82.0
-text = "?"
-horizontal_alignment = 1
-modulate = Color(1, 1, 0.7, 1)
-
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("CircleShape2D_1")

@@ -437,7 +437,35 @@ SUELO = {
 
 # ── interiores ───────────────────────────────────────────────────────────
 
-def interior(nombre):
+def suelo_sala(n, x, y):
+    """La recepción: 1 baldosa de barro, 2 damero crema y miel, 3 mármol crema con taco de oro."""
+    P = 20
+    lx, ly, par = x % P, y % P, (x // P + y // P) % 2
+    canto = ((lx == 0) | (ly == 0)) * 1 - ((lx == P - 2) | (ly == P - 2))
+    ruido = (azar(x // 3, y // 2, 7) > .93) * 1
+    if n == 1:
+        r = hx("b9805a c8916a d6a37a e4b88e")
+        s = r[np.clip(1 + (azar(x // P, y // P, 4) > .55) + canto - ruido, 0, 3)]
+        s[(lx == P - 1) | (ly == P - 1)] = hx("9a6a4e")[0]
+        return s
+    if n == 2:
+        a, b = hx("d8bd92 e6cfa6 f0dfbc f8edd2"), hx("b98a58 c99a66 d6ab78 e4c090")
+        t = np.clip(1 + canto - ruido, 0, 3)
+        s = np.where((par == 0)[..., None], a[t + (par == 0) * 0], b[t])
+        s[(lx == P - 1) | (ly == P - 1)] = hx("a87f58")[0]
+        return s
+    r = hx("dccdb4 ebdfca f5ecdb fdf8ec")
+    s = r[np.clip(1 + par + canto, 0, 3)]
+    hay = azar(x // P, y // P, 5) < .2                    # una losa de cada cinco lleva veta
+    s[hay & np.isin(lx - ly - np.round(np.sin(ly * .7) * 1.5), [2, 3]) & (lx > 3) & (lx < 16)] = r[0]
+    s[(lx == P - 1) | (ly == P - 1)] = hx("c8b498")[0]
+    u, v = (lx + 1 + P // 2) % P - P // 2, (ly + 1 + P // 2) % P - P // 2
+    d = np.abs(u) + np.abs(v)
+    s[d <= 3] = hx("b8662e")[0]; s[d <= 2] = hx("e29a40")[0]; s[(d <= 1) & (u + v <= 0)] = hx("fdf0b8")[0]
+    return s
+
+
+def interior(nombre, nivel=1):
     """Suelo de la sala (la caja sale del original) y paredes de paredes.py."""
     a = np.array(Image.open(ORIG / f"{nombre}_background.png").convert("RGBA"))
     H, W = a.shape[:2]
@@ -451,18 +479,7 @@ def interior(nombre):
     if taller:
         s = tablas(x, y, "a9713f b87f4b c68e58 d6a26b", "8a5a3a", 10, 78, s=3)
     else:
-        P = 20
-        r = hx("c9cbdb d8dae6 e6e8ef f5f7f8")
-        lx, ly = x % P, y % P
-        t = 1 + ((x // P + y // P) % 2) + ((lx == 0) | (ly == 0)) - ((lx == P - 2) | (ly == P - 2))
-        s = r[np.clip(t, 0, 3)]
-        # una losa de cada seis lleva veta
-        hay = azar(x // P, y // P, 5) < .17
-        s[hay & np.isin(lx * 1 - ly - np.round(np.sin(ly * .7) * 1.5), [2, 3]) & (lx > 3) & (lx < 16)] = r[0]
-        s[(lx == P - 1) | (ly == P - 1)] = hx("b0b3c9")[0]
-        u, v = (lx + 1 + P // 2) % P - P // 2, (ly + 1 + P // 2) % P - P // 2   # taco en cada cruce
-        d = np.abs(u) + np.abs(v)
-        s[d <= 3] = hx("8f86b8")[0]; s[d <= 2] = hx("a79fd0")[0]; s[(d <= 1) & (u + v <= 0)] = hx("c9c2e8")[0]
+        s = suelo_sala(nivel, x, y)
     fy = np.where(suelo)[0].min()
     import paredes
     fx0, fx1 = np.where(suelo)[1].min(), np.where(suelo)[1].max()
@@ -474,6 +491,15 @@ def interior(nombre):
         z = suelo & z
         a[z, :3] = (a[z, :3] * np.array([k, k, min(1, k + .05)])).astype(np.uint8)
     return a
+
+
+CAJA_SALA = (14, 46, 466, 208)
+
+
+def solo_suelo(a):
+    """La caja del suelo de la recepción, sin paredes (SalaRecepcion.SUELO la vuelve a colocar)."""
+    x0, y0, x1, y1 = CAJA_SALA
+    return a[y0:y1, x0:x1]
 
 
 # ── guardar ──────────────────────────────────────────────────────────────
@@ -527,6 +553,8 @@ def main():
     import paredes
     guarda(paredes.abrir(sala, sala.shape[1] // 2, 44, 28, 31), env / "puerta_recepcion.png")   # base = la de portada()
     guarda(sala, fon / "recepcion_background.png")
+    for n in (2, 3):                                     # las otras dos salas: solo cambia el suelo
+        guarda(solo_suelo(interior("recepcion", n)), fon / f"sala_suelo_{n}.png")
     import fachada
     import vida
     fuera = fachada.pinta()[0]

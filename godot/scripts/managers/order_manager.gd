@@ -432,7 +432,12 @@ func _can_craft_now(item: ItemData, depth: int = 0) -> bool:
 
 
 func esta_dentro(skin: StringName) -> bool:
-	return _active.any(func(a): return a.skin == skin)
+	return skin in _dentro()
+
+
+## Quién hay en la tienda: los de los pedidos y los que solo miran.
+func _dentro() -> Array:
+	return _active.map(func(a): return a.skin) + get_tree().get_nodes_in_group("curiosos").map(func(c): return c.skin_name)
 
 
 ## El encargo que toca en la historia de alguien: lo más valioso que ya sepas hacer
@@ -460,7 +465,7 @@ static func es_encargo(o: OrderData) -> bool:
 
 ## Un conocido que no esté ya en la cola y cuyo pedido de siempre se pueda hacer.
 func _habitual_libre() -> StringName:
-	var dentro: Array = _active.map(func(a): return a.skin)
+	var dentro: Array = _dentro()
 	var libres: Array = AlbumManager.fichas.keys().filter(func(s):
 		return s not in dentro and _is_orderable(_find_item_by_id(AlbumManager.favorito(s))))
 	return &"" if libres.is_empty() else libres.pick_random()
@@ -471,7 +476,7 @@ const VECINO_CHANCE: float = 0.3
 
 ## Quién viene a por un pedido cualquiera: alguien que no esté ya dentro.
 func _alguien(tier: int) -> StringName:
-	var dentro: Array = _active.map(func(a): return a.skin)
+	var dentro: Array = _dentro()
 	var grupo: Array = (CustomerAI.VIP_POOL if tier >= 2 else CustomerAI.NPC_POOL).map(
 		func(p: String) -> StringName: return StringName(p.get_file().get_basename()))
 	var libres: Array = grupo.filter(func(s): return s not in dentro)

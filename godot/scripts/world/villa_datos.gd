@@ -19,5 +19,7 @@ const UMBRAL := Vector2(-1923, -300)
 const FACHADA_LUCES: Array[Vector2] = [Vector2(-1731, 196), Vector2(-1591, 196), Vector2(-1051, 196), Vector2(-911, 196), Vector2(-1331, 196), Vector2(-559, 196), Vector2(-367, 196), Vector2(-287, 196), Vector2(-207, 196), Vector2(-11, 196), Vector2(-287, 60), Vector2(-1409, -36), Vector2(-1253, -36)]
 const FACHADA_HUMO: Array[Vector2] = [Vector2(-1639, -170), Vector2(-971, -162), Vector2(-29, -158)]
 const FUENTE := Vector2(876, 250)
+## Lo que se puede mirar de cerca con un clic, de atrás adelante.
+const EDIFICIOS: Array[Rect2] = [Rect2(1381, -23, 144, 147), Rect2(1131, -48, 198, 198), Rect2(734, -70, 285, 228), Rect2(321, 85, 135, 147), Rect2(581, 42, 92, 194), Rect2(673, 130, 98, 117), Rect2(1026, 68, 125, 183), Rect2(253, 230, 64, 40), Rect2(1612, 155, 111, 126), Rect2(124, 205, 114, 173), Rect2(29, 409, 89, 183), Rect2(1682, 428, 110, 168), Rect2(606, 560, 64, 40), Rect2(1439, 439, 84, 165), Rect2(735, 567, 64, 40), Rect2(213, 676, 185, 147), Rect2(1094, 708, 102, 120), Rect2(1586, 680, 83, 156)]
 ## Lo que está en ruinas: dónde va el parche villa_ruina_<id>.png.
 const RUINAS: Dictionary = {&"fuente": Rect2(829, 188, 95, 90), &"cabana": Rect2(331, 91, 115, 139), &"mercado": Rect2(403, 620, 197, 107), &"seta": Rect2(682, 139, 77, 103), &"picuda": Rect2(1035, 82, 107, 162), &"torre": Rect2(590, 55, 71, 176), &"obelisco": Rect2(1039, 614, 45, 91), &"academia": Rect2(744, 0, 265, 154)}

@@ -209,11 +209,33 @@ func tocar(donde: Vector2) -> bool:
 	return false
 
 
+## El edificio que hay en ese punto del mundo, el de delante si se pisan: {caja, nombre}.
+## Los que no son de VillaManager no tienen nombre; {} si ahí no hay ninguno.
+func edificio_en(donde: Vector2) -> Dictionary:
+	var p: Vector2 = (donde - VillaDatos.ORIGEN) / 2.0
+	var mejor: Dictionary = {}
+	for id in VillaDatos.RUINAS:
+		if VillaDatos.RUINAS[id].has_point(p):
+			mejor = {"caja": VillaDatos.RUINAS[id], "nombre": VillaManager.proyecto(id).nombre}
+	if mejor.is_empty():
+		for r in VillaDatos.EDIFICIOS:
+			if r.has_point(p):
+				mejor = {"caja": r, "nombre": ""}
+	if not mejor.is_empty():
+		mejor.caja = Rect2(a_mundo(mejor.caja.position), mejor.caja.size * 2.0)
+	return mejor
+
+
 func _decir(v: Vecino, que: String, dura: float) -> void:
+	rotulo(a_mundo(v.pos) - Vector2(0, 86), que, dura)
+
+
+## Un cartel que se va solo, con `pie` como centro de su borde de abajo.
+func rotulo(pie: Vector2, que: String, dura: float) -> void:
 	var cartel := Node2D.new()
 	cartel.z_index = 60
 	add_child(cartel)
-	cartel.position = a_mundo(v.pos) - Vector2(0, 86)
+	cartel.position = pie
 	var cam: Camera2D = get_viewport().get_camera_2d()
 	cartel.scale = Vector2.ONE / (cam.zoom.x if cam != null else 1.0)   # siempre a tamaño de lectura
 	var caja := PanelContainer.new()

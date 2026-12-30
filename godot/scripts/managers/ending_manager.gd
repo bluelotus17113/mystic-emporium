@@ -17,24 +17,17 @@ func _ready() -> void:
 
 
 func _wire_signals() -> void:
-	# Hookear a todas las workstations futuras y existentes
+	# Las que ya están y las que se construyan: antes solo contaban las que se habían pulsado.
 	for ws in get_tree().get_nodes_in_group("workstations"):
 		_connect_workstation(ws)
-	WorkstationManager.workstation_clicked.connect(func(_w): _refresh_connections())
-
-
-func _refresh_connections() -> void:
-	# Reconectar workstations nuevas (las viejas dedupean automáticamente con is_connected)
-	for ws in get_tree().get_nodes_in_group("workstations"):
-		_connect_workstation(ws)
+	get_tree().node_added.connect(func(n: Node):
+		if n is Workstation:
+			_connect_workstation(n))
 
 
 func _connect_workstation(ws: Node) -> void:
-	if ws == null or not ws.has_signal(&"craft_completed"):
-		return
-	if ws.craft_completed.is_connected(_on_craft_completed):
-		return
-	ws.craft_completed.connect(_on_craft_completed)
+	if ws is Workstation and not ws.craft_completed.is_connected(_on_craft_completed):
+		ws.craft_completed.connect(_on_craft_completed)
 
 
 func _on_craft_completed(recipe: RecipeData) -> void:

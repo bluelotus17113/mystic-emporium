@@ -25,6 +25,10 @@ static func plan(item: ItemData, qty: int = 1, prof: int = 0) -> Dictionary:
 	if not RecipeManager.is_unlocked(receta):
 		p.paso = &"aprender"
 		var r: ResearchData = ResearchManager.que_ensena(receta)
+		if r == null:   # mezclar sin tener de lo que lleva no acertaría nunca: eso va antes
+			for x in receta.get_ingredient_pairs():
+				if InventoryManager.get_item_count(x.item) == 0 and not hay_fuente(x.item) and receta_de(x.item) != null:
+					return plan(x.item, 1, prof + 1)
 		p.texto = "Investiga «%s»" % r.display_name if r != null else "Se descubre mezclando (%s)" % lugar
 		return p
 	var estaciones: Array = WorkstationManager.get_by_type(receta.required_station_type)
@@ -244,6 +248,21 @@ static func _crecer() -> Dictionary:
 						falta = {"titulo": "Para investigar: %s" % r.display_name, "icono": q.item.icon, "plan": plan(q.item, q.qty)}
 						falta.detalle = frase(falta.plan)
 						break
+	# La vitrina vende sola lo que sobra.
+	var vit: Array = RecepcionManager.vitrinas()
+	if vit.is_empty():
+		for b in obras:
+			if b.id == RecepcionManager.VITRINA and b.cost <= hay:
+				return {"titulo": "Pon una vitrina", "detalle": "En la recepción: vende sola lo que te sobre",
+					"icono": b.icon, "ir": func():
+						Engine.get_main_loop().get_first_node_in_group("zone_camera").goto_zone(&"recepcion")
+						UIManager.open(&"build")}
+	elif vit.all(func(v): return v.item == null) and not InventoryManager.items.is_empty():
+		return {"titulo": "Llena la vitrina", "detalle": "Haz clic en ella y elige qué enseñar",
+			"icono": BuildManager._find_buildable_by_id(RecepcionManager.VITRINA).icon, "ir": func():
+				Engine.get_main_loop().get_first_node_in_group("zone_camera").goto_zone(&"recepcion")
+				RecepcionManager.vitrina = vit[0]
+				UIManager.open(&"vitrina")}
 	if ZoneExpansionManager.can_expand():
 		return {"titulo": "Amplía el patio", "detalle": "Más sitio y cosas nuevas que recoger, por %s" \
 				% NumFormat.short(ZoneExpansionManager.get_next_cost()), "icono": _glifo("tab_upgrade"), "panel": &"upgrades"}

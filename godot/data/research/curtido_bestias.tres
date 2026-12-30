@@ -1,19 +1,20 @@
-[gd_resource type="Resource" script_class="ResearchData" load_steps=4 format=3 uid="uid://b5j8r7n9m80ab5"]
+[gd_resource type="Resource" script_class="ResearchData" load_steps=5 format=3 uid="uid://b5j8r7n9m80ab5"]
 
 [ext_resource type="Script" path="res://scripts/data/research_data.gd" id="1_re"]
 [ext_resource type="Resource" uid="uid://b5j8r7n9dc51db4" path="res://data/recipes/aceite_bestia.tres" id="rcp_aceite_bestia"]
-
+[ext_resource type="Resource" path="res://data/buildables/circulo_invocacion.tres" id="obra"]
 
 [resource]
 script = ExtResource("1_re")
 id = &"res_curtido_bestias"
 display_name = "Curtido de Bestias"
-description = "Del cuidado del cuero sale un aceite que no deja pasar ni la lluvia."
+description = "Del cuidado del cuero sale un aceite que no deja pasar ni la lluvia, y de las viejas costumbres, los planos del Círculo de Invocación."
 required_station_type = 5
 research_time = 35
 coin_cost = 1050
 
 tier = 3
 recipe_to_unlock = ExtResource("rcp_aceite_bestia")
+buildable_to_unlock = ExtResource("obra")
 required_item_ids = PackedStringArray("madera_arcana", "hierba_lunar")
 required_item_qty = PackedInt32Array(12, 8)

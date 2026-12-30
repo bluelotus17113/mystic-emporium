@@ -517,7 +517,7 @@ func _cell_ok_for(b: BuildableData, grid_pos: Vector2i) -> bool:
 	var zone: GameEnums.ZoneType = GridManager.get_zone_type(grid_pos)
 	if zone == GameEnums.ZoneType.NONE:
 		return false
-	if b != null and b.allowed_zone != GameEnums.ZoneType.NONE and zone != b.allowed_zone:
+	if b != null and (not cabe_en(b, zone) or _sobre_mostrador(grid_pos, b)):
 		return false
 	# Misma regla de pared que al construir: mover no puede colar un barril
 	# sobre el muro ni descolgar un cuadro al suelo.
@@ -582,12 +582,24 @@ func _is_valid_placement(grid_pos: Vector2i) -> bool:
 	if zone == GameEnums.ZoneType.NONE:
 		return false
 	# Buildables con allowed_zone definido solo van en esa zona específica.
-	if _current_buildable.allowed_zone != GameEnums.ZoneType.NONE:
-		if zone != _current_buildable.allowed_zone:
-			return false
+	if not cabe_en(_current_buildable, zone) or _sobre_mostrador(grid_pos, _current_buildable):
+		return false
 	if not _pared_coherente(grid_pos) or not Isla.firme(GridManager.grid_to_world(grid_pos)):
 		return false
 	return true
+
+
+## ¿Se puede poner en esa zona? Los adornos del taller valen también para la recepción:
+## es el mismo edificio.
+static func cabe_en(b: BuildableData, zona: GameEnums.ZoneType) -> bool:
+	return b.allowed_zone in [GameEnums.ZoneType.NONE, zona] or (b.is_decorative \
+			and b.allowed_zone == GameEnums.ZoneType.WORKSHOP and zona == GameEnums.ZoneType.RECEPTION)
+
+
+## Un suelo sí puede ir debajo.
+func _sobre_mostrador(grid_pos: Vector2i, b: BuildableData) -> bool:
+	return b.decoration_category != &"floor" and CustomerAI.MOSTRADOR.grow(-4.0).intersects(
+			Rect2(_footprint_anchor(grid_pos, b.size) * GridManager.CELL_SIZE, b.size * GridManager.CELL_SIZE))
 
 
 ## La franja de ladrillo es pared, no suelo: un cuadro colgado en mitad de la
@@ -610,9 +622,10 @@ func _placement_error(grid_pos: Vector2i) -> String:
 	var zone: GameEnums.ZoneType = GridManager.get_zone_type(grid_pos)
 	if zone == GameEnums.ZoneType.NONE:
 		return "Fuera de zona. Construye dentro de Natural, Taller o Recepción."
-	if _current_buildable.allowed_zone != GameEnums.ZoneType.NONE:
-		if zone != _current_buildable.allowed_zone:
-			return "Este edificio solo va en la zona %s." % _zone_name(_current_buildable.allowed_zone)
+	if not cabe_en(_current_buildable, zone):
+		return "Este edificio solo va en la zona %s." % _zone_name(_current_buildable.allowed_zone)
+	if _sobre_mostrador(grid_pos, _current_buildable):
+		return "Ahí está el mostrador."
 	if not _pared_coherente(grid_pos):
 		if _current_buildable.decoration_category == &"wall":
 			return "Esto se cuelga: llevalo a la franja de pared, arriba."
@@ -808,7 +821,8 @@ func _assign_zone_visual_group(node: Node, zone: int) -> void:
 			sombras.registrar(node as Node2D)
 	var cam = get_tree().get_first_node_in_group("zone_camera")
 	if cam != null and cam.has_method("get_current_zone"):
-		node.visible = cam.get_current_zone().name == zone_name
+		# Taller y recepción se ven a la vez.
+		node.visible = (cam.get_current_zone().name == &"natural") == (zone_name == &"natural")
 
 
 func _find_buildable_by_id(id: StringName) -> BuildableData:

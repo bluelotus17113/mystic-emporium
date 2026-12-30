@@ -15,6 +15,6 @@ research_time = 120.0
 coin_cost = 5750
 
 recipe_to_unlock = ExtResource("3_rcp")
-required_item_ids = PackedStringArray("raiz_umbria", "esencia_espiritual", "incienso_espiritual")
+required_item_ids = PackedStringArray("raiz_umbria", "esencia_espiritual", "esencia_estabilizada")
 required_item_qty = PackedInt32Array(20, 15, 10)
 tier = 4

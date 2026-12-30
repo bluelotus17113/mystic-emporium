@@ -67,6 +67,7 @@ const SEASON_ICON: Array = [
 func _ready() -> void:
 	InventoryManager.coins_changed.connect(_on_coins_changed)
 	OrderManager.venta_cobrada.connect(_monedas_al_contador)
+	RecepcionManager.vendido.connect(_monedas_al_contador)
 	InventoryManager.item_changed.connect(_on_item_changed)
 	InventoryManager.reputation_changed.connect(_on_reputation_changed)
 	inventory_button.pressed.connect(_on_inventory_pressed)

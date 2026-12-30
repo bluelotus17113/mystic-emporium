@@ -1,0 +1,67 @@
+[gd_scene load_steps=13 format=3 uid="uid://b5j8r7n9m1a51"]
+
+[ext_resource type="Script" path="res://scripts/gameplay/workstation.gd" id="1_ws"]
+[ext_resource type="Texture2D" path="res://art/sprites/environment/summoning_anim.png" id="2_tex"]
+
+[ext_resource type="Texture2D" path="res://art/sprites/fx/light_soft.png" id="9_light"]
+[ext_resource type="Script" path="res://scripts/fx/flicker_light.gd" id="10_flick"]
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_1"]
+size = Vector2(52, 52)
+
+[sub_resource type="AtlasTexture" id="ATX_c1"]
+atlas = ExtResource("2_tex")
+region = Rect2(0, 0, 48, 48)
+
+[sub_resource type="AtlasTexture" id="ATX_c2"]
+atlas = ExtResource("2_tex")
+region = Rect2(48, 0, 48, 48)
+
+[sub_resource type="AtlasTexture" id="ATX_c3"]
+atlas = ExtResource("2_tex")
+region = Rect2(96, 0, 48, 48)
+
+[sub_resource type="AtlasTexture" id="ATX_c4"]
+atlas = ExtResource("2_tex")
+region = Rect2(144, 0, 48, 48)
+
+[sub_resource type="AtlasTexture" id="ATX_c5"]
+atlas = ExtResource("2_tex")
+region = Rect2(192, 0, 48, 48)
+
+[sub_resource type="AtlasTexture" id="ATX_c6"]
+atlas = ExtResource("2_tex")
+region = Rect2(240, 0, 48, 48)
+
+[sub_resource type="SpriteFrames" id="SF_summoning"]
+animations = [{
+"frames": [{"duration": 1.0, "texture": SubResource("ATX_c1")}, {"duration": 1.0, "texture": SubResource("ATX_c2")}, {"duration": 1.0, "texture": SubResource("ATX_c3")}, {"duration": 1.0, "texture": SubResource("ATX_c4")}, {"duration": 1.0, "texture": SubResource("ATX_c5")}, {"duration": 1.0, "texture": SubResource("ATX_c6")}],
+"loop": true,
+"name": &"idle",
+"speed": 6.67
+}]
+
+[node name="WorkstationSummoning" type="Node2D"]
+script = ExtResource("1_ws")
+station_type = 5
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
+texture_filter = 1
+scale = Vector2(1.4, 1.4)
+sprite_frames = SubResource("SF_summoning")
+animation = &"idle"
+autoplay = "idle"
+
+[node name="FireLight" type="PointLight2D" parent="."]
+position = Vector2(0, -20)
+texture = ExtResource("9_light")
+texture_scale = 0.5
+color = Color(0.72, 0.5, 1, 1)
+energy = 1.1
+blend_mode = 0
+script = ExtResource("10_flick")
+base_energy = 1.1
+
+[node name="Area2D" type="Area2D" parent="."]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Area2D"]
+shape = SubResource("RectangleShape2D_1")

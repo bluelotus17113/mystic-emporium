@@ -1,8 +1,10 @@
-[gd_scene load_steps=2 format=3 uid="uid://b5j8r7n9m1d92"]
+[gd_scene load_steps=3 format=3 uid="uid://b5j8r7n9m1d92"]
 
 [ext_resource type="Texture2D" path="res://art/sprites/environment/decoration_display_case.png" id="1_tex"]
+[ext_resource type="Script" path="res://scripts/gameplay/vitrina.gd" id="2_scr"]
 
 [node name="DecoDisplayCase" type="Node2D"]
+script = ExtResource("2_scr")
 y_sort_enabled = true
 
 [node name="Sprite2D" type="Sprite2D" parent="."]

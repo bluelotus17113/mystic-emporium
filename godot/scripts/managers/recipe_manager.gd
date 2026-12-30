@@ -77,8 +77,32 @@ static func _clave(station_type: int, ids: Array) -> String:
 	return "%d:%s" % [station_type, "+".join(s)]
 
 
+## Probada y sin nada más que enseñar: al descubrir una receta, la misma mezcla puede
+## pasar a dar pista de otra que lleve lo mismo.
 func ya_probada(station_type: int, ids: Array) -> bool:
-	return _probadas.has(_clave(station_type, ids))
+	if not _probadas.has(_clave(station_type, ids)):
+		return false
+	var r: RecipeData = _apunta_a(station_type, ids)
+	return r == null or r.get_ingredient_pairs().all(func(p): return p.item.id not in ids or p.item.id in pistas.get(r.id, []))
+
+
+static func _aciertos(r: RecipeData, ids: Array) -> int:
+	return r.get_ingredient_pairs().filter(func(p): return p.item.id in ids).size()
+
+
+## La receta escondida a la que más se acerca esa mezcla, o null. A igualdad, una que se
+## pueda hacer ya: la pista de otra a la que le falta un material no lleva a ningún lado.
+func _apunta_a(station_type: int, ids: Array) -> RecipeData:
+	var mejor: RecipeData = null
+	var puntos: int = 0
+	for r in por_descubrir(station_type):
+		var n: int = _aciertos(r, ids)
+		var p: int = n * 2 + int(r.get_ingredient_pairs().all(func(x): return InventoryManager.get_item_count(x.item) > 0))
+		# Un acierto suelto no dice nada; dos, o uno sin nada que sobre, sí.
+		if p > puntos and (n >= 2 or n == ids.size()) and n > 0:
+			mejor = r
+			puntos = p
+	return mejor
 
 
 ## Mezcla una unidad de cada. Si acierta, las gasta, enseña la receta y da el
@@ -86,12 +110,9 @@ func ya_probada(station_type: int, ids: Array) -> bool:
 ## {res: &"nueva"|&"cerca"|&"nada", receta, bien, total}
 func mezclar(station_type: GameEnums.StationType, items: Array) -> Dictionary:
 	var ids: Array = items.map(func(i): return i.id)
-	var mejor: RecipeData = null
-	var bien: int = 0
 	for r in por_descubrir(station_type):
-		var pide: Array = r.get_ingredient_pairs().map(func(p): return p.item.id)
-		var n: int = ids.filter(func(i): return i in pide).size()
-		if n == ids.size() and n == pide.size():
+		var n: int = _aciertos(r, ids)
+		if n == ids.size() and n == r.get_ingredient_pairs().size():
 			if not InventoryManager.consume_items(items.map(func(i): return {"item": i, "qty": 1})):
 				return {"res": &"nada", "receta": null, "bien": 0, "total": 0}
 			unlock_recipe(r)
@@ -99,11 +120,8 @@ func mezclar(station_type: GameEnums.StationType, items: Array) -> Dictionary:
 			InventoryManager.add_item(r.output_item, 1)
 			StatsManager.bump("recetas_descubiertas", 1)
 			return {"res": &"nueva", "receta": r, "bien": n, "total": n}
-		# Un acierto suelto no dice nada; dos, o uno sin nada que sobre, sí.
-		if n > bien and (n >= 2 or n == ids.size()):
-			mejor = r
-			bien = n
 	_probadas[_clave(station_type, ids)] = true
+	var mejor: RecipeData = _apunta_a(station_type, ids)
 	if mejor == null:
 		return {"res": &"nada", "receta": null, "bien": 0, "total": 0}
 	var sabidos: Array = pistas.get_or_add(mejor.id, [])
@@ -111,7 +129,7 @@ func mezclar(station_type: GameEnums.StationType, items: Array) -> Dictionary:
 	for p in pares:
 		if p.item.id in ids and p.item.id not in sabidos:
 			sabidos.append(p.item.id)
-	return {"res": &"cerca", "receta": mejor, "bien": bien, "total": pares.size()}
+	return {"res": &"cerca", "receta": mejor, "bien": _aciertos(mejor, ids), "total": pares.size()}
 
 
 func get_save_state() -> Dictionary:

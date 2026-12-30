@@ -1,19 +1,20 @@
-[gd_resource type="Resource" script_class="ResearchData" load_steps=4 format=3 uid="uid://b5j8r7n9ma5e6d"]
+[gd_resource type="Resource" script_class="ResearchData" load_steps=5 format=3 uid="uid://b5j8r7n9ma5e6d"]
 
 [ext_resource type="Script" path="res://scripts/data/research_data.gd" id="1_re"]
 [ext_resource type="Resource" uid="uid://b5j8r7n9f7231ca" path="res://data/recipes/polvo_estrella.tres" id="rcp_polvo_estrella"]
-
+[ext_resource type="Resource" path="res://data/buildables/observatorio.tres" id="obra"]
 
 [resource]
 script = ExtResource("1_re")
 id = &"res_astrologia"
 display_name = "Astrología"
-description = "Las estrellas sueltan polvo si se las mira a la hora justa."
+description = "Las estrellas sueltan polvo si se las mira a la hora justa. Trae los planos del Observatorio."
 required_station_type = 7
 research_time = 60
 coin_cost = 3200
 
 tier = 4
 recipe_to_unlock = ExtResource("rcp_polvo_estrella")
+buildable_to_unlock = ExtResource("obra")
 required_item_ids = PackedStringArray("cristal_cuarzo", "madera_arcana", "polvo_lunar")
 required_item_qty = PackedInt32Array(20, 12, 4)
