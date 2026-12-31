@@ -293,7 +293,102 @@ NYX = dict(piel=GRIS, pelo=NIEVE, iris=("6b2058", "a02b63", "f8a692"), giro=-4, 
                   lambda L, M: (objeto_carta(L), brazo_cruz(L, 1, M), brazo_cruz(L, -1, M)),
                   lambda L, M: (brazo_cadera(L, 1, M), brazo_cruz(L, -1, M))])
 
-GENTE = {"npc_aldeano": TOMAS, "npc_bardo": LAUDEZ, "npc_elfo_oscuro": NYX}
+# --- Migas, el ogro que mira ---------------------------------------------------
+OGRO = ("3a4a52", "4f7a4a", "7fa84a", "a8c860")
+CUERNO = ("cdb08c", "f6e4c0", "fffbe8", "fffbe8")
+PELLEJO = ("52333f", "8a5a44", "b8835a", "dcb184")
+for r in (OGRO, PELLEJO):
+    for a, b in zip(r, r[1:]):
+        A.BAJA.setdefault(b, a)
+
+
+def objeto_dibujo(L):
+    """La tienda, a carboncillo y con un solo sol."""
+    b = Capa(CX, TORSO - 14)
+    b.c.rotate(.07)
+    b.forma([(-42, 112, 1), (40, 110, 1), (42, 172, 1), (-40, 174, 1)], CREMA[2], [([(26, 108), (46, 108), (46, 176), (30, 176)], CREMA[1])], LINEA)
+    b.forma([(-22, 160, 1), (-22, 140, 1), (0, 122, 1), (22, 140, 1), (22, 160, 1)], "9d6dff", [([(-24, 141), (24, 141), (24, 162), (-24, 162)], "feae70")], CUERO[0])
+    b.forma([(-5, 160, 1), (-5, 147, 1), (5, 147, 1), (5, 160, 1)], CUERO[1])
+    b.elipse(29, 122, 5, 5, ORO[2], (), ORO[0])
+    for x in (-32, -28, 29, 33):
+        b.linea([(x, 160), (x, 152)], VERDE[1], 1.6)
+    L.pon(b, sombra=(2, 3))
+
+
+def objeto_bollo(L):
+    b = Capa(CX, TORSO - 10)
+    b.forma([(-26, 154), (-24, 138), (-8, 128), (12, 129), (18, 134, 1), (16, 139, 1), (23, 141, 1), (22, 147, 1), (29, 150, 1), (22, 164), (0, 168), (-20, 164)], MADERA[2],
+            [([(-30, 156), (0, 160), (32, 152), (30, 174), (-28, 174)], MADERA[1]), ([(-20, 142), (-8, 133), (6, 133), (-6, 138), (-16, 148)], MADERA[3])], LINEA)
+    for x, y in ((-10, 143), (2, 139), (-2, 149), (10, 149)):
+        b.linea([(x, y), (x + 3, y - 2)], CREMA[2], 1.6)
+    L.pon(b, sombra=(2, 3))
+
+
+def migas_detras(a, v):
+    a.forma([(-34, -44), (-44, -18), (-42, 10), (-34 + v, 22, 1), (-28, 14), (28, 14), (36 + v, 24, 1), (42, 10), (44, -18), (34, -44)], MORENO[1], [([(-34, -10), (34, -10), (34, 30), (-34, 30)], MORENO[0])])
+
+
+def migas_orejas(c):
+    """Grandes, caídas y con un mordisco viejo."""
+    P = OGRO
+    for s in (-1, 1):
+        f = lambda p: espejo(p, s)
+        c.forma(f([(34, -6), (52, -10), (72, 2), (84, 22, 1), (66, 24), (50, 20), (36, 16)]), P[2], [(f([(40, 2), (54, -2), (68, 8), (76, 19), (60, 17), (44, 11)]), P[1]), (f([(44, 5), (56, 4), (64, 12), (52, 12)]), "c87f7a")], P[0])
+
+
+def migas_bajo(c):
+    """Los colmillos de abajo, la nariz ancha y pecas."""
+    P = OGRO
+    c.forma([(-9, 24), (-6, 18), (0, 16.5), (6, 18), (9, 24), (5, 27), (0, 25.5), (-5, 27)], P[2], [([(-9, 23), (9, 23), (6, 29), (-6, 29)], P[1])], P[0], 1.1)
+    for s in (-1, 1):
+        c.forma(espejo([(12, 36, 1), (14.5, 27, 1), (18, 35, 1), (15, 38)], s), CUERNO[2], [(espejo([(15, 27), (19, 34), (16, 39)], s), CUERNO[0])], LINEA, 1.1)
+        for x, y in ((28, 15), (33, 18), (31, 22)):
+            c.elipse(s * x, y, 1.1, 1.1, P[1])
+
+
+def migas_cuerpo(L):
+    P = OGRO
+    n = Capa(CX, TORSO)
+    n.forma([(-22, 28, 1), (22, 28, 1), (24, 60), (38, 74), (0, 96), (-38, 74), (-24, 60)], P[2], [([(-22, 34), (0, 54), (24, 46), (24, 28), (-24, 28)], P[1]), ([(12, 40), (28, 40), (38, 76), (8, 90)], P[1])])
+    L.pon(n)
+    t = Capa(CX, TORSO)   # chaleco de pellejo, de un hermano mayor
+    t.forma([(-28, 62), (-50, 70), (-60, 90), (-57, 124), (-60, 154), (-58, 194, 1), (58, 194, 1), (60, 154), (57, 124), (60, 90), (50, 70), (28, 62), (12, 88), (0, 96), (-12, 88)], PELLEJO[2],
+            [([(20, 68), (66, 70), (64, 196), (26, 196), (34, 120)], PELLEJO[1]), ([(-52, 80), (-42, 76), (-38, 100), (-46, 120), (-54, 104)], PELLEJO[3])])
+    t.linea([(0, 96), (1, 160)], PELLEJO[0], 1.4)
+    for i in range(4):   # cosido a mano
+        t.linea([(-6, 104 + i * 14), (7, 109 + i * 14)], CREMA[2], 1.6)
+    t.forma([(24, 122, 1), (44, 119, 1), (46, 139, 1), (26, 142, 1)], VINO[1], [([(36, 118), (48, 118), (48, 142), (38, 142)], "a02b63")], LINEA)   # remiendo
+    for a, b in (((22, 126), (28, 125)), ((23, 136), (29, 135)), ((42, 123), (48, 122)), ((43, 133), (49, 132))):
+        t.linea([a, b], CREMA[2], 1.2)
+    t.forma([(-59, 162, 1), (0, 168), (59, 162, 1), (59, 174, 1), (0, 180), (-59, 174, 1)], CUERO[1], [([(-60, 160), (-10, 164), (-10, 172), (-60, 170)], CUERO[2])], LINEA)
+    L.pon(t)
+    c = Capa(CX, TORSO)   # bufanda de lana, que en la cordillera hace frío
+    c.forma([(-32, 62), (-16, 72), (0, 75), (16, 72), (32, 62), (38, 74), (24, 88), (0, 94), (-24, 88), (-38, 74)], VINO[2],
+            [([(6, 70), (40, 58), (40, 82), (4, 98)], VINO[1])], LINEA)
+    c.forma([(-26, 82, 1), (-10, 86, 1), (-11, 126, 1), (-27, 124, 1)], VINO[2], [([(-17, 84), (-8, 84), (-9, 128), (-17, 128)], VINO[1])], LINEA)
+    for y in (94, 104, 114):
+        c.linea([(-26, y), (-11, y + 2)], CREMA[2], 1.8)
+    L.pon(c, sombra=(1, 3))
+
+
+def migas_cuernos(s):
+    for k in (-1, 1):
+        f = lambda p: espejo(p, k)
+        s.forma(f([(20, -50, 1), (24, -66), (36, -80, 1), (40, -62), (34, -44, 1)]), CUERNO[2], [(f([(30, -50), (36, -80), (44, -62), (38, -42)]), CUERNO[0])], LINEA)
+        s.linea(f([(23, -57), (36, -53)]), CUERNO[0], 1.4)
+
+
+MIGAS = dict(piel=OGRO, pelo=MORENO, iris=("753027", "d27d2c", "f8e0a0"), giro=4, menton=42, quijada=9, ojo=(1.02, 1.), rubor="b98a5a", boca=33,
+             detras=lambda a, v: (migas_detras(a, v), migas_orejas(a)), bajo=migas_bajo, cuerpo=migas_cuerpo, tocado=migas_cuernos, manga=PELLEJO,
+             tinta={"bd6a62": "3a4a52"},
+             mechones=[((-32, -42), (-52, -14), (-43, 8), 9, -1), ((32, -42), (52, -14), (44, 6), 9, 1),
+                       ((-22, -48), (-38, -30), (-30, -10), 10, -1), ((22, -48), (38, -30), (31, -12), 10, 1),
+                       ((-4, -52), (-18, -36), (-13, -14), 9, -1), ((4, -52), (12, -34), (8, -16), 9, 1)],
+             poses=[lambda L, M: (brazo_cruz(L, 1, M), brazo_cruz(L, -1, M)),
+                    lambda L, M: (objeto_dibujo(L), brazo_cruz(L, 1, M), brazo_cruz(L, -1, M)),
+                    lambda L, M: (objeto_bollo(L), brazo_cruz(L, 1, M), brazo_cruz(L, -1, M))])
+
+GENTE = {"npc_aldeano": TOMAS, "npc_bardo": LAUDEZ, "npc_elfo_oscuro": NYX, "ogro_migas": MIGAS}
 
 
 def pinta(D, gesto="normal", pose=0, v=0):

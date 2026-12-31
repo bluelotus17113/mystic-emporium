@@ -29,6 +29,8 @@ func _ready() -> void:
 	sb.set_border_width_all(3)
 	UIPalette.pixelar(sb)
 	sb.set_content_margin_all(9)
+	sb.content_margin_left = 27
+	sb.content_margin_right = 27
 	panel.add_theme_stylebox_override(&"panel", sb)
 	add_child(panel)
 
@@ -76,21 +78,25 @@ func _mklabel(parent: Node, txt: String, veces: int = 1) -> Label:
 
 
 func _on_started() -> void:
-	_title.text = "¡ASEDIO!"
+	_title.text = _nombre()
 	show()
+
+
+func _nombre() -> String:
+	return SiegeManager._cap.get("titulo", "¡Asedio!")
 
 
 func _on_prep(sec: int) -> void:
 	if not visible:
 		show()
-	_title.text = "¡Prepárate!"
+	_title.text = SiegeManager._cap.get("titulo", "¡Prepárate!")
 	_wave_lbl.text = "Los ogros llegan en %ds…" % sec
-	_enemies_lbl.text = "Coloca torretas y trampas"
+	_enemies_lbl.text = SiegeManager._cap.get("aviso", "Coloca torretas y trampas")
 
 
 func _on_wave(w: int, total: int) -> void:
-	_title.text = "¡ASEDIO!"
-	_wave_lbl.text = "🌊 Oleada %d / %d" % [w, total]
+	_title.text = _nombre()
+	_wave_lbl.text = "Oleada %d de %d" % [w, total]
 
 
 func _on_base_hp(hp: float, max_hp: float) -> void:
@@ -112,7 +118,7 @@ func _apply_bar() -> void:
 
 
 func _on_ended(won: bool) -> void:
-	_title.text = "🏆 ¡Asedio repelido!" if won else "💥 El cultivo cayó…"
+	_title.text = "¡El huerto sigue en pie!" if won else "Esta vez han pasado"
 	_wave_lbl.text = ""
 	_enemies_lbl.text = ""
 	get_tree().create_timer(3.5).timeout.connect(hide)

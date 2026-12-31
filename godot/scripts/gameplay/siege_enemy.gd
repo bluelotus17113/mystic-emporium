@@ -54,7 +54,7 @@ func set_variant(scale_mult: float, tint: Color, boss: bool, vname: String, walk
 		_hb.always_visible = true
 		_hb.bar_y = -58.0 * scale_mult
 		var lbl := Label.new()
-		lbl.text = "👑 " + vname
+		lbl.text = vname
 		lbl.add_theme_font_size_override(&"font_size", 17)
 		lbl.modulate = Color(1.0, 0.55, 0.45)
 		lbl.position = Vector2(-44, -74.0 * scale_mult)
@@ -214,4 +214,14 @@ func _die() -> void:
 	VFXManager.play(VFXManager.FX.BUILD, global_position)
 	AudioManager.play_positional(&"ogre_die", global_position, 0.12)
 	SiegeManager.on_enemy_died(self)
-	queue_free()
+	remove_from_group("siege_enemies")
+	# No muere: suelta lo que lleva y sale corriendo por donde vino.
+	collision_layer = 0
+	collision_mask = 0
+	_hb.hide()
+	_spr.flip_h = true
+	_spr.speed_scale = 2.4
+	var tw := create_tween().set_parallel()
+	tw.tween_property(self, "global_position:x", global_position.x - 340.0, 2.0)
+	tw.tween_property(self, "modulate:a", 0.0, 0.7).set_delay(1.3)
+	tw.chain().tween_callback(queue_free)

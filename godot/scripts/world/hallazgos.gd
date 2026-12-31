@@ -11,8 +11,15 @@ func _ready() -> void:
 	add_to_group(_grupo())
 	add_to_group("natural_visual")
 	await get_tree().process_frame
+	_poner()
+
+
+## Pone los de la lista que falten.
+func _poner() -> void:
 	var padre: Node = get_tree().get_first_node_in_group("world_container")
 	for h in _lista():
+		if h.id in _sitios:
+			continue
 		var s := Sprite2D.new()
 		s.texture = load("res://art/sprites/environment/%s.png" % _dibujo(h.id))
 		s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -21,6 +28,7 @@ func _ready() -> void:
 		s.add_to_group("natural_visual")
 		padre.add_child(s)
 		s.global_position = sitio(h)
+		s.visible = is_visible_in_tree()
 		SolidBase.attach(s, Vector2(s.texture.get_width() * 1.3, 14.0), Vector2(0, -2))
 		_sitios[h.id] = s
 

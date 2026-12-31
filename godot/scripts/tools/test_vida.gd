@@ -24,6 +24,7 @@ func _ready() -> void:
 		await _puerta()
 		await _llegadas()
 		await _recepcion()
+		await _ogros()
 	if not (args.has("--parte=1") or args.has("--parte=3")):
 		await _pesca()
 		_isla()
@@ -496,6 +497,95 @@ func _niebla() -> void:
 	_ok("ya no hay paseantes que crucen la recepción", get_tree().root.find_child("VillageLife", true, false) == null)
 
 
+## Lee la escena abierta contestando `resp`; devuelve las frases que no caben.
+func _leer(resp: int) -> Array:
+	var e: Episodio = get_tree().get_first_node_in_group("escena")
+	var largas: Array = []
+	var clics: int = 0
+	while not e._acabada and clics < 200:
+		clics += 1
+		if e._n >= 0 and not e._hoja.visible and (e._frase[2].length() > 105 or e._frase[2] == ""):
+			largas.append(e._frase[2])
+		if e._pregunta() and not e._hablando():
+			e._responder(e._frase[3][resp])
+		else:
+			e._pasar()
+	await e.fin
+	await get_tree().process_frame
+	return largas
+
+
+## La historia de los ogros: se descubre, se reta y se gana; perder no cuesta nada.
+func _ogros() -> void:
+	var antes: Dictionary = SiegeManager.get_save_state().duplicate(true)
+	var isla: Dictionary = IslaManager.get_save_state().duplicate(true)
+	var hielo: BuildableData = BuildManager._find_buildable_by_id(&"build_siege_frost_turret")
+	var dibujo: BuildableData = BuildManager._find_buildable_by_id(&"deco_dibujo_migas")
+	var nodo: Lugares = get_tree().get_first_node_in_group("lugares")
+	var largas: Array = []
+	for t in get_tree().get_nodes_in_group("escena"):
+		t._salir()
+		await t.fin
+	await get_tree().process_frame
+	_ok("la escarcha y el dibujo no se regalan", not hielo.unlocked_by_default and dibujo.cost == 0 and dibujo.icon != null and dibujo.scene != null)
+	SiegeManager.load_save_state({"streak": 3})
+	_ok("de una partida de antes no se pierde nada", SiegeManager._ganados == 3 and SiegeManager.capitulo == 0
+			and SiegeManager.pendiente().is_empty() and SiegeManager.can_start())
+	_ok("el campamento no está hasta que toca", IslaManager.lugares_abiertos().size() == 11 and SiegeManager.pista() == &"")
+	SiegeManager.rumor = true
+	IslaManager.lugares.erase(&"huellas")
+	_ok("el rumor dice dónde mirar", SiegeManager.pista() == &"huellas")
+	nodo.tocar(&"huellas")
+	var e: Episodio = get_tree().get_first_node_in_group("escena")
+	_ok("las huellas abren su escena", e is EpisodioOgros)
+	e._salir()
+	await e.fin
+	await get_tree().process_frame
+	_ok("a medias no se gasta ni empieza nada", SiegeManager.escenas.is_empty() and not SiegeManager.is_active())
+	nodo.tocar(&"huellas")
+	largas += await _leer(1)
+	_ok("con «hoy no» no viene nadie", not SiegeManager.is_active() and SiegeManager.pendiente().get("lugar") == &"huellas" and TutorialManager.esta_abierto(&"siege"))
+	SiegeManager.request_start()
+	SiegeManager._next_wave()
+	_ok("vienen tres exploradores", SiegeManager._to_spawn == 3 and SiegeManager._total_waves == 1 and SiegeManager._noche == null)
+	SiegeManager._spawn_ogre()
+	var ogro: SiegeEnemy = get_tree().get_first_node_in_group("siege_enemies")
+	ogro.hit(99999.0)
+	_ok("un ogro no muere: se va corriendo", not ogro.is_queued_for_deletion() and not ogro.is_in_group("siege_enemies"))
+	SiegeManager._end(false)
+	_ok("si pasan, se puede repetir", SiegeManager.capitulo == 0 and not SiegeManager.pendiente().is_empty())
+	SiegeManager.request_start()
+	SiegeManager._end(true)
+	_ok("al ganar se abre el siguiente", SiegeManager.capitulo == 1 and IslaManager.lugares_abiertos().size() == 12 and SiegeManager.pista() == &"tiendas")
+	await get_tree().create_timer(3.0).timeout
+	_ok("y sale Migas", get_tree().get_first_node_in_group("escena") is EpisodioOgros)
+	largas += await _leer(0)
+	_ok("el campamento está puesto", nodo._sitios.has(&"tiendas") and SiegeManager.escena_en(&"huellas") == &"")
+	nodo.tocar(&"tiendas")
+	largas += await _leer(0)
+	_ok("contestar que vengan empieza la noche", SiegeManager.is_active() and SiegeManager._noche != null and CalendarManager.get_darkness() == 1.0
+			and hielo in BuildManager.get_unlocked_buildables())
+	await get_tree().process_frame
+	_ok("lejos no se ve; junto al huerto, sí", not SiegeManager.se_ve(SiegeManager.base_position + Vector2(-3000, 0)) and SiegeManager.se_ve(SiegeManager.base_position))
+	SiegeManager._end(true)
+	_ok("y amanece", not CalendarManager.a_oscuras and SiegeManager.se_ve(Vector2.ZERO))
+	await get_tree().create_timer(3.0).timeout
+	largas += await _leer(1)
+	_ok("queda leído y con su recuerdo", SiegeManager.escenas.size() == 4 and dibujo in BuildManager.get_unlocked_buildables() and SiegeManager.pendiente().is_empty())
+	_ok("ninguna frase de los ogros se sale", largas.is_empty(), largas)
+	var foto: String = JSON.stringify(SiegeManager.get_save_state())
+	SiegeManager.load_save_state(JSON.parse_string(foto))
+	_ok("los ogros se guardan", JSON.stringify(SiegeManager.get_save_state()) == foto and SiegeManager.capitulo == 2, foto)
+	SiegeManager.load_save_state(antes)
+	IslaManager.load_save_state(isla)
+	var habia: Array[BuildableData] = BuildManager.get_unlocked_buildables()
+	var estudio: BuildableData = BuildManager._find_buildable_by_id(&"build_observatorio")
+	BuildManager._unlocked_buildables.append(estudio)
+	var quedan: Array = BuildManager.lo_que_queda()
+	_ok("al prestigiar se quedan los regalos, no los estudios", hielo in quedan and dibujo in quedan and estudio not in quedan)
+	BuildManager._unlocked_buildables = habia
+
+
 ## Lugares con nombre, viaje, criaturas y los dos biomas de fuera.
 func _lugares() -> void:
 	var antes: Dictionary = IslaManager.get_save_state().duplicate(true)
@@ -516,7 +606,7 @@ func _lugares() -> void:
 				or Cofres.sitios.any(func(c): return c.distance_to(p) < 160.0) \
 				or (l.receta != &"" and RecipeManager.find_recipe_by_id(l.receta) == null):
 			mal.append([l.id, Isla.bioma(p), pasos])
-	_ok("diez lugares, en su bioma y se llega andando", IslaManager.LUGARES.size() == 10 and mal.is_empty(), mal)
+	_ok("doce lugares, en su bioma y se llega andando", IslaManager.LUGARES.size() == 12 and mal.is_empty(), mal)
 	IslaManager.load_save_state({})   # partida de antes: sin nada de esto apuntado
 	var cam: Node = get_tree().get_first_node_in_group("zone_camera")
 	var zona: StringName = cam.get_current_zone().name
@@ -1490,7 +1580,7 @@ func _tutorial() -> void:
 	var tapa: Array = [&"inventory", &"orders", &"siege"]
 	for g in PanelTabs.GRUPOS:
 		tapa.append_array(PanelTabs.GRUPOS[g].map(func(t): return t.id))
-	var abren: Array = T.APERTURA.map(func(a): return a.id)
+	var abren: Array = T.APERTURA.map(func(a): return a.id) + [&"siege"]   # lo abren las huellas: se mira al final
 	for p in T.PASOS:
 		abren.append_array(p.get("abre", []))
 	_ok("nada se queda escondido", tapa.all(func(x): return x in abren), tapa.filter(func(x): return x not in abren))
@@ -1526,6 +1616,14 @@ func _tutorial() -> void:
 	for i in T.APERTURA.size():
 		T._novedad()
 	_ok("vendiendo se abre lo demás", T.APERTURA.all(func(a): return T.esta_abierto(a.id) or a.id == &"isla"), T.abiertos)
+	var ogros: Dictionary = SiegeManager.get_save_state()
+	var isla: Dictionary = IslaManager.get_save_state().duplicate(true)
+	SiegeManager.load_save_state({})
+	var sin: bool = T.esta_abierto(&"siege")
+	SiegeManager.ver_escena(&"huellas")
+	_ok("el asedio lo abren las huellas, no las ventas", not sin and T.esta_abierto(&"siege") and hud.siege_button.visible)
+	SiegeManager.load_save_state(ogros)
+	IslaManager.load_save_state(isla)
 	# El comienzo, saltado: todo vuelve a su sitio.
 	var intro: Intro = Intro.poner(get_tree())
 	var prota: Node2D = get_tree().get_first_node_in_group("protagonist")

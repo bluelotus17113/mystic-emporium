@@ -1342,3 +1342,18 @@ def farol_tejado():
         o.L((x, 2, z), (x, 14, z), .9, "caldero")
     o.C(0, 13.4, 0, 8, 5, "caldero", r2=2.4, red=.6).E(0, 19, 0, 1.6, mat="oro")
     return o.T(0, 23, 0, 3.4, .9, "oro", eje="z").D(0, 8, 8, ["..w..", ".www.", "..w.."], w="ffffff")
+
+
+@deco
+def dibujo_migas():
+    """La tienda, dibujada por Migas, en un marco de palos."""
+    o = Obj()
+    for k in (-1, 1):
+        o.L((k * 6, 0, -3), (k * 4, 13, 0), 1.2, "madera")
+    o.B(0, 8, 0, 23, 17, 1.6, "crema", rx=-8)
+    for y in (8, 25):
+        o.L((-13, y, .8), (13, y, .8), 1.3, "madera")
+    for x in (-11.4, 11.4):
+        o.L((x, 6.4, 1), (x, 26.6, 1), 1.3, "madera")
+    return o.D(0, 17, 4, ["......v.......ss", "....vvvvv.....ss", "..vvvvvvvvv.....", ".vvvvvvvvvvv....", "...nnnnnnn...g.g", "...nynknyn...ggg", "...nnnknnn....g.", "...nnnknnn...ggg", "llllllllllllllll"],
+               v="9d6dff", n="e8a868", y="fffbe8", k="753027", s="ff8933", g="4f7a4a", l="7fa84a")

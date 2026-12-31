@@ -358,3 +358,69 @@ def faro():
     for y in (28, 46):
         o.B(0, y, 10.4 - y * .06, 4, 6, 3, "azul", r=.6)
     return o
+
+
+# ── la historia de los ogros (godot/scripts/data/ogros.gd) ───────────────
+
+
+class Nevado(Obj):
+    """Con marcas en la nieve por debajo: sin contorno, que son suelo y no cosa."""
+    marcas = ()
+    al_lado = 26   # la pieza sale centrada; las huellas van a su izquierda
+
+    def pinta(self, *a, **k):
+        im = np.roll(super().pinta(*a, **k), self.al_lado, 1)
+        y, x = np.mgrid[:im.shape[0], :im.shape[1]]
+        for d, c in ((0, (250, 251, 253)), (-1, (150, 176, 210))):   # primero todos los bordes
+            for cx, cy, rx, ry in self.marcas:
+                m = (((x - cx) / (rx + d + .6)) ** 2 + ((y - cy - d * .5) / (ry + d + .6)) ** 2 <= 1) & ((im[..., 3] < 255) | (im[..., :3] == c).all(-1) | (im[..., :3] == (250, 251, 253)).all(-1))
+                im[m] = (*c, 255)
+        return im
+
+
+def _pisada(x, y, k):
+    return [(x + d * k, y + e * k, 2.6 * k, 2.2 * k) for d, e in ((-7, -5), (-2.4, -7), (2.6, -7), (7, -5))] + [(x, y, 8 * k, 4.6 * k)]
+
+
+@pieza("lugar_huellas", 112, 64, 44, 46, 38)
+def huellas():
+    """Pisadas en la nieve, unas grandes y otras a saltitos, y una roca con cuernos."""
+    o = Nevado()
+    for l in (-1, 1):
+        x = 37 + l * 6.4
+        o.L((x, 24, -11), (x + l * 4.6, 33, -11), 2.6, "crema", 1)
+    for x, y, z, r in ((37, 8, -8, 15), (26, 6, -6, 9), (50, 6, -5, 9), (38, 17, -9, 11)):
+        o.E(x, y, z, r, r * .84, r * .7, "piedra")
+    o.marcas = [m for q in ((15, 53, 1.2), (40, 45, 1.), (17, 32, .85), (39, 24, .7)) for m in _pisada(*q)]
+    o.marcas += [m for q in ((54, 58, .5), (67, 53, .5), (79, 58, .5), (92, 53, .5)) for m in _pisada(*q)]
+    return o.E(37, 25.6, -9, 9, 2.4, 6, "blanco").E(51, 13, -4, 6, 2, 5, "blanco").E(25, 13, -5, 5, 1.8, 4, "blanco")
+
+
+@pieza("lugar_tiendas", 112, 72, 64, 104, 62)
+def tiendas():
+    """Las tiendas de retales y la olla."""
+    o = Obj()
+    for x, z, k, m, n in ((-30, -6, 1., "madera", "rojo"), (31, -6, 1., "calida", "turquesa"), (1, -15, .84, "madera", "violeta")):
+        for d in (-1, 1):
+            o.L((x - d * 3, 40 * k, z), (x + d * 5, 47 * k, z), 1.3, "crema")
+        o.C(x, 0, z, 18 * k, 42 * k, m, r2=1.6)
+        o.B(x, 0, z + 14 * k, 8, 14 * k, 6, "negro", r=2)
+        o.B(x - 8 * k, 14 * k, z + 11 * k, 5.4, 6, 2.4, n, rz=8, rx=-20).B(x + 7 * k, 20 * k, z + 8 * k, 5, 5, 2.4, "crema", rz=-10, rx=-20)
+        o.E(x, 40 * k, z, 3.4, 1.8, 3.4, "blanco")
+    for i in range(7):
+        a = i * 2 * pi / 7
+        o.E(10 * cos(a), 1.4, 17 + 8 * sin(a), 2.6, 2, 2.4, "piedra")
+    o.C(0, 1.4, 17, 8, 6, "fuego", r2=5).C(0, 6, 17, 8, 9, "caldero", r2=10.4, red=1).T(0, 15, 17, 9.6, 1.2, "hierro").C(0, 14.4, 17, 8.4, 1.2, "naranja")
+    o.L((3, 15, 17), (12, 27, 17), 1.2, "clara")
+    return o.D(-2, 24, 17, [".ww.", "ww..", ".w..", "..w."], w="efeef4").E(-34, 2, 20, 8, 2.4, 3, "oscura").E(-34, 4, 20, 7.4, 1.2, 2.6, "blanco")
+
+
+@pieza("siege_huerto", 48, 36, 32, 44, 28)
+def siege_huerto():
+    """Lo que hay que defender: las coles."""
+    o = Obj().E(0, 0, 0, 20, 3, 11, "oscura")
+    for x, z, r in ((-10, -3, 6), (10, -3, 6), (0, 4, 7.4)):
+        o.E(x, 5, z, r, r * .8, r, "hoja").E(x, 6.4, z + 1, r * .62, r * .66, r * .7, "verde")
+        for l in (-1, 1):
+            o.E(x + l * r * .8, 4, z + 1, r * .5, r * .55, r * .6, "bosque", rz=l * 24)
+    return o.B(-17, 0, 6, 1.8, 17, 1.8, "madera").B(-17, 13, 7, 9, 6, 1.4, "clara", rz=5)

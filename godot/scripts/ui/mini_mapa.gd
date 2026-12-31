@@ -99,6 +99,13 @@ func _pintar() -> void:
 			_punto(Hallazgos.sitio(h), UIPalette.ARCANE)
 	for id in IslaManager.lugares:
 		_rombo(_aqui(Hallazgos.sitio(IslaManager.lugar(id))).round(), 8.0 if id == _sobre else 6.0)
+	var pista: StringName = SiegeManager.pista()
+	if pista != &"":
+		var o: Vector2 = _aqui(Hallazgos.sitio(IslaManager.lugar(pista))).round()
+		var cuerpo: int = UIPalette.CUERPO_PIXEL
+		_marcas.draw_rect(Rect2(o - Vector2(12, 15), Vector2(24, 30)), UIPalette.GOLD)
+		_marcas.draw_rect(Rect2(o - Vector2(9, 12), Vector2(18, 24)), UIPalette.INK)
+		_marcas.draw_string(UIPalette.PIXEL, o + Vector2(-9, cuerpo * 0.36).round(), "?", HORIZONTAL_ALIGNMENT_CENTER, 18, cuerpo, UIPalette.GOLD)
 	for w in get_tree().get_nodes_in_group("workers"):
 		if is_instance_valid(w) and mapa.has_point(w.global_position):
 			_punto(w.global_position, UIPalette.OK, 4.0)

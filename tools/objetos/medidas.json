@@ -167,6 +167,7 @@
  "plot_santuario_espiritu_anim": [40, 40, 35, 32, 32],
  "plot_wood_anim": [40, 40, 35, 32, 32],
  "decoration_nabo_tallado": [20, 28, 26, 16, 25],
+ "decoration_dibujo_migas": [28, 28, 26, 25, 25],
  "decoration_partitura": [24, 26, 24, 20, 23],
  "decoration_farol_tejado": [20, 28, 26, 15, 25]
 }

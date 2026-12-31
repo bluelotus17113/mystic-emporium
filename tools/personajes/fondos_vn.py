@@ -283,10 +283,155 @@ def tejado():
     return f.imagen()
 
 
+# --- Los ogros: la cordillera de las huellas -------------------------------------
+def pico(f, x, y, an, al, roca, nieve):
+    """Un monte con la nieve cayéndole en lenguas; `y` = el pie."""
+    f.poli([(x - an, y), (x - an * .1, y - al), (x + an, y)], roca[0])
+    f.poli([(x - an * .1, y - al), (x + an, y), (x + an * .22, y)], roca[1])
+    c = [(x - an * .1, y - al)]
+    for k, h in ((.42, .5), (.3, .4), (.2, .58), (.08, .42), (-.04, .6), (-.16, .44), (-.26, .54), (-.4, .47)):
+        c.append((x - an * .1 + k * an, y - al * h))
+    f.poli(c, nieve[0])
+    f.poli([c[0], *c[1:5]], nieve[1])
+
+
+def pisada(f, x, y, k, hueco, borde, luz):
+    f.elipse(x, y + 2 * k, 25 * k, 11 * k, luz)
+    f.elipse(x, y, 24 * k, 10 * k, borde)
+    f.elipse(x + k, y + 2 * k, 21 * k, 7.6 * k, hueco)
+    for i, (dx, dy) in enumerate(((-21, -9), (-8, -13), (7, -13), (20, -9))):
+        f.elipse(x + dx * k, y + dy * k + k, 6 * k, 3.8 * k, luz)
+        f.elipse(x + dx * k, y + dy * k, 5.6 * k, 3.4 * k, borde)
+        f.elipse(x + dx * k, y + dy * k + k, 4.4 * k, 2.2 * k, hueco)
+
+
+def pino(f, x, y, k, tonos, nieve):
+    f.caja(x - 3 * k, y - 8 * k, 6 * k, 9 * k, "6a5668")
+    for i in range(4):
+        w, b = (26 - i * 5.4) * k, y - (6 + i * 13) * k
+        f.poli([(x - w, b), (x, b - 24 * k), (x + w, b)], tonos[0])
+        f.poli([(x, b - 24 * k), (x + w, b), (x + w * .25, b)], tonos[1])
+        f.poli([(x - w * .62, b - 9 * k), (x, b - 24 * k), (x + w * .42, b - 14 * k), (x + w * .1, b - 12 * k), (x - w * .16, b - 7 * k)], nieve)
+
+
+def nieve():
+    f = Fondo("cfe2f0")
+    cielo(f, ("86a6cf", "9db9da", "b4cde4", "cbdeed", "dfeaf2", "f1efec"), 190)
+    nube(f, 520, 54, 1.2, "f8f6f2", "dfe8f1", "c3d3e6")
+    nube(f, 150, 36, .9, "f8f6f2", "dfe8f1", "c3d3e6")
+    for x, an, al in ((70, 150, 130), (590, 170, 150), (420, 120, 84), (250, 140, 100)):
+        pico(f, x, 210, an, al, ("93a3c4", "7f8fb4"), ("eef3f6", "d3dfeb"))
+    loma(f, 214, 40, 1.4, "b9cbe0", "e6eef4")
+    # Abajo, la villa y el tejado morado del emporio.
+    loma(f, 226, 26, 3.6, "8aa58e", "a9bf9c")
+    for x, an, al in ((250, 20, 13), (277, 18, 11), (372, 20, 12), (398, 17, 11)):
+        casa(f, x, 226, an, al, ("e0cdbb", "b9a3a3", "7d6a7a"), ("9a7f9a", "836a8a"), "ffe9a8")
+    casa(f, 306, 228, 44, 26, ("e8cfb0", "c4a08e", "6a4a5a"), ("8a63bd", "6f4fa0"), "ffd98a")
+    f.forma([(-10, 250), (120, 236), (300, 246), (470, 234), (650, 248), (650, 370, 1), (-10, 370, 1)], "e9f0f5", [([(-10, 330), (180, 300), (420, 322), (660, 290), (660, 380), (-10, 380)], "d8e4ee")])
+    for x, y, k in ((34, 262, 1.3), (96, 250, .9), (560, 252, 1.), (616, 266, 1.4)):
+        pino(f, x, y, k, ("6f95a0", "587c8d"), "f1f5f7")
+    # La roca que estornuda: dos cuernos asoman.
+    for s in (-1, 1):
+        f.forma([(498 + s * 12, 262, 1), (498 + s * 18, 240, 1), (498 + s * 4, 260, 1)], "f6e4c0", (), "a99a8e")
+    f.forma([(452, 290), (458, 266), (484, 252), (514, 254), (538, 270), (544, 290)], "9aa5bd", [([(508, 250), (548, 262), (548, 296), (500, 296), (520, 276)], "8390ad"), ([(462, 268), (484, 254), (512, 254), (520, 262), (492, 264), (474, 274)], "f3f6f8")])
+    A_, B_, C_ = "9fb7d3", "b7cbe0", "f8fafb"
+    for x, y, k in ((196, 338, 1.5), (296, 312, 1.15), (216, 284, .82), (322, 270, .6), (262, 257, .44)):
+        pisada(f, x, y, k, A_, B_, C_)
+    for i in range(7):   # las pequeñas, a saltitos
+        pisada(f, 372 + 14 * sin(i * 2.2) - i * 9, 344 - i * 15, .5 - i * .05, A_, B_, C_)
+    return f.imagen()
+
+
+# --- Los ogros: el campamento, al caer la noche -----------------------------------
+def tienda_ogro(f, x, y, k, piel, retal):
+    for s in (-1, 1):
+        f.linea([(x - s * 14 * k, y - 112 * k), (x + s * 62 * k, y)], "8c6a5c", 5 * k)
+    f.poli([(x - 64 * k, y), (x, y - 96 * k), (x + 64 * k, y)], piel[0])
+    f.poli([(x, y - 96 * k), (x + 64 * k, y), (x + 20 * k, y)], piel[1])
+    f.poli([(x - 18 * k, y), (x - 2 * k, y - 56 * k), (x + 16 * k, y)], "2c2440")
+    for dx, dy, a in ((-38, -26, 0), (34, -30, 1), (-12, -72, 2)):
+        f.poli([(x + dx * k - 9 * k, y + dy * k - 7 * k), (x + dx * k + 8 * k, y + dy * k - 9 * k), (x + dx * k + 10 * k, y + dy * k + 8 * k), (x + dx * k - 8 * k, y + dy * k + 9 * k)], retal[a])
+        for j in (-6, 0, 6):
+            f.linea([(x + (dx + j) * k, y + dy * k - 11 * k), (x + (dx + j) * k, y + dy * k - 6 * k)], "e8d6b4", 1.2)
+
+
+def campamento():
+    f = Fondo("2c3560")
+    cielo(f, ("232a55", "2f3868", "42487d", "625b8f", "8d6f98", "c08a94"), 214)
+    rng = np.random.default_rng(5)
+    for i in range(70):
+        f.caja(rng.integers(0, W), int(rng.random() ** 1.6 * 130), 2, 2, ("dfe0e8", "a3a7c2", "f8e6b8")[i % 3])
+    for x, an, al in ((110, 190, 150), (560, 190, 166), (350, 150, 96)):
+        pico(f, x, 226, an, al, ("4d548a", "3f4678"), ("a9b2d6", "868fbd"))
+    loma(f, 232, 30, 2.2, "7780b0", "98a1cb")
+    f.forma([(-10, 240), (200, 230), (440, 236), (650, 228), (650, 370, 1), (-10, 370, 1)], "9aa3cc", [([(-10, 318), (200, 336), (420, 330), (660, 310), (660, 380), (-10, 380)], "7f88b7")])
+    for x, y, k in ((24, 250, 1.2), (606, 250, 1.3), (330, 238, .7)):
+        pino(f, x, y, k, ("3f5277", "354467"), "a9b2d6")
+    R = ("a8547c", "5f8f8a", "c08a50")
+    tienda_ogro(f, 118, 276, 1.05, ("9a7a78", "7a5d68"), R)
+    tienda_ogro(f, 520, 278, 1.15, ("a08070", "7f6262"), R[::-1])
+    tienda_ogro(f, 238, 254, .72, ("8f7480", "735a6e"), R)
+    tienda_ogro(f, 412, 254, .7, ("8f7480", "735a6e"), R[1:] + R[:1])
+    # La lumbre y la olla, del tamaño de un carro.
+    for rx, ry, col in ((150, 40, "a79fc0"), (112, 29, "c3a3ae"), (74, 19, "e0b08c")):
+        f.elipse(322, 312, rx, ry, col)
+    for i, a in enumerate((-46, -24, 0, 24, 46)):
+        f.elipse(322 + a, 318 + 4 * (i % 2), 11, 7, "5d5877")
+    for x, h, col in ((292, 26, "ff8933"), (312, 36, "ff8933"), (334, 34, "ff8933"), (354, 24, "ff8933"), (302, 18, "ffcf70"), (324, 24, "ffcf70"), (344, 18, "ffcf70")):
+        f.forma([(x - 10, 316), (x - 7, 316 - h * .6), (x, 316 - h, 1), (x + 8, 316 - h * .5), (x + 10, 316)], col)
+    f.forma([(270, 246, 1), (374, 246, 1), (384, 270), (366, 298), (322, 306), (278, 298), (260, 270)], "453f5e", [([(340, 242), (390, 242), (390, 306), (336, 310), (360, 280)], "37314e"), ([(272, 262), (284, 256), (284, 288), (276, 284)], "6a6488")])
+    f.elipse(322, 246, 55, 9, "625c80")
+    f.elipse(322, 246, 48, 6.4, "c9803f")
+    for x in (296, 318, 340):
+        f.elipse(x, 245, 6, 2.6, ("f0e3d2", "8bb35c", "ffb060")[x % 3])
+    for i in range(9):   # el vaho
+        f.elipse(318 + 16 * sin(i * .8), 232 - i * 13, 9 + i * 1.4, 6 + i * .7, ("8a84ab", "7c79a5", "6a6c9c")[i // 3])
+    f.linea([(352, 246), (384, 196)], "8c6a5c", 5)
+    for x, y, a in ((60, 332, 20), (560, 336, -16)):   # troncos para sentarse
+        f.caja(x - 40, y - 10, 80, 18, "6f5160")
+        f.caja(x - 40, y - 12, 80, 5, "a9b2d6")
+        f.elipse(x + 40, y - 1, 6, 9, "b48a78")
+    return f.imagen()
+
+
+def dibujo():
+    """La tienda vista por un ogro pequeño: carboncillo y cuatro ceras. 176×104."""
+    f = Fondo("f6e4c0")
+    rng = np.random.default_rng(2)
+
+    def cera(pts, col, g=2):
+        f.linea([(x + rng.uniform(-1, 1), y + rng.uniform(-1, 1), 1) for x, y in pts], col, g)
+    for i in range(12):
+        cera([(56 + i * 5, 84), (58 + i * 5, 52)], "e8a868", 3)
+    for i in range(15):
+        a = i / 14
+        cera([(46 + a * 80, 51), (86 + (a - .5) * 14, 21 + abs(a - .5) * 12)], "9d6dff", 3)
+    cera([(54, 86), (54, 50), (118, 50), (118, 86), (54, 86)], "4a2f3a")
+    cera([(44, 51), (86, 17), (128, 51), (44, 51)], "4a2f3a")
+    cera([(78, 86), (78, 64), (94, 64), (94, 86)], "753027", 3)
+    for x in (60, 101):
+        cera([(x, 58), (x + 11, 58), (x + 11, 69), (x, 69), (x, 58)], "4a2f3a")
+        f.caja(x + 2, 60, 8, 8, "ffcf40")
+    f.elipse(150, 20, 9, 9, "ffb040")
+    for a in range(8):
+        cera([(150 + 12 * cos(a * pi / 4), 20 + 12 * sin(a * pi / 4)), (150 + 17 * cos(a * pi / 4), 20 + 17 * sin(a * pi / 4))], "ffb040")
+    cera([(8, 88), (60, 87), (120, 89), (168, 87)], "3b7d4f", 3)
+    for x, k, col in ((22, 1.5, "4f7a4a"), (38, .8, "7fa84a"), (142, 1.2, "7440a8")):   # dos ogros y la maga
+        cera([(x, 86), (x, 86 - 14 * k)], col, 3)
+        f.elipse(x, 86 - 19 * k, 5 * k, 5 * k, col)
+        cera([(x - 6 * k, 86 - 13 * k), (x + 6 * k, 86 - 13 * k)], col)
+        if x == 142:
+            f.poli([(x - 9, 61), (x, 44), (x + 9, 61)], "38275c")
+        else:
+            for s in (-1, 1):
+                cera([(x + s * 3 * k, 86 - 23 * k), (x + s * 5 * k, 86 - 28 * k)], "4a2f3a")
+    return f.imagen()[:104, :176]
+
+
 def main():
     sale = pathlib.Path(__file__).resolve().parents[2] / "godot/art/sprites/ui/episodios"
     sale.mkdir(exist_ok=True)
-    for hace in (camino, tienda, tejado):
+    for hace in (camino, tienda, tejado, nieve, campamento, dibujo):
         Image.fromarray(hace()).save(sale / f"{hace.__name__}.png", optimize=True)
 
 

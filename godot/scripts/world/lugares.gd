@@ -13,7 +13,7 @@ func _grupo() -> StringName:
 
 
 func _lista() -> Array:
-	return IslaManager.LUGARES
+	return IslaManager.lugares_abiertos()
 
 
 func _dibujo(id: StringName) -> String:
@@ -36,11 +36,20 @@ func _process(delta: float) -> void:
 	_mirar -= delta
 	if _mirar <= 0.0:
 		_mirar = 0.5
+		if _sitios.size() < _lista().size() and not _sitios.is_empty():
+			_poner()
 		IslaManager.apuntar_lugares()
 
 
 func tocar(id: StringName) -> void:
 	var l: Dictionary = IslaManager.lugar(id)
+	var escena: StringName = SiegeManager.escena_en(id)
+	if escena != &"" and EpisodioOgros.poner_en(get_tree(), escena) != null:
+		return
+	var reto: Dictionary = SiegeManager.pendiente()
+	if reto.get("lugar", &"") == id and not SiegeManager.is_active():
+		Tarjeta.mostrar(get_tree().current_scene.get_node_or_null("UICanvas"), l.nombre, [reto.aviso], "Que vengan", SiegeManager.request_start)
+		return
 	var lineas: Array = [l.texto]
 	if IslaManager.visitar(id):
 		lineas.append(IslaManager.premio(l))

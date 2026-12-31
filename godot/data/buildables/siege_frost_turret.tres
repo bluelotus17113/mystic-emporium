@@ -14,5 +14,5 @@ scene = ExtResource("2_scene")
 cost = 100
 allowed_zone = 1
 size = Vector2i(1, 1)
-unlocked_by_default = true
+unlocked_by_default = false
 is_decorative = false

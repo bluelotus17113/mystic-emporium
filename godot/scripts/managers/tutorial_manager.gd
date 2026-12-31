@@ -61,8 +61,6 @@ const APERTURA: Array[Dictionary] = [
 		"texto": "He sacado mis vestidos del baúl. Están en Archivo, por si me quieres ver de otra manera."},
 	{"id": &"isla", "ventas": 6, "ayudantes": 3, "titulo": "La isla", "gesto": 2,
 		"texto": "Ya somos unos cuantos: podemos mandar a alguien a ver qué hay más allá del patio. Está en Comercio, en Isla."},
-	{"id": &"siege", "ventas": 12, "titulo": "Los ogros", "gesto": 3,
-		"texto": "Dicen que rondan ogros por el patio. Solo vienen si los retas tú, con el botón de Asedio."},
 ]
 const RESPIRO: float = 25.0   ## segundos entre una novedad y la siguiente
 

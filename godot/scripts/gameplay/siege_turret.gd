@@ -90,7 +90,7 @@ func _nearest_enemy() -> Node2D:
 	var best_d: float = fire_range
 	for e in get_tree().get_nodes_in_group("siege_enemies"):
 		var n: Node2D = e as Node2D
-		if n == null or not is_instance_valid(n):
+		if n == null or not is_instance_valid(n) or not SiegeManager.se_ve(n.global_position):
 			continue
 		var d: float = global_position.distance_to(n.global_position)
 		if d < best_d:

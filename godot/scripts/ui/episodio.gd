@@ -16,6 +16,8 @@ const TINTA := Color("4a2f3a")
 static var leyendo: bool = false
 
 var skin: StringName
+var ep: Dictionary             ## su ficha en Episodios (o en Ogros)
+var nombre: String
 var terminado: bool = false
 var decision: int = 0
 var _quien: StringName = Episodios.N
@@ -23,16 +25,24 @@ var _cliente: ActorVN
 var _titulo: ColorRect
 var _hoja: PanelContainer
 var _arrancado: bool = false
+var _x_maga: float = X_MAGA
 var _alzado: float = ALZADO    ## con la hoja delante no hay caja que tape el corte: bajan
 
 
-## Null si ahora no se puede: otra escena, un asedio o el modo compañero.
+## Que no haya otra escena, ni un asedio, ni esté en modo compañero.
+static func se_puede(arbol: SceneTree) -> bool:
+	return arbol.get_first_node_in_group("escena") == null \
+			and not WindowController.is_compact() and not SiegeManager.is_active()
+
+
+## Null si ahora no se puede.
 static func abrir(arbol: SceneTree, de: StringName) -> Episodio:
-	if not Episodios.hay(de) or arbol.get_first_node_in_group("escena") != null \
-			or WindowController.is_compact() or SiegeManager.is_active():
+	if not Episodios.hay(de) or not se_puede(arbol):
 		return null
 	var e := Episodio.new()
 	e.skin = de
+	e.ep = Episodios.E[de]
+	e.nombre = AlbumManager.nombre(de)
 	e._guion = Episodios.guion(de, AlbumManager.hoja_de(de))
 	arbol.current_scene.add_child(e)
 	return e
@@ -40,7 +50,6 @@ static func abrir(arbol: SceneTree, de: StringName) -> Episodio:
 
 func _vestir() -> void:
 	leyendo = true
-	var ep: Dictionary = Episodios.E[skin]
 	AudioManager.poner_musica(ep.musica)
 	_velo.color = UIPalette.INK
 	_texto.visible_characters = 0
@@ -61,7 +70,7 @@ func _vestir() -> void:
 	_velo.move_child(_cliente, 1)
 	_maga.modulate = APAGADO
 	_cliente.modulate = APAGADO
-	_montar_hoja(ep.pagina)
+	_montar_hoja(ep.get("pagina", ["", ""]))
 	_caja.offset_top = -30 - CAJA
 	_placa.offset_bottom = -30 - CAJA + 21
 	_placa.offset_top = _placa.offset_bottom
@@ -81,7 +90,7 @@ func _vestir() -> void:
 	v.add_theme_constant_override(&"separation", 24)
 	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_titulo.add_child(v)
-	for r in [[AlbumManager.nombre(skin), 1, UIPalette.TEXT_DIM], [ep.titulo, 2, UIPalette.GOLD], [ep.lugar, 1, UIPalette.TEXT]]:
+	for r in [[ep.get("de", nombre), 1, UIPalette.TEXT_DIM], [ep.titulo, 2, UIPalette.GOLD], [ep.lugar, 1, UIPalette.TEXT]]:
 		var l := Label.new()
 		l.text = r[0]
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -159,7 +168,7 @@ func _di(f: Array) -> void:
 	_quien = Episodios.N if hoja else f[0]
 	_placa.visible = _quien != Episodios.N
 	var l: Label = _placa.get_child(0)
-	l.text = "La maga" if _quien == Episodios.M else AlbumManager.nombre(skin)
+	l.text = "La maga" if _quien == Episodios.M else nombre
 	_placa.size = Vector2.ZERO
 	_texto.add_theme_color_override(&"font_color", UIPalette.TEXT if _placa.visible else UIPalette.TEXT_DIM)
 	if hoja:
@@ -195,7 +204,7 @@ func _mover(delta: float) -> void:
 	_alzado = lerpf(_alzado, 0.0 if _hoja.visible else ALZADO, minf(1.0, delta * 9.0))
 	var y: float = _velo.size.y - _alzado - TAM.y * PUNTO
 	var x: float = (_velo.size.x - 640.0 * PUNTO) * 0.5
-	for a in [[_maga, X_MAGA, Episodios.M], [_cliente, X_CLIENTE, Episodios.C]]:
+	for a in [[_maga, _x_maga, Episodios.M], [_cliente, X_CLIENTE, Episodios.C]]:
 		var habla: bool = _quien == a[2]
 		a[0].mover(delta, _t + a[1] * 0.01, habla and _hablando(), Vector2(x + a[1] * PUNTO, y))
 		a[0].modulate = a[0].modulate.lerp(Color.WHITE if habla else APAGADO, minf(1.0, delta * 8.0))
@@ -203,8 +212,13 @@ func _mover(delta: float) -> void:
 
 func _salir() -> void:
 	if not _acabada and terminado:
-		AlbumManager.ver_episodio(skin, decision)
+		_apuntar()
 	super()
+
+
+## Se ha leído entero.
+func _apuntar() -> void:
+	AlbumManager.ver_episodio(skin, decision)
 
 
 func _exit_tree() -> void:

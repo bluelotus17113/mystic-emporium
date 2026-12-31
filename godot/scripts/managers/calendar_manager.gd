@@ -6,6 +6,8 @@ signal day_changed(day: int, season_id: int)
 signal phase_changed(phase: int)  ## NIGHT / DAWN / DAY / DUSK
 signal season_changed(season_id: int)
 
+var a_oscuras: bool = false   ## una batalla de noche, sea la hora que sea: enciende los faroles
+
 enum Phase { DAWN, DAY, DUSK, NIGHT }
 enum Season { SPRING, SUMMER, AUTUMN, WINTER }
 
@@ -139,6 +141,8 @@ func is_night() -> bool:
 ## Oscuridad 0..1 según la hora real: 0 = mediodía, 1 = noche cerrada.
 ## Fuente única para faroles, grillos, luciérnagas y ventanas.
 func get_darkness() -> float:
+	if a_oscuras:
+		return 1.0
 	var t: float = time_of_day
 	if t < 0.24:
 		return 1.0

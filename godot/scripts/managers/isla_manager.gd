@@ -100,6 +100,11 @@ const LUGARES: Array = [
 		"texto": "Nadie la alimenta y nadie la apaga. Junto al yunque, unos guantes pequeños y el dibujo de una jaula para ascuas."},
 	{"id": &"faro", "nombre": "El faro de la otra orilla", "bioma": &"meadow", "celda": Vector2(128, 143), "monedas": 600, "trae": 0, "receta": &"craft_lacre_ascua",
 		"texto": "Su luz no avisa de las rocas: contesta a otra, muy lejos, que parpadea cada noche. En el escritorio hay cartas lacradas, listas para salir."},
+	# La historia de los ogros (ver Ogros): `tras`, los capítulos que hacen falta para que esté.
+	{"id": &"huellas", "nombre": "Las huellas", "bioma": &"snow", "celda": Vector2(18, 6), "monedas": 200, "trae": 3, "receta": &"",
+		"texto": "Desde aquí se ve el tejado del emporio. Alguien ha dejado una piedra plana para sentarse, y otra más pequeña al lado."},
+	{"id": &"tiendas", "nombre": "El campamento de los ogros", "bioma": &"snow", "celda": Vector2(-22, -16), "monedas": 350, "trae": 5, "receta": &"", "tras": 1,
+		"texto": "La olla siempre está al fuego y siempre sobra un plato. Le han puesto un cartel: «Para la de la tienda». Lleva canela."},
 ]
 
 var hallados: Array[StringName] = []
@@ -127,6 +132,11 @@ func lugar(id: StringName) -> Dictionary:
 		if l.id == id:
 			return l
 	return {}
+
+
+## Los que existen ya: alguno espera a que avance su historia.
+func lugares_abiertos() -> Array:
+	return LUGARES.filter(func(l): return SiegeManager.capitulo >= int(l.get("tras", 0)))
 
 
 ## Lo que se trae de ese bioma; null en la pradera, que no tiene nada propio.
@@ -240,7 +250,7 @@ func _cobrar(h: Dictionary) -> void:
 ## Pone en el mapa los lugares que ya han salido de la niebla. Un solo aviso aunque
 ## salgan varios: a quien ya había explorado le aparecen todos de golpe.
 func apuntar_lugares() -> void:
-	var nuevos: Array = LUGARES.filter(func(l): return l.id not in lugares and Niebla.visto(Hallazgos.sitio(l)))
+	var nuevos: Array = lugares_abiertos().filter(func(l): return l.id not in lugares and Niebla.visto(Hallazgos.sitio(l)))
 	if nuevos.is_empty():
 		return
 	for l in nuevos:

@@ -854,6 +854,14 @@ func _find_buildable_by_id(id: StringName) -> BuildableData:
 	return null
 
 
+## Lo que sobrevive a un prestigio: lo de serie y lo regalado, que su historia ya no se
+## repite. Lo que abre un estudio o el tamaño del patio se vuelve a ganar.
+func lo_que_queda() -> Array:
+	return _unlocked_buildables.filter(func(b):
+		return b != null and b.min_natural_level == 0 \
+				and not ResearchManager._all_research.any(func(r): return r.buildable_to_unlock == b))
+
+
 func reset_for_prestige() -> void:
 	# Despawn cada building colocado y limpia el grid.
 	for grid_pos in _grid_buildable_lookup.keys():
@@ -865,9 +873,11 @@ func reset_for_prestige() -> void:
 	_grid_rotation_lookup.clear()
 	GridManager._occupied.clear()
 	patio_sembrado = 0   # al volver a entrar, el patio renace
-	# Volver a sólo los buildables default desbloqueados.
+	var regalos: Array = lo_que_queda()
 	_unlocked_buildables.clear()
 	unlock_default_buildables(_catalog)
+	for b in regalos:
+		unlock_buildable(b, true)
 	exit_build_mode()
 	exit_demolish_mode()
 

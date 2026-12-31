@@ -106,13 +106,13 @@ func _montar() -> void:
 	_cuerpo.add_child(g)
 	for h in IslaManager.HALLAZGOS:
 		g.add_child(_hallazgo(h))
-	_cuerpo.add_child(_rotulo("Lugares: %d de %d" % [IslaManager.lugares.size(), IslaManager.LUGARES.size()]))
+	_cuerpo.add_child(_rotulo("Lugares: %d de %d" % [IslaManager.lugares.size(), IslaManager.lugares_abiertos().size()]))
 	var gl := GridContainer.new()
 	gl.columns = 4
 	gl.add_theme_constant_override(&"h_separation", 8)
 	gl.add_theme_constant_override(&"v_separation", 8)
 	_cuerpo.add_child(gl)
-	for l in IslaManager.LUGARES:
+	for l in IslaManager.lugares_abiertos():
 		gl.add_child(_lugar(l))
 	if not IslaManager.cuaderno.is_empty():
 		_cuerpo.add_child(_rotulo("Cuaderno de viaje"))
