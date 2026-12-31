@@ -8,7 +8,8 @@ const CADA: int = 90   ## fotogramas de física que vale una cuenta (segundo y m
 
 static var _hasta: int = -1
 static var _traer: Dictionary = {}      ## ResourceType -> {falta, pedidos, para}
-static var _fabricar: Dictionary = {}   ## id de cada ítem intermedio que falta
+static var _fabricar: Dictionary = {}   ## id de cada ítem intermedio que falta -> para quién
+static var _pedidos: Dictionary = {}    ## id de cada ítem que espera un cliente -> quién
 static var _quedan: Dictionary = {}
 static var _recurso: Dictionary = {}    ## id -> ResourceType, solo durante la cuenta
 static var _receta: Dictionary = {}
@@ -25,6 +26,12 @@ static func hay_que_fabricar(item: ItemData) -> bool:
 	return _fabricar.has(item.id)
 
 
+## El cliente que espera este objeto o algo que se hace con él; "" si nadie.
+static func quien_espera(item: ItemData) -> String:
+	_contar()
+	return _pedidos.get(item.id, _fabricar.get(item.id, "")) if item != null else ""
+
+
 static func olvidar() -> void:
 	_hasta = -1
 
@@ -36,6 +43,7 @@ static func _contar() -> void:
 	_hasta = ahora + CADA
 	_traer = {}
 	_fabricar = {}
+	_pedidos = {}
 	_quedan = {}
 	_recurso = {}
 	_receta = {}
@@ -82,7 +90,9 @@ static func _pedir(item: ItemData, qty: int, para: String, pedido: bool, prof: i
 	if estaciones.is_empty():
 		return
 	if pedido and prof > 0:
-		_fabricar[item.id] = true
+		_fabricar[item.id] = para
+	elif pedido:
+		_pedidos.get_or_add(item.id, para)
 	var veces: int = ceili(float(qty) / r.output_quantity)
 	for e in estaciones:
 		if e is Workstation:

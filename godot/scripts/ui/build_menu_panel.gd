@@ -48,7 +48,7 @@ const ICON_BY_ID: Dictionary = {
 	&"build_biblioteca": "res://art/sprites/environment/bookshelf.png",
 	&"build_cofre": "res://art/sprites/environment/chest.png",
 	&"build_escritorio_escriba": "res://art/sprites/environment/desk.png",
-	&"build_mesa_encantamiento": "res://art/sprites/environment/spellbook.png",
+	&"build_mesa_encantamiento": "res://art/sprites/environment/enchanting.png",
 	&"build_generador_cristal": "res://art/sprites/environment/crystal_node.png",
 	&"build_generador_hierbas": "res://art/sprites/environment/herb_node.png",
 	&"build_generador_hierro": "res://art/sprites/environment/iron_node.png",

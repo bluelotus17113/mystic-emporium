@@ -90,6 +90,26 @@ class Pose:
         self.y = self.bob + self.resp - (3.6 if self.sienta else 0)
 
 
+# Dónde están las manos en cada fotograma de cada oficio (de perfil, z es hacia delante).
+OFICIO = {"cucharon": [(0, 8.6, 6.4), (0, 9.6, 8.0), (0, 8.8, 9.4), (0, 7.8, 7.8)],
+          "martillo": [(0, 11.0, 7.6), (0, 12.4, 7.8), (0, 9.6, 7.6), (0, 7.4, 6.6)],
+          "varita": [(0, 9.0, 7.6), (0, 11.0, 8.4), (0, 13.0, 8.0), (0, 11.0, 8.4)]}
+
+
+def herramienta(c, cual, m, f):
+    m = m + [2.2, 0, .6]
+    if cual == "cucharon":                          # un palo largo que entra en el caldero
+        c.tubo(m + [0, 4.4, -2.0], m + [0, -4.0, 3.4], .95, .95, "cuero", "objeto", n=14)
+        c.eli(m + [0, 4.6, -2.0], (1.5, 1.3, 1.5), "oro", "objeto")
+    elif cual == "martillo":
+        d = np.array(((0, 5.2, 2.4), (0, 5.6, 1.4), (0, 3.0, 4.0), (0, .2, 4.8))[f])
+        c.tubo(m, m + d, .95, .95, "cuero", "objeto", n=12)
+        c.eli(m + d, (1.9, 2.0, 2.4) if f < 2 else (1.9, 2.6, 1.9), "acero", "objeto")
+    else:
+        c.tubo(m, m + [0, 3.2, 3.4], .85, .7, "cuero", "objeto", n=10)
+        c.eli(m + [0, 3.8, 4.0], (1.5 + .5 * (f % 2),) * 3, "oro", "objeto")
+
+
 def humanoide(c, F, p):
     """Cuerpo entero a partir de la ficha F. Devuelve el centro de la cabeza."""
     g = F.get
@@ -117,6 +137,8 @@ def humanoide(c, F, p):
                 mano = np.array([s * 4.0, 5.8 + y, 5.0])
             elif g("compania") == "taza":
                 mano = np.array([s * 1.9, 5.6 + y + 1.7 * p.f, 5.0])
+        if g("oficio") and (s == 1 or g("oficio") != "martillo"):
+            mano = np.array([s * 1.5, 0, 0]) + OFICIO[g("oficio")][p.f] + [0, y, 0]
         c.tubo(hom, mano, 1.5, 1.35, g("manga", piel), f"brazo{s}")
         c.eli(mano, (1.55, 1.5, 1.55), g("guante", piel), f"brazo{s}")
         if s == g("lado_obj", 1):
@@ -181,6 +203,8 @@ def humanoide(c, F, p):
             alto = 6.0 + y + 1.7 * p.f
             c.eli((0, alto, 6.6), (2.0, 1.7, 1.8), "turquesa", "taza")
             c.eli((0, alto + 1.3, 6.6), (1.6, .5, 1.4), "blanco", "taza")
+    if g("oficio"):
+        herramienta(c, g("oficio"), np.array(OFICIO[g("oficio")][p.f]) + [0, y, 0], p.f)
     if g("objeto") and not p.sienta:
         objeto(c, g("objeto"), mano_obj, g("lado_obj", 1), perfil)
 
@@ -661,6 +685,11 @@ def sentado(F):
 def compania(F):
     """Sentada de frente: leyendo (2 fotogramas) y con el té (2)."""
     return np.hstack([doble(pintar({**F, "compania": q, "ojo_alto": 2 if q == "libro" else 3, "brillo": None if q == "libro" else "f5ffe8"}, "sit", f, FRENTE)) for q in ("libro", "taza") for f in (0, 1)])
+
+
+def oficio(F):
+    """De perfil: removiendo, martillando y con la varita (4 fotogramas cada uno)."""
+    return np.hstack([doble(pintar({**F, "oficio": q}, "idle", f, PERFIL)) for q in OFICIO for f in range(4)])
 
 
 def doble(a):

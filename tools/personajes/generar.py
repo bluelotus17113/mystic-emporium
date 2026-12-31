@@ -44,6 +44,7 @@ def tarea(t):
         out = {nombre: hoja}
         if tipo == "maga":
             out[f"{nombre}_sit"] = motor.compania(F)
+            out[f"{nombre}_oficio"] = motor.oficio(F)
         if nombre == "golem_anim":
             out["golem"] = hoja[:64, :64]
     else:

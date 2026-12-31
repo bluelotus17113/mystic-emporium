@@ -83,7 +83,15 @@ func _build_auto_button() -> void:
 
 
 func _on_workstation_clicked(station: Workstation) -> void:
+	# La de antes sigue fabricando: que no mueva la barra de esta.
+	if is_instance_valid(active_station) and active_station != station and active_station.craft_started.is_connected(_on_craft_started):
+		active_station.craft_started.disconnect(_on_craft_started)
+		active_station.craft_progress.disconnect(_on_craft_progress)
+		active_station.craft_completed.disconnect(_on_craft_completed)
+		active_station.queue_changed.disconnect(_on_queue_changed)
+		active_station.upgraded.disconnect(_on_upgraded)
 	active_station = station
+	_grupos = []
 	_rebuild()
 	_ver_mesa(false)
 	_toque.mirar(station)
@@ -104,7 +112,7 @@ func _on_workstation_clicked(station: Workstation) -> void:
 func _refresh_craft_progress() -> void:
 	# Si la estación activa está crafteando, mostrar barra con su estado actual.
 	if active_station != null and active_station._is_crafting and active_station._current_recipe != null:
-		var total: float = active_station._current_recipe.crafting_time * active_station.crafting_time_multiplier
+		var total: float = active_station._total_craft_time()
 		var pct: float = clamp(active_station._craft_timer / max(0.001, total), 0.0, 1.0)
 		craft_label.text = "⚗ Crafteando %s… %d%%%s" % [active_station._current_recipe.display_name, int(pct * 100), _queue_suffix()]
 		craft_bar.value = pct
@@ -188,10 +196,42 @@ func _populate_recipes() -> void:
 		empty.modulate = Color(0.7, 0.7, 0.7, 1)
 		recipe_list.add_child(empty)
 		return
-	# Primero lo que se puede hacer ya.
-	recipes.sort_custom(func(a, b): return int(_can_afford(a)) > int(_can_afford(b)))
-	for recipe in recipes:
-		recipe_list.add_child(_build_recipe_row(recipe))
+	_ordenar(recipes)
+	for g in _grupos:
+		if g[1].is_empty():
+			continue
+		var rotulo := Label.new()
+		UIPalette.fuente(rotulo)
+		rotulo.text = g[0]
+		rotulo.add_theme_color_override(&"font_color", g[2])
+		recipe_list.add_child(rotulo)
+		for recipe in g[1]:
+			recipe_list.add_child(_build_recipe_row(recipe))
+
+
+## Lo que esperan los clientes, lo que se puede hacer y lo demás: [rótulo, recetas, color].
+var _grupos: Array = []
+
+
+func _ordenar(recipes: Array[RecipeData]) -> void:
+	# Con el ratón en la lista nada cambia de sitio: se iba la receta de debajo del dedo.
+	var cuantas: int = _grupos.reduce(func(n, g): return n + g[1].size(), 0)
+	if cuantas == recipes.size() and is_visible_in_tree() \
+			and (recipe_list.get_parent().get_parent() as Control).get_global_rect().has_point(get_global_mouse_position()):
+		return
+	Demanda.olvidar()
+	_grupos = [["Para tus clientes", [], UIPalette.GOLD], ["Puedes hacerlas", [], UIPalette.OK], ["Les falta algo", [], UIPalette.TEXT_DIM]]
+	for r in recipes:
+		_grupos[0 if Demanda.quien_espera(r.output_item) != "" else (1 if _can_afford(r) else 2)][1].append(r)
+	_grupos[0][1] = _grupos[0][1].filter(_can_afford) + _grupos[0][1].filter(func(r): return not _can_afford(r))
+
+
+## Cuántas seguidas se pueden encargar, de cinco en cinco.
+func _tanda(recipe: RecipeData) -> int:
+	var n: int = mini(5, Workstation.MAX_QUEUE + 1 - active_station.carga())
+	for pair in recipe.get_ingredient_pairs():
+		n = mini(n, InventoryManager.get_item_count(pair.item) / pair.qty)
+	return n
 
 
 func _build_recipe_row(recipe: RecipeData) -> Control:
@@ -246,6 +286,22 @@ func _build_recipe_row(recipe: RecipeData) -> Control:
 		l.add_theme_color_override(&"font_color", UIPalette.OK if hay >= pair.qty else UIPalette.WARN)
 		piezas.add_child(l)
 
+	var quien: String = Demanda.quien_espera(recipe.output_item)
+	if quien != "":
+		var para := MesaMezcla._texto_corto("Para %s" % quien)
+		para.add_theme_color_override(&"font_color", UIPalette.GOLD)
+		info.add_child(para)
+
+	var varias: int = _tanda(recipe)
+	if varias > 1:
+		var b := Button.new()
+		b.text = "×%d" % varias
+		b.custom_minimum_size = Vector2(56, 40)
+		b.focus_mode = Control.FOCUS_NONE
+		b.tooltip_text = "Fabricar %d seguidas" % varias
+		b.pressed.connect(_on_craft_pressed.bind(recipe, varias))
+		row.add_child(b)
+
 	var craft_button := Button.new()
 	craft_button.text = "🔨"
 	craft_button.custom_minimum_size = Vector2(56, 40)
@@ -261,9 +317,12 @@ func _can_afford(recipe: RecipeData) -> bool:
 	return InventoryManager.has_items(recipe.get_ingredient_pairs())
 
 
-func _on_craft_pressed(recipe: RecipeData) -> void:
+func _on_craft_pressed(recipe: RecipeData, veces: int = 1) -> void:
 	if active_station == null:
 		return
+	for i in veces - 1:
+		if not active_station.start_craft(recipe):
+			break
 	if not active_station.start_craft(recipe):
 		if active_station.get_queue_size() >= Workstation.MAX_QUEUE:
 			status_label.text = "Cola llena (%d)." % Workstation.MAX_QUEUE

@@ -189,3 +189,114 @@ def observatorio(f=0):
     for i, (x, y) in enumerate(((-3, 43), (19, 25), (4, 46))):        # estrellas que parpadean
         o.D(x, y, 0, [".w.", "www", ".w."] if (f + i * 2) % 6 < 2 else ["w"], w="fbe8a8")
     return o
+
+
+# ── lo que gana cada estación al mejorar: g = 1 (nivel 3) o 2 (nivel 5) ──────────
+
+def corona(o, r, y, n=6, f=0, z=1.0):
+    """Cristales que dan vueltas despacio alrededor."""
+    for i in range(n):
+        a = i * 2 * pi / n + f * 2 * pi / n / 6
+        o.E(r * cos(a), y + 1.2 * sin(f * pi / 3 + i * 2), z * r * sin(a), 1.7, 3, 1.7, "amatista" if i % 2 else "cristal")
+
+
+def tarima(o, r, z=0, mat="oro"):
+    o.C(0, -3.4, z, r, 3.4, "piedra", tex="ladrillo").T(0, -.4, z, r - .6, .9, mat)
+
+
+def caldero_mejor(g, f=0):
+    o = caldero(f)
+    o.T(0, 20.6, 0, 13.6, 2.3, "oro")
+    o.T(0, 9, 0, 14.2, .9, "oro")
+    if g == 1:
+        for i in range(8):                                            # leña y brasas debajo
+            a = i * pi / 4
+            o.L((12 * cos(a), .6, 12 * sin(a)), (4 * cos(a), 2.6, 4 * sin(a)), 1.5, "madera")
+        llama(o, -5, 1, 9, .8, f); llama(o, 5, 1, 9, .8, f + 2)
+        return o
+    tarima(o, 21)
+    for i in range(3):
+        llama(o, -8 + 8 * i, 0, 13 - 2 * (i != 1), .9, f + i * 2)
+    for k in (-1, 1):                                                 # dos columnillas con cristal
+        o.C(k * 19, 0, -5, 2.2, 21, "oro", r2=1.6); o.E(k * 19, 24 + sin(f * pi / 3 + k), -5, 2.6, 4, 2.6, "cristal")
+    return o
+
+
+def forja_mejor(g, f=0):
+    o = forja(f)
+    if g == 2:
+        o.B(0, 29.4, 0, 40.6, 3.4, 24.4, "violeta"); o.B(0, 51.4, -3, 20.6, 3, 14.4, "violeta")
+    for y, z, w in ((29, 12, 41.6), (32.2, 12, 41.6), (51, 4, 21.6), (54, 4, 21.6)):   # molduras
+        o.B(0, y, z, w, 1.3, 1.4, "oro")
+    for k in (-1, 1):                                                 # estandartes
+        o.B(k * 16, 11, 9.6, 5.6, 15, .8, "violeta" if g == 2 else "rojo"); o.B(k * 16, 25.4, 9.8, 7, 1.4, 1.4, "oro")
+        o.D(k * 16, 18, 10.4, [".o.", "ooo", ".o."], o="f6c964")
+    if g == 2:                                                        # dos hogares arriba y un fuego azul de estrella
+        for k in (-1, 1):
+            o.B(k * 16, 32, -2, 6, 8, 9, "ladrillo", tex="ladrillo"); o.B(k * 16, 40, -2, 7.4, 1.8, 10.4, "oro")
+            llama(o, k * 16, 41, 0, .75, f + k)
+        o.C(0, 36, 5, 4.4, 2, "oro", eje="z"); o.E(0, 36.4, 6.4, 3, mat="cristal")
+        o.D(0, 13, 13, [".c.", "cwc", ".c."] if f % 2 else ["..c..", ".cwc.", "cwwwc", ".cwc.", "..c.."], c="8cd6ff", w="f5ffff")
+    return o
+
+
+def escritorio_mejor(g, f=0):
+    o = escritorio()
+    o.B(0, 17.4, 0, 33, 1, 17, "oro"); o.B(-2, 18.4, 2, 13, .8, 9, "crema", ry=-6)
+    o.D(-2, 19.4, 2, ["kkk.kkk", ".......", "kkkk.k.", ".......", "kk.kkk."], k="8f6a5c")
+    o.B(0, 18, -8, 32, 10 + 4 * g, 4, "oscura", tex="tv"); o.B(0, 20, -6, 28, 6 + 4 * g, 3, "negro")
+    libros(o, -13.6, 13.6, 20, -5.4, 8, s=5, d=3)
+    if g == 2:
+        o.B(0, 32, -8, 34, 2, 6, "oro")
+        for k in (-1, 1):
+            o.C(k * 13, 34, -8, 1.6, 4, "crema"); o.E(k * 13, 39.6, -8, 1.4, 2.4, 1.4, "fuego")
+        o.E(0, 37, -7, 3.4, mat="cristal"); o.C(0, 33.4, -7, 2.6, 1.6, "oro")
+    return o
+
+
+def encantar(g=0, f=0):
+    """La mesa de encantamiento: tapete, libro abierto y lo que va ganando."""
+    o = Obj()
+    o.C(0, -5, 0, 5, 14, "madera", r2=3); o.C(0, -5, 0, 8, 2.4, "madera")
+    o.C(0, 7.4, 0, 12.6, 4.2, "violeta", r2=12); o.T(0, 7.8, 0, 12.4, .8, "oro" if g else "azul")
+    for k in (-1, 1):
+        o.B(k * 3.6, 12, 1, 7, 1.6, 9, "crema", rz=k * 12)
+    o.D(0, 14.6, 1.4, ["kkk.kkk", ".......", "kk...kk"], k="7440a8")
+    o.D(0, 22, 0, [".a.", "aba", ".a."], a="c89bff", b="f5ecff")
+    if g:
+        for k in (-1, 1):
+            o.C(k * 9.6, 11.4, -4, 1.5, 6 + g, "crema"); o.E(k * 9.6, 20 + g, -4, 1.4, 2.4, 1.4, "fuego")
+    if g == 2:
+        o.C(0, -8, 0, 13, 3, "piedra", tex="ladrillo").T(0, -5.4, 0, 12.6, .9, "oro")
+        o.T(0, 25, 0, 9, .8, "oro", rx=16); corona(o, 12.5, 27, 4, f)
+    return o
+
+
+def circulo_mejor(g, f=0):
+    o = circulo(f)
+    o.T(0, 4.6, 0, 20.4, 1.1, "oro")
+    if g == 1:
+        for i in range(0, 6, 2):
+            a = i * pi / 3; o.C(18.4 * cos(a), 4, 18.4 * sin(a), 2.8, 15, "amatista", r2=.5)
+        return o
+    tarima(o, 25)
+    for i in range(4):                                                # cuatro obeliscos
+        a = i * pi / 2 + pi / 4; x, z = 22 * cos(a), 22 * sin(a)
+        o.B(x, 0, z, 4.4, 19, 4.4, "piedra", ry=45); o.B(x, 19, z, 5.6, 1.6, 5.6, "oro", ry=45)
+        o.E(x, 24 + sin(f * pi / 3 + i), z, 2, 3.2, 2, "cristal")
+    return o
+
+
+def observatorio_mejor(g, f=0):
+    o = observatorio(f)
+    o.T(0, 3.6, 0, 19.6, 1.2, "oro"); o.T(0, 5.8, 0, 9, .7, "turquesa")
+    p = lambda k: (-13 + 27 * k, 15 + 24 * k, 7 - 10 * k)
+    o.L(p(.44), p(.5), 5, "violeta").L(p(.8), p(.86), 6.6, "oro")
+    if g == 2:
+        tarima(o, 24)
+        o.T(0, 27, 0, 23, .9, "oro", rx=20, rz=12)                    # planetas en su órbita
+        for i, (r, m) in enumerate(((3.4, "fuego"), (2.6, "turquesa"), (3, "rosa"))):
+            a = i * 2.1 + f * pi / 18
+            v = Obj._loc((0, 0, 0), rx=20, rz=12)(np.eye(3)).T @ np.array([23 * cos(a), 0, 23 * sin(a)])
+            o.E(v[0], 27 + v[1], v[2], r, mat=m)
+    return o

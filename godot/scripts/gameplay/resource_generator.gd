@@ -28,7 +28,7 @@ const MAX_LEVEL: int = 5
 var _current_node: ResourceNode = null
 var _timer: float = 0.0
 var _waiting: bool = true
-var _hover_label: Label = null
+var _encima: bool = false
 var _ready_marker: Sprite2D = null
 var _marker_t: float = 0.0
 
@@ -54,7 +54,6 @@ func _ready() -> void:
 		clicked.connect(ficha.on_generator_clicked)
 	ZoneExpansionManager.natural_level_changed.connect(_on_natural_level_changed)
 	_apply_gating(ZoneExpansionManager.natural_level)
-	_build_hover_label()
 	_build_ready_marker()
 	# La parcela controla su frame manualmente (crecimiento sincronizado al
 	# cooldown), no en loop libre. Empezamos en tierra vacía (frame 0).
@@ -63,20 +62,6 @@ func _ready() -> void:
 		_anim.frame = 0
 	# Defer initial spawn so parent finishes mounting its children first.
 	call_deferred("_try_generate")
-
-
-func _build_hover_label() -> void:
-	_hover_label = Label.new()
-	_hover_label.position = Vector2(-60, -70)
-	_hover_label.custom_minimum_size = Vector2(120, 0)
-	_hover_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hover_label.add_theme_font_size_override(&"font_size", 17)
-	_hover_label.add_theme_color_override(&"font_color", Color(1, 0.95, 0.7, 1))
-	_hover_label.add_theme_color_override(&"font_outline_color", Color(0, 0, 0, 0.85))
-	_hover_label.add_theme_constant_override(&"outline_size", 4)
-	_hover_label.visible = false
-	_hover_label.z_index = 100
-	add_child(_hover_label)
 
 
 func _build_ready_marker() -> void:
@@ -102,34 +87,30 @@ func _update_ready_marker(delta: float) -> void:
 
 
 func _on_hover_enter() -> void:
-	if _hover_label != null:
-		_hover_label.visible = true
-		_refresh_hover_text()
+	_encima = true
+	_refresh_hover()
 	Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND)
 	if _anim != null:
 		_anim.self_modulate = Color(1.18, 1.18, 1.18)
 
 
 func _on_hover_exit() -> void:
-	if _hover_label != null:
-		_hover_label.visible = false
+	_encima = false
+	Cartel.quitar(self)
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 	if _anim != null:
 		_anim.self_modulate = Color.WHITE
 
 
-func _refresh_hover_text() -> void:
-	if _hover_label == null or not _hover_label.visible:
-		return
-	var name_txt: String = item_data.display_name if item_data != null else "Recurso"
-	var lines: Array[String] = []
-	lines.append("%s · Nv %d" % [name_txt, current_level])
+func _refresh_hover() -> void:
+	var que: Dictionary = {"titulo": "%s · Nv %d" % [item_data.display_name if item_data != null else "Recurso", current_level]}
 	if _current_node != null and is_instance_valid(_current_node) and _current_node.is_available():
-		lines.append("✓ Clic para recoger")
+		que.detalle = "Clic para recoger %d" % yield_per_node
+		que.color = UIPalette.OK
 	else:
-		var remaining: float = max(0.0, get_effective_cooldown() - _timer)
-		lines.append("⏱ %.1fs" % remaining)
-	lines.append("📦 %d/cosecha" % yield_per_node)
+		var total: float = get_effective_cooldown()
+		que.detalle = "Creciendo"
+		que.barra = clampf(_timer / maxf(total, 0.01), 0.0, 1.0)
 	# Ayudante que recolecta este recurso + cuántos hay contratados ahora mismo.
 	var wt: int = GameEnums.worker_for_resource(resource_type)
 	if wt >= 0:
@@ -137,11 +118,10 @@ func _refresh_hover_text() -> void:
 		for w in get_tree().get_nodes_in_group("workers"):
 			if is_instance_valid(w) and "worker_type" in w and int(w.worker_type) == wt:
 				hired += 1
-		var who: String = GameEnums.worker_label(wt)
-		lines.append("%s ×%d" % [who, hired] if hired > 0 else "%s (ninguno)" % who)
+		que.nota = "%s: %s" % [GameEnums.worker_label(wt), str(hired) if hired > 0 else "ninguno"]
 	if current_level < MAX_LEVEL:
-		lines.append("⬆ %d⚜" % upgrade_cost)
-	_hover_label.text = "\n".join(lines)
+		que.nota = que.get("nota", "") + ("\n" if que.has("nota") else "") + "Mejorar: %s monedas" % NumFormat.short(upgrade_cost)
+	Cartel.poner(self, 40.0, que)
 
 
 func _on_natural_level_changed(new_level: int) -> void:
@@ -180,7 +160,8 @@ func cosechar() -> bool:
 			or min_natural_level > ZoneExpansionManager.natural_level:
 		return false
 	_current_node.collect()
-	_refresh_hover_text()
+	if _encima:
+		_refresh_hover()
 	return true
 
 
@@ -212,8 +193,8 @@ func try_upgrade() -> bool:
 
 
 func _process(delta: float) -> void:
-	if _hover_label != null and _hover_label.visible:
-		_refresh_hover_text()
+	if _encima:
+		_refresh_hover()
 	_update_growth_visual()
 	_update_ready_marker(delta)
 	if _current_node != null and _current_node.is_available():

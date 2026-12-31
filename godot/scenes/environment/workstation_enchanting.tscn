@@ -1,7 +1,7 @@
 [gd_scene load_steps=4 format=3 uid="uid://b5j8r7n9m1a18"]
 
 [ext_resource type="Script" path="res://scripts/gameplay/workstation.gd" id="1_ws"]
-[ext_resource type="Texture2D" path="res://art/sprites/environment/spellbook.png" id="2_tex"]
+[ext_resource type="Texture2D" path="res://art/sprites/environment/enchanting.png" id="2_tex"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_1"]
 size = Vector2(36, 36)

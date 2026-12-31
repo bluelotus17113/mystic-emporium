@@ -73,6 +73,7 @@ func empezar() -> void:
 	gesto = Gestos.para(_estacion.station_type)
 	gesto.nota.connect(_al_anotar)
 	_estacion.en_toque = true
+	get_tree().call_group("protagonist", "acudir", _estacion)
 	_ayuda.text = gesto.ayuda
 	_ver_gesto(true)
 

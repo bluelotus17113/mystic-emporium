@@ -30,7 +30,7 @@ RAIZ = AQUI.parents[1]
 MED = json.loads((AQUI / "medidas.json").read_text())
 
 SUELTOS = {"cauldron": est.caldero, "forge": est.forja, "desk": est.escritorio, "bookshelf": est.estanteria,
-           "chest": est.cofre, "spellbook": est.grimorio, "summoning": est.circulo, "observatory": est.observatorio}
+           "chest": est.cofre, "spellbook": est.grimorio, "enchanting": est.encantar, "summoning": est.circulo, "observatory": est.observatorio}
 SUELTOS |= {f"customer_chair_{d}": (lambda d=d: est.silla(d)) for d in ("down", "up", "left", "right")}
 SUELTOS |= {f"decoration_{n}": f for n, f in DECO.items()}
 SUELTOS |= {f"{n}_node": f for n, f in NODOS.items()}
@@ -69,7 +69,20 @@ OTROS = {n: v[1] for n, v in PATIO.items()} | {"bird_fly": "environment", "butte
 OTROS |= {f"decoration_{n}": "environment" for n in PLANOS} | {f"items/{n}": "items" for n in ICONOS}
 
 
+# Aspecto de nivel 3 y de nivel 5: misma escala y 32 px más de lienzo (16 por lado).
+MEJORES = {"cauldron_anim": est.caldero_mejor, "forge_anim": est.forja_mejor, "desk": est.escritorio_mejor,
+           "enchanting": est.encantar, "summoning_anim": est.circulo_mejor, "observatory_anim": est.observatorio_mejor}
+
+
+def mejorada(n, g):
+    w, h, base, ancho, alto = MED[n]
+    o = (TIRAS.get(n) or SUELTOS[n])(); o.pinta(w, h, base, ancho=ancho, alto=alto)
+    return np.hstack([MEJORES[n](g, f).pinta(w + 32, h + 32, base + 16 + 3 * (g == 2 and n not in ("desk", "forge_anim")), s=o.escala) for f in range(6 if n in TIRAS else 1)])
+
+
 def uno(n):
+    if n[:-2] in MEJORES:
+        return n, mejorada(n[:-2], int(n[-1]))
     if n.startswith("items/"):
         return n, icono(ICONOS[n[6:]])
     if n[11:] in PLANOS and n in OTROS:
@@ -102,7 +115,7 @@ def main():
     p.add_argument("--salida", type=pathlib.Path, default=RAIZ / "godot/art/sprites", help="carpeta sprites")
     p.add_argument("nombres", nargs="*")
     o = p.parse_args()
-    todos = [*SUELTOS, *TIRAS, *(f"plot_{n}_anim" for n in PARCELAS), *OTROS]
+    todos = [*SUELTOS, *TIRAS, *(f"{n}_{g}" for n in MEJORES for g in (1, 2)), *(f"plot_{n}_anim" for n in PARCELAS), *OTROS]
     for c in ("environment", "minish_objects", "items"):
         (o.salida / c).mkdir(parents=True, exist_ok=True)
     malos = []

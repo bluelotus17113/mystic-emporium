@@ -41,6 +41,7 @@ func _ready() -> void:
 		_economia()
 		_ritmo()
 		await _toque()
+		await _taller()
 		_encargos()
 		_ayudas()
 		await _criterio()
@@ -1055,6 +1056,67 @@ func _ritmo() -> void:
 
 
 ## El gesto entero: tres golpes en el centro dan perfecta, y el cliente la paga.
+## Las estaciones a la vista: aspecto por nivel, efecto, cartel, maga en faena y panel.
+func _taller() -> void:
+	var ests: Array = get_tree().get_nodes_in_group("workstations").filter(func(e):
+		return e is Workstation and e._fx != null and not e.get_filtered_recipes().is_empty())
+	var est: Workstation = ests[0]
+	var nivel: int = est.current_level
+	var vistos: Dictionary = {}
+	for n in [1, 3, 5]:
+		est.current_level = n
+		est._vestir()
+		vistos[est._sprite.sprite_frames if est._sprite is AnimatedSprite2D else est._sprite.texture] = true
+	_ok("cada nivel, su aspecto", vistos.size() == 3)
+	for hoja in ["cauldron_anim", "forge_anim", "desk", "enchanting", "summoning_anim", "observatory_anim"]:
+		for g in [1, 2]:
+			if not ResourceLoader.exists("res://art/sprites/environment/%s_%d.png" % [hoja, g]):
+				_ok("dibujo de mejora %s_%d" % [hoja, g], false)
+	est.current_level = nivel
+	est._vestir()
+	for o in WardrobeManager.OUTFITS:
+		if WardrobeManager.is_available(o) and not ResourceLoader.exists(WardrobeManager.sheet_path(o).replace(".png", "_oficio.png")):
+			_ok("la maga trabaja con %s" % o, false)
+	# Lo pedido, primero y con su nombre; de varias en varias, sin pagar de más.
+	var rec: RecipeData = est.get_filtered_recipes()[0]
+	for p in rec.get_ingredient_pairs():
+		InventoryManager.remove_item(p.item, InventoryManager.get_item_count(p.item))
+		InventoryManager.add_item(p.item, p.qty * 4)
+	est._queue.clear()
+	est._is_crafting = false
+	WorkstationManager.workstation_clicked.emit(est)
+	await get_tree().process_frame
+	var panel: Control = UIManager.get_panel(&"workstation")
+	_ok("deja encargar las que alcanzan", panel._tanda(rec) == 4, panel._tanda(rec))
+	panel._on_craft_pressed(rec, 4)
+	_ok("cuatro de una vez", est.carga() == 4 and InventoryManager.get_item_count(rec.get_ingredient_pairs()[0].item) == 0, est.carga())
+	var todas: int = panel._grupos.reduce(func(n, g): return n + g[1].size(), 0)
+	_ok("el panel no pierde recetas al agrupar", todas == est.get_filtered_recipes().size(), todas)
+	Demanda.olvidar()
+	Demanda._contar()
+	Demanda._pedidos[rec.output_item.id] = "Zoraida"
+	_ok("dice para quién es", Demanda.quien_espera(rec.output_item) == "Zoraida")
+	est._on_hover_enter()
+	_ok("el cartel es de la estación", Cartel.es_de(est))
+	est._on_hover_exit()
+	_ok("y se quita al salir", not Cartel.es_de(est))
+	# La maga acude al toque y suelta la herramienta al acabar.
+	var maga: ProtagonistAI = get_tree().get_first_node_in_group("protagonist")
+	var auto: bool = IdleAutomationManager.auto_orders
+	IdleAutomationManager.auto_orders = false
+	maga.state = ProtagonistAI.State.IDLE_HOME
+	est._craft_timer = -30.0
+	maga.acudir(est)
+	await get_tree().create_timer(3.0).timeout
+	_ok("la maga echa una mano", maga._manos and maga._anim_sprite.animation in [&"cucharon", &"martillo", &"varita"], maga._anim_sprite.animation)
+	est._queue.clear()
+	est._craft_timer = 1e6
+	await get_tree().create_timer(0.4).timeout
+	_ok("y vuelve al terminar", maga.state != ProtagonistAI.State.TRABAJANDO)
+	IdleAutomationManager.auto_orders = auto
+	UIManager.close_active()
+
+
 func _toque() -> void:
 	var est: Workstation = null
 	var rec: RecipeData = null

@@ -17,6 +17,14 @@ func _ready() -> void:
 	var area: Area2D = get_node_or_null("Area2D") as Area2D
 	if area != null:
 		area.input_event.connect(_on_area_input_event)
+		area.mouse_entered.connect(_al_entrar)
+		area.mouse_exited.connect(Cartel.quitar.bind(self))
+
+
+func _al_entrar() -> void:
+	var r: ResearchData = ResearchManager.get_active()
+	Cartel.poner(self, 50.0, {"titulo": "Biblioteca", "detalle": r.display_name if r != null else "Ningún estudio en marcha",
+		"color": UIPalette.TEXT if r != null else UIPalette.TEXT_DIM})
 
 
 func _exit_tree() -> void:

@@ -32,7 +32,7 @@ var tocado: bool = false      ## ya se dio el toque a esta tanda
 var en_toque: bool = false    ## alguien está con el gesto: el crafteo le espera
 var _tanda: int = 0           ## cuántos de la cola heredan la calidad
 const ESPERA_TOQUE: float = 8.0
-var _steam: GPUParticles2D = null
+var _fx: OficioFx = null
 ## Override por-estación del auto-craft. Cuando IdleAutomationManager itera
 ## stations, se salta las que tengan esto en false. El toggle global de
 ## auto_craft sigue funcionando; este es un filtro fino encima.
@@ -46,8 +46,7 @@ var _sprite: Node2D = null
 var _sprite_base_y: float = 0.0
 var _sprite_base_scale: Vector2 = Vector2.ONE
 
-
-var _hover_label: Label = null
+var _encima: bool = false   ## el ratón está sobre ella
 
 
 func _ready() -> void:
@@ -75,38 +74,56 @@ func _ready() -> void:
 		_sprite_base_y = _sprite.position.y
 		_sprite_base_scale = _sprite.scale
 		_bob_time = randf() * TAU  # offset así no se sincronizan todas
-	_build_hover_label()
 	_setup_positional_loop()
-	_setup_steam()
+	if station_type != GameEnums.StationType.COUNTER:
+		_fx = OficioFx.new(self)
+		add_child(_fx)
+	_vestir()
 
 
-## Vapor/humo suave que sube mientras la estación craftea.
-func _setup_steam() -> void:
-	if station_type == GameEnums.StationType.COUNTER:
+## Los dibujos de cada estación al nivel 3 y al 5 (tools/objetos/estaciones.py).
+static var _trajes: Dictionary = {}
+static var _altos: Dictionary = {}   ## lo que sube el dibujo desde su centro
+
+
+func _vestir() -> void:
+	var g: int = 2 if current_level >= MAX_LEVEL else (1 if current_level >= 3 else 0)
+	if _sprite == null or _fx == null:
 		return
-	_steam = GPUParticles2D.new()
-	_steam.texture = CharShadow._tex()
-	_steam.amount = 10
-	_steam.lifetime = 1.6
-	_steam.position = Vector2(0, -46)
-	_steam.emitting = false
-	_steam.z_index = 3
-	var mat := ParticleProcessMaterial.new()
-	mat.direction = Vector3(0, -1, 0)
-	mat.gravity = Vector3(0, -20, 0)
-	mat.spread = 22.0
-	mat.initial_velocity_min = 6.0
-	mat.initial_velocity_max = 14.0
-	mat.scale_min = 0.12
-	mat.scale_max = 0.24
-	var grad := Gradient.new()
-	grad.set_color(0, Color(0.95, 0.95, 1.0, 0.5))
-	grad.set_color(1, Color(0.9, 0.9, 1.0, 0.0))
-	var ramp := GradientTexture1D.new()
-	ramp.gradient = grad
-	mat.color_ramp = ramp
-	_steam.process_material = mat
-	add_child(_steam)
+	if not _sprite.has_meta(&"base"):
+		_sprite.set_meta(&"base", _sprite.sprite_frames if _sprite is AnimatedSprite2D else _sprite.texture)
+	var base: Resource = _sprite.get_meta(&"base")
+	var animada: bool = base is SpriteFrames
+	var hoja: Texture2D = base.get_frame_texture(&"idle", 0).atlas if animada else base
+	var clave := "%s_%d" % [hoja.resource_path.get_basename(), g]
+	var traje: Resource = base
+	if g > 0:
+		if not _trajes.has(clave):
+			var t: Texture2D = load(clave + ".png")
+			_trajes[clave] = _tira(base, t) if animada else t
+		traje = _trajes[clave]
+	if animada:
+		_sprite.sprite_frames = traje
+		_sprite.play(&"idle")
+	else:
+		_sprite.texture = traje
+	if not _altos.has(clave):
+		var img: Image = (traje.get_frame_texture(&"idle", 0) if animada else traje).get_image()
+		_altos[clave] = img.get_height() * 0.5 - img.get_used_rect().position.y
+	_fx.alto = _altos[clave] * _sprite_base_scale.y - _sprite_base_y
+
+
+static func _tira(base: SpriteFrames, hoja: Texture2D) -> SpriteFrames:
+	var sf := SpriteFrames.new()
+	sf.add_animation(&"idle")
+	sf.set_animation_speed(&"idle", base.get_animation_speed(&"idle"))
+	var n: int = base.get_frame_count(&"idle")
+	for i in n:
+		var a := AtlasTexture.new()
+		a.atlas = hoja
+		a.region = Rect2(i * hoja.get_width() / float(n), 0, hoja.get_width() / float(n), hoja.get_height())
+		sf.add_frame(&"idle", a)
+	return sf
 
 
 ## Sonido ambiental posicional: el caldero burbujea y la forja cruje
@@ -133,65 +150,52 @@ func _setup_positional_loop() -> void:
 	p.play()
 
 
-func _build_hover_label() -> void:
-	_hover_label = Label.new()
-	_hover_label.position = Vector2(-70, -80)
-	_hover_label.custom_minimum_size = Vector2(140, 0)
-	_hover_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hover_label.add_theme_font_size_override(&"font_size", 17)
-	_hover_label.add_theme_color_override(&"font_color", Color(1, 0.95, 0.7, 1))
-	_hover_label.add_theme_color_override(&"font_outline_color", Color(0, 0, 0, 0.85))
-	_hover_label.add_theme_constant_override(&"outline_size", 4)
-	_hover_label.visible = false
-	_hover_label.z_index = 100
-	add_child(_hover_label)
-
-
 func _on_hover_enter() -> void:
-	if _hover_label != null:
-		_hover_label.visible = true
-		_refresh_hover_text()
+	_encima = true
+	_refresh_hover()
 	Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND)
 	if _sprite != null:
 		_sprite.self_modulate = Color(1.18, 1.18, 1.18)
 
 
 func _on_hover_exit() -> void:
-	if _hover_label != null:
-		_hover_label.visible = false
+	_encima = false
+	Cartel.quitar(self)
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 	if _sprite != null:
 		_sprite.self_modulate = Color.WHITE
 
 
-func _refresh_hover_text() -> void:
-	if _hover_label == null or not _hover_label.visible:
+func _refresh_hover() -> void:
+	if _fx == null:
 		return
-	var lines: Array[String] = []
-	lines.append("%s · Nv %d" % [_station_display_name(), current_level])
+	var que: Dictionary = {"titulo": "%s · Nv %d" % [_station_display_name(), current_level]}
 	if _is_crafting and _current_recipe != null:
 		var total: float = _total_craft_time()
-		var remaining: float = max(0.0, total - _craft_timer)
-		lines.append("⚗ %s" % _current_recipe.display_name)
-		lines.append("⏱ %.1fs" % remaining)
+		que.icono = _current_recipe.output_item.icon if _current_recipe.output_item != null else null
+		que.detalle = _current_recipe.display_name + (" · y %d más" % _queue.size() if not _queue.is_empty() else "")
+		que.barra = clampf(_craft_timer / maxf(total, 0.01), 0.0, 1.0)
 	elif _has_craftable_recipe():
-		lines.append("✓ Receta disponible")
+		que.detalle = "Lista para trabajar"
+		que.color = UIPalette.OK
 	else:
-		lines.append("— sin recetas")
+		que.detalle = "Faltan ingredientes"
+		que.color = UIPalette.TEXT_DIM
 	if current_level < MAX_LEVEL:
-		lines.append("⬆ %d⚜" % upgrade_cost)
-	_hover_label.text = "\n".join(lines)
+		que.nota = "Mejorar: %s monedas" % NumFormat.short(upgrade_cost)
+		que.color_nota = UIPalette.GOLD if InventoryManager.arcane_coins >= upgrade_cost else UIPalette.TEXT_DIM
+	Cartel.poner(self, _fx.alto, que)
 
 
 func _station_display_name() -> String:
 	match station_type:
-		GameEnums.StationType.CAULDRON: return "⚗ Caldero"
-		GameEnums.StationType.MYSTIC_FORGE: return "🔨 Forja"
-		GameEnums.StationType.ENCHANTING_TABLE: return "✨ Encantamiento"
-		GameEnums.StationType.SCRIBE_DESK: return "📜 Escritorio"
-		GameEnums.StationType.SUMMONING_CIRCLE: return "🔮 Invocación"
-		GameEnums.StationType.ARCANE_LIBRARY: return "📚 Biblioteca"
-		GameEnums.StationType.ASTRO_OBSERVATORY: return "🔭 Observatorio"
+		GameEnums.StationType.CAULDRON: return "Caldero"
+		GameEnums.StationType.MYSTIC_FORGE: return "Forja"
+		GameEnums.StationType.ENCHANTING_TABLE: return "Encantamiento"
+		GameEnums.StationType.SCRIBE_DESK: return "Escritorio"
+		GameEnums.StationType.SUMMONING_CIRCLE: return "Invocación"
+		GameEnums.StationType.ARCANE_LIBRARY: return "Biblioteca"
+		GameEnums.StationType.ASTRO_OBSERVATORY: return "Observatorio"
 		_: return "Estación"
 
 
@@ -221,10 +225,8 @@ func _total_craft_time() -> float:
 
 func _process(delta: float) -> void:
 	_apply_idle_bob(delta)
-	if _steam != null:
-		_steam.emitting = _is_crafting
-	if _hover_label != null and _hover_label.visible:
-		_refresh_hover_text()
+	if _encima:
+		_refresh_hover()
 	if not _is_crafting or _current_recipe == null:
 		return
 	_craft_timer += delta
@@ -404,6 +406,7 @@ func apply_state_dict(d: Dictionary) -> void:
 	current_level = int(d.get("level", 1))
 	crafting_time_multiplier = float(d.get("time_mult", 1.0))
 	upgrade_cost = int(d.get("upgrade_cost", upgrade_cost))
+	_vestir()
 	auto_craft_enabled = bool(d.get("auto_craft", true))
 	var cal: Array = d.get("calidad", [0, 0, 0])
 	calidad = int(cal[0])
@@ -446,6 +449,7 @@ func try_upgrade() -> bool:
 	current_level += 1
 	crafting_time_multiplier *= UPGRADE_TIME_REDUCTION
 	upgrade_cost = int(upgrade_cost * UPGRADE_COST_MULTIPLIER)
+	_vestir()
 	VFXManager.play(VFXManager.FX.UPGRADE, global_position)
 	StatsManager.bump("upgrades_done", 1)
 	upgraded.emit(current_level)

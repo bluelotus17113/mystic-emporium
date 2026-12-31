@@ -8,7 +8,7 @@ extends CharacterBody2D
 @export var arrival_distance: float = 8.0
 @export var home_position_offset: Vector2 = Vector2.ZERO
 
-enum State { IDLE_HOME, DELIVERING, RETURNING, DRAGGING, WANDERING, CHASING_CAT, THROUGH_DOOR, PESCANDO, EXPLORANDO }
+enum State { IDLE_HOME, DELIVERING, RETURNING, DRAGGING, WANDERING, CHASING_CAT, THROUGH_DOOR, PESCANDO, EXPLORANDO, TRABAJANDO }
 
 const DRAG_FOLLOW_SMOOTH: float = 0.35
 const PICK_RADIUS: float = 50.0
@@ -152,6 +152,7 @@ func _on_outfit_changed(outfit_id: StringName) -> void:
 		_anim_sprite.play(&"idle_down")
 	VFXManager.play(VFXManager.FX.BUILD, global_position)
 	_aprender_a_sentarse()
+	_aprender_oficio()
 
 
 ## Las dos cosas que hace sentada en su cojín, con el traje que lleve.
@@ -178,7 +179,7 @@ func acompanar(que: StringName) -> void:
 	if que != &"":
 		if not _anim_sprite.sprite_frames.has_animation(que):
 			_aprender_a_sentarse()
-		if state in [State.WANDERING, State.CHASING_CAT]:
+		if state in [State.WANDERING, State.CHASING_CAT, State.TRABAJANDO]:
 			state = State.RETURNING
 
 
@@ -295,6 +296,13 @@ func _physics_process(_delta: float) -> void:
 				_update_anim()
 				return
 			_look_at_nearest(_delta)
+			_busca_oficio -= _delta
+			if _busca_oficio <= 0.0:
+				_busca_oficio = 1.0
+				var tarea: Workstation = _la_que_trabaja()
+				if tarea != null:
+					_ponerse(tarea)
+					return
 			_idle_timer += _delta
 			if _idle_timer >= _wander_idle_delay:
 				_idle_timer = 0.0
@@ -363,6 +371,8 @@ func _physics_process(_delta: float) -> void:
 				_move_toward(home_position)
 		State.EXPLORANDO:
 			_tick_explorar(_delta)
+		State.TRABAJANDO:
+			_tick_oficio(_delta)
 	_update_anim()
 	_tick_footsteps(_delta)
 
@@ -447,6 +457,98 @@ func _menu_chase_cat() -> void:
 	state = State.CHASING_CAT
 	say(["🐾", "♥", "😸"].pick_random())
 	_add_mood(0.1)
+
+
+## --- El oficio: echa una mano en la estación que esté en marcha ---------------
+
+const JORNADA: float = 14.0      ## lo que se queda en una
+const RESPIRO: float = 9.0       ## y lo que descansa antes de la siguiente
+const GESTO: Dictionary = {GameEnums.StationType.CAULDRON: &"cucharon", GameEnums.StationType.MYSTIC_FORGE: &"martillo"}
+var _busca_oficio: float = 3.0
+var _estacion: Workstation = null
+var _puesto: Vector2 = Vector2.ZERO
+var _faena: float = 0.0
+var _manos: bool = false         ## ya está en su puesto, con la herramienta
+
+
+func _aprender_oficio() -> void:
+	var sf: SpriteFrames = _anim_sprite.sprite_frames
+	var hoja: Texture2D = load(WardrobeManager.sheet_path(WardrobeManager.current_outfit).replace(".png", "_oficio.png"))
+	for k in 3:
+		var a: StringName = [&"cucharon", &"martillo", &"varita"][k]
+		if sf.has_animation(a):
+			sf.remove_animation(a)
+		sf.add_animation(a)
+		sf.set_animation_speed(a, [5.0, 6.0, 4.0][k])
+		for i in 4:
+			var at := AtlasTexture.new()
+			at.atlas = hoja
+			at.region = Rect2((k * 4 + i) * 64, 0, 64, 64)
+			sf.add_frame(a, at, 2.0 if a == &"martillo" and i in [1, 3] else 1.0)
+
+
+func _la_que_trabaja() -> Workstation:
+	var sala: Rect2 = GridManager.get_zone_rect_at(global_position)
+	var hay: Array = get_tree().get_nodes_in_group("workstations").filter(func(e):
+		return e is Workstation and e._fx != null and not e.is_ready_to_work() and sala.has_point(e.global_position))
+	return hay.pick_random() if not hay.is_empty() else null
+
+
+func _ponerse(e: Workstation) -> void:
+	_estacion = e
+	_manos = false
+	_faena = 0.0
+	var lado: float = -1.0 if global_position.x <= e.global_position.x else 1.0
+	var donde := Vector2(lado * 34.0, 22.0)
+	if e.station_type == GameEnums.StationType.CAULDRON:
+		donde = Vector2(lado * 38.0, 8.0)      # el cucharón entra por arriba
+	elif e.station_type == GameEnums.StationType.MYSTIC_FORGE:
+		donde = Vector2(56.0, 34.0)            # el yunque está a la derecha
+	_puesto = _clamp_to_rect(e.global_position + donde, GridManager.get_zone_rect_at(e.global_position))
+	state = State.TRABAJANDO
+
+
+## Le están dando el toque a esa estación: va con ella, de un salto si está lejos.
+func acudir(e: Workstation) -> void:
+	if ocupada() or _downed or sentada() or state in [State.PESCANDO, State.EXPLORANDO] or SiegeManager.is_active():
+		return
+	if state == State.TRABAJANDO and _estacion == e:
+		return
+	_ponerse(e)
+	if global_position.distance_to(_puesto) > 160.0:
+		_flash_teleport()
+		global_position = _puesto
+		_flash_teleport()
+
+
+func _tick_oficio(delta: float) -> void:
+	_faena += delta
+	var sigue: bool = is_instance_valid(_estacion) and not _estacion.is_ready_to_work()
+	if not sigue or (_faena > JORNADA and not _estacion.en_toque):
+		_dejar_oficio()
+		return
+	if _manos:
+		velocity = Vector2.ZERO
+	elif global_position.distance_to(_puesto) <= arrival_distance + 2.0:
+		_manos = true
+		velocity = Vector2.ZERO
+		_facing = &"side"
+		_facing_x = signf(_estacion.global_position.x - global_position.x)
+	elif _faena > 6.0:   # algo le corta el paso
+		_dejar_oficio()
+	else:
+		_move_toward(_puesto)
+
+
+func _dejar_oficio() -> void:
+	_estacion = null
+	_manos = false
+	_busca_oficio = RESPIRO
+	state = State.RETURNING
+	var sala: Rect2 = GridManager.get_zone_rect_at(global_position)
+	if not sala.has_point(home_position):   # vino de un salto: vuelve igual
+		_flash_teleport()
+		global_position = home_position
 
 
 ## --- Pesca (la lleva scripts/world/pesca.gd) ---------------------------------
@@ -704,6 +806,7 @@ func _proto_state_label() -> String:
 		State.CHASING_CAT: return "🐾 Tras el gato"
 		State.THROUGH_DOOR: return "🌀 Al portal"
 		State.PESCANDO: return "Pescando"
+		State.TRABAJANDO: return "Echando una mano"
 		_: return "…"
 
 
@@ -1057,6 +1160,14 @@ func _update_anim() -> void:
 		_anim_sprite.flip_h = false
 		if _anim_sprite.animation != _compania:
 			_anim_sprite.play(_compania)
+		return
+	if state == State.TRABAJANDO and _manos and is_instance_valid(_estacion):
+		var gesto: StringName = GESTO.get(_estacion.station_type, &"varita")
+		if not _anim_sprite.sprite_frames.has_animation(gesto):
+			_aprender_oficio()
+		_anim_sprite.flip_h = _facing_x < 0.0
+		if _anim_sprite.animation != gesto:
+			_anim_sprite.play(gesto)
 		return
 	var moving: bool = velocity.length_squared() > 4.0
 	# Elegir dirección por el eje dominante del movimiento (4 direcciones).
