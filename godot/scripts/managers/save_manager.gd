@@ -219,6 +219,11 @@ func save_game(slot: int = -1) -> void:
 		return
 	file.store_string(JSON.stringify(data, "\t"))
 	file.close()
+	# Con el disco lleno sale un fichero a medias: se deja la partida buena como está.
+	if _read_and_parse(tmp_path) == null:
+		push_error("[Save] Escritura incompleta: %s" % tmp_path)
+		NotificationManager.post("No se ha podido guardar. ¿Queda sitio en el disco?", NotificationManager.Kind.ALERT)
+		return
 	# 2) Rotar el slot anterior a .bak (descarta .bak previo si existe).
 	var dir := DirAccess.open("user://")
 	if dir == null:
@@ -342,7 +347,7 @@ func load_game(slot: int = -1) -> bool:
 func has_save(slot: int = -1) -> bool:
 	if slot < 0:
 		slot = current_slot
-	return FileAccess.file_exists(_slot_path(slot))
+	return FileAccess.file_exists(_slot_path(slot)) or FileAccess.file_exists(_slot_bak_path(slot))
 
 
 func has_any_save() -> bool:
@@ -353,15 +358,12 @@ func has_any_save() -> bool:
 
 
 func get_slot_metadata(slot: int) -> Dictionary:
-	if not FileAccess.file_exists(_slot_path(slot)):
+	if not has_save(slot):
 		return {"exists": false}
-	var file := FileAccess.open(_slot_path(slot), FileAccess.READ)
-	if file == null:
-		return {"exists": false}
-	var raw: String = file.get_as_text()
-	file.close()
-	var parsed = JSON.parse_string(raw)
-	if typeof(parsed) != TYPE_DICTIONARY:
+	var parsed = _read_and_parse(_slot_path(slot))
+	if parsed == null:
+		parsed = _read_and_parse(_slot_bak_path(slot))
+	if parsed == null:
 		return {"exists": false, "corrupt": true}
 	var inv: Dictionary = parsed.get("inventory", {})
 	var cal: Dictionary = parsed.get("calendar", {})

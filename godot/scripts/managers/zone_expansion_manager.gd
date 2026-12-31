@@ -109,7 +109,7 @@ func expand_natural() -> bool:
 	if not InventoryManager.spend_coins(cost):
 		return false
 	natural_level += 1
-	NotificationManager.post("🌳 Patio ampliado a '%s'!" % get_current_data().label, NotificationManager.Kind.SUCCESS)
+	NotificationManager.post("🌳 ¡Patio ampliado a «%s»!" % get_current_data().label, NotificationManager.Kind.SUCCESS)
 	AudioManager.play_named(&"level_up")
 	natural_level_changed.emit(natural_level)
 	return true

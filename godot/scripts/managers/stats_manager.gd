@@ -52,7 +52,7 @@ const ACHIEVEMENTS: Array = [
 	{"id": &"architect", "label": "Arquitecto (20 edificios)", "stat": "buildings_placed", "threshold": 20, "coins": 600, "stars": 1},
 	{"id": &"hr_pro", "label": "Recursos Humanos (5 ayudantes)", "stat": "workers_hired", "threshold": 5, "coins": 400, "stars": 1},
 	{"id": &"hour_marathon", "label": "Maratón (1 hora jugada)", "stat": "playtime_seconds", "threshold": 3600, "coins": 500, "stars": 2},
-	{"id": &"survivor", "label": "Sobreviviente (10 eventos)", "stat": "events_survived", "threshold": 10, "coins": 1000, "stars": 2},
+	{"id": &"angler", "label": "Buena Caña (10 pescas)", "stat": "pescas", "threshold": 10, "coins": 1000, "stars": 2},
 ]
 
 

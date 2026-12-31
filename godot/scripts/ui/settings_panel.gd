@@ -141,9 +141,9 @@ func _on_prestige_pressed() -> void:
 
 
 func _do_prestige_confirmed(dialog: Window) -> void:
-	if PrestigeManager.do_prestige():
-		status_label.text = "✨ Prestigio realizado."
 	dialog.queue_free()
+	if PrestigeManager.do_prestige():
+		SaveManager.reiniciar()   # como toda partida que empieza: el patio renace al cargar
 
 
 func _on_music_changed(value: float) -> void:

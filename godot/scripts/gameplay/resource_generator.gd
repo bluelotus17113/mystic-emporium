@@ -29,7 +29,7 @@ var _current_node: ResourceNode = null
 var _timer: float = 0.0
 var _waiting: bool = true
 var _hover_label: Label = null
-var _ready_marker: Label = null
+var _ready_marker: Sprite2D = null
 var _marker_t: float = 0.0
 
 
@@ -80,19 +80,16 @@ func _build_hover_label() -> void:
 
 
 func _build_ready_marker() -> void:
-	_ready_marker = Label.new()
-	_ready_marker.text = "❗"
-	_ready_marker.position = Vector2(-8, -74)
-	_ready_marker.add_theme_font_size_override(&"font_size", 20)
-	_ready_marker.add_theme_color_override(&"font_color", Color(1.0, 0.9, 0.35))
-	_ready_marker.add_theme_color_override(&"font_outline_color", Color(0, 0, 0, 0.85))
-	_ready_marker.add_theme_constant_override(&"outline_size", 5)
+	_ready_marker = Sprite2D.new()
+	_ready_marker.texture = item_data.icon if item_data != null else null
+	_ready_marker.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_ready_marker.position.y = -58.0
 	_ready_marker.z_index = 90
 	_ready_marker.visible = false
 	add_child(_ready_marker)
 
 
-## Muestra un "!" que rebota sobre la parcela cuando el material está maduro.
+## Muestra el dibujo del recurso, que rebota, sobre la parcela cuando el material está maduro.
 func _update_ready_marker(delta: float) -> void:
 	if _ready_marker == null:
 		return
@@ -101,7 +98,7 @@ func _update_ready_marker(delta: float) -> void:
 	_ready_marker.visible = mature
 	if mature:
 		_marker_t += delta * 5.0
-		_ready_marker.position.y = -74.0 + sin(_marker_t) * 4.0
+		_ready_marker.position.y = -58.0 + sin(_marker_t) * 4.0
 
 
 func _on_hover_enter() -> void:

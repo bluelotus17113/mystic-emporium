@@ -181,6 +181,15 @@ func add_coins(amount: int) -> void:
 	arcane_coins += amount
 
 
+## Lo que cabe sale siempre de los armarios que hay, nunca de sumar y restar: así
+## crecía sola en cada carga. `menos`: el que se está yendo.
+func contar_armarios(menos: Node = null) -> void:
+	max_capacity = 200
+	for a in get_tree().get_nodes_in_group("storage"):
+		if a != menos:
+			max_capacity += a.capacity_bonus
+
+
 func reset_for_prestige() -> void:
 	arcane_coins = STARTING_COINS
 	items.clear()
@@ -188,7 +197,7 @@ func reset_for_prestige() -> void:
 	_cache_dirty = true
 	_cached_total = 0
 	reputation = 0
-	max_capacity = 200
+	contar_armarios()
 	coins_changed.emit(arcane_coins)
 	reputation_changed.emit(reputation)
 
@@ -217,7 +226,7 @@ func load_save_state(data: Dictionary) -> void:
 	var cs: Dictionary = data.get("calidad", {})
 	for id in cs:
 		calidad[StringName(id)] = [int(cs[id][0]), int(cs[id][1])]
-	max_capacity = data.get("max_capacity", 200)
+	contar_armarios()
 	reputation = data.get("reputation", 0)
 	_cache_dirty = true
 	# Note: item_lookup must be rebuilt by re-loading ItemData resources at boot.

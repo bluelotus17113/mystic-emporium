@@ -9,22 +9,22 @@ size = Vector2(44, 44)
 
 [sub_resource type="AtlasTexture" id="ATX_for1"]
 atlas = ExtResource("3_tex")
-region = Rect2(40, 0, 40, 40)
+region = Rect2(0, 0, 40, 40)
 [sub_resource type="AtlasTexture" id="ATX_for2"]
 atlas = ExtResource("3_tex")
-region = Rect2(80, 0, 40, 40)
+region = Rect2(40, 0, 40, 40)
 [sub_resource type="AtlasTexture" id="ATX_for3"]
 atlas = ExtResource("3_tex")
-region = Rect2(120, 0, 40, 40)
+region = Rect2(80, 0, 40, 40)
 [sub_resource type="AtlasTexture" id="ATX_for4"]
 atlas = ExtResource("3_tex")
-region = Rect2(160, 0, 40, 40)
+region = Rect2(120, 0, 40, 40)
 [sub_resource type="AtlasTexture" id="ATX_for5"]
 atlas = ExtResource("3_tex")
-region = Rect2(200, 0, 40, 40)
+region = Rect2(160, 0, 40, 40)
 [sub_resource type="AtlasTexture" id="ATX_for6"]
 atlas = ExtResource("3_tex")
-region = Rect2(240, 0, 40, 40)
+region = Rect2(200, 0, 40, 40)
 
 [sub_resource type="SpriteFrames" id="SF_for"]
 animations = [{

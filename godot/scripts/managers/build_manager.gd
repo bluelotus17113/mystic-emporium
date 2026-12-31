@@ -511,7 +511,25 @@ func _try_drop_moving() -> void:
 
 
 ## ¿La celda vale para este buildable? (libre + dentro de zona permitida)
+## Una parcela ocupa una celda, pero su dibujo mide casi tres: pegadas se tapaban.
+## Solo se mira al poner o mover; las que ya estaban se quedan.
+const PASO_PARCELA: int = 3
+
+func _pisa_parcela(grid_pos: Vector2i, b: BuildableData) -> bool:
+	if b == null or not (String(b.id).begins_with("build_generador_") or b.id == &"build_arboleda"):
+		return false
+	for g in get_tree().get_nodes_in_group("generators"):
+		if g == _moving_node or g.is_queued_for_deletion():
+			continue
+		var d: Vector2i = (GridManager.world_to_grid(g.global_position) - grid_pos).abs()
+		if maxi(d.x, d.y) < PASO_PARCELA:
+			return true
+	return false
+
+
 func _cell_ok_for(b: BuildableData, grid_pos: Vector2i) -> bool:
+	if _pisa_parcela(grid_pos, b):
+		return false
 	if GridManager.is_cell_occupied(grid_pos) or not Isla.firme(GridManager.grid_to_world(grid_pos)):
 		return false
 	var zone: GameEnums.ZoneType = GridManager.get_zone_type(grid_pos)
@@ -575,6 +593,8 @@ func _is_valid_placement(grid_pos: Vector2i) -> bool:
 		return false
 	if not GridManager.is_area_free(_footprint_anchor(grid_pos, _current_buildable.size), _current_buildable.size):
 		return false
+	if _pisa_parcela(grid_pos, _current_buildable):
+		return false
 	if InventoryManager.arcane_coins < _current_buildable.cost:
 		return false
 	var zone: GameEnums.ZoneType = GridManager.get_zone_type(grid_pos)
@@ -617,8 +637,10 @@ func _placement_error(grid_pos: Vector2i) -> String:
 		return "Sin edificio seleccionado."
 	if not GridManager.is_area_free(_footprint_anchor(grid_pos, _current_buildable.size), _current_buildable.size):
 		return "Espacio ocupado."
+	if _pisa_parcela(grid_pos, _current_buildable):
+		return "Muy pegada a otra parcela: déjale su sitio."
 	if InventoryManager.arcane_coins < _current_buildable.cost:
-		return "Faltan %d ⚜ (tenés %d)." % [_current_buildable.cost, InventoryManager.arcane_coins]
+		return "Faltan %d ⚜ (tienes %d)." % [_current_buildable.cost, InventoryManager.arcane_coins]
 	var zone: GameEnums.ZoneType = GridManager.get_zone_type(grid_pos)
 	if zone == GameEnums.ZoneType.NONE:
 		return "Fuera de zona. Construye dentro de Natural, Taller o Recepción."
@@ -628,7 +650,7 @@ func _placement_error(grid_pos: Vector2i) -> String:
 		return "Ahí está el mostrador."
 	if not _pared_coherente(grid_pos):
 		if _current_buildable.decoration_category == &"wall":
-			return "Esto se cuelga: llevalo a la franja de pared, arriba."
+			return "Esto se cuelga: llévalo a la franja de pared, arriba."
 		return "Ahí está la pared. Solo se cuelgan cuadros y adornos de pared."
 	if not Isla.firme(GridManager.grid_to_world(grid_pos)):
 		return "Ahí hay roca." if Isla.letra(GridManager.grid_to_world(grid_pos)) == Isla.ROCA else "Ahí hay agua."

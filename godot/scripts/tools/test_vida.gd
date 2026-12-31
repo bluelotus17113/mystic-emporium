@@ -10,6 +10,7 @@ func _ready() -> void:
 		queue_free()
 		return
 	await get_tree().create_timer(2.0).timeout
+	InventoryManager.max_capacity = 2000   # la partida de prueba viene con la bolsa llena
 	OrderManager.auto_generate = false
 	IdleAutomationManager.auto_orders = false
 	# `--parte=1`, `2` o `3`: solo esa, para pasarlas a la vez. Sin él, todo.
@@ -45,6 +46,7 @@ func _ready() -> void:
 		await _restaurar()
 		_pedido_explicado()
 		_partida_nueva()
+		_auditoria()
 		_gestos()
 		await _reacciones()
 		await _companero()
@@ -1024,6 +1026,62 @@ func _encargos() -> void:
 
 
 ## Los ayudantes eligen con cabeza: primero lo que espera alguien, y lo que sobra, lo último.
+## Fallos que ya pasaron una vez y las demás pruebas no veían.
+func _auditoria() -> void:
+	var fuera: Array = []
+	for f in DirAccess.get_files_at("res://scenes/environment/"):
+		if not f.begins_with("resource_generator_") or not f.ends_with(".tscn"):
+			continue
+		var p: Node = load("res://scenes/environment/" + f).instantiate()
+		var cuadros: SpriteFrames = (p.get_node("AnimatedSprite2D") as AnimatedSprite2D).sprite_frames
+		for i in cuadros.get_frame_count(&"idle"):
+			var t := cuadros.get_frame_texture(&"idle", i) as AtlasTexture
+			if t == null or not Rect2(Vector2.ZERO, t.atlas.get_size()).encloses(t.region):
+				fuera.append("%s[%d]" % [f, i])
+		p.free()
+	_ok("ninguna parcela se dibuja fuera de su imagen", fuera.is_empty(), fuera)
+
+	var inv: Dictionary = InventoryManager.get_save_state()
+	var cabe: int = InventoryManager.max_capacity
+	InventoryManager.contar_armarios()
+	var antes: int = InventoryManager.max_capacity
+	InventoryManager.load_save_state(inv)
+	_ok("abrir la partida no agranda la bolsa", InventoryManager.max_capacity == antes, InventoryManager.max_capacity)
+	InventoryManager.load_save_state(inv)
+	_ok("ni a la segunda", InventoryManager.max_capacity == antes, InventoryManager.max_capacity)
+	InventoryManager.max_capacity = cabe
+
+	var mal: Array = RecipeManager.get_all_recipes().filter(func(r):
+		return String(r.output_item.id).begins_with("lingote_") and r.required_station_type != GameEnums.StationType.MYSTIC_FORGE)
+	_ok("los lingotes salen de la forja", mal.is_empty(), mal.map(func(r): return r.id))
+	var rep: int = InventoryManager.reputation
+	InventoryManager.reputation = 10000
+	_ok("prestigiar no multiplica las ventas por cuarenta", PrestigeManager.preview_stars_gain() == 25, PrestigeManager.preview_stars_gain())
+	InventoryManager.reputation = rep
+	InventoryManager.reputation = 15000
+	SiegeManager._start()
+	SiegeManager._next_wave()
+	_ok("con mucha fama el asedio sigue siendo jugable", SiegeManager._to_spawn < 40 and SiegeManager._diff < 5.0, [SiegeManager._to_spawn, SiegeManager._diff])
+	var torre: Node2D = load("res://scenes/environment/siege_frost_turret.tscn").instantiate()
+	BuildManager._object_parent().add_child(torre)
+	torre.hit(9999.0)
+	_ok("una torreta cae, no se pierde", torre.is_downed() and not torre.is_queued_for_deletion())
+	var monedas: int = InventoryManager.arcane_coins
+	var van: int = SiegeManager._ganados
+	SiegeManager._end(false)
+	_ok("perder un asedio no quita nada", InventoryManager.arcane_coins >= monedas and SiegeManager._ganados == van and not torre.is_downed())
+	torre.free()
+	InventoryManager.reputation = rep
+
+	var parcela: BuildableData = BuildManager._find_buildable_by_id(&"build_generador_hierbas")
+	var puesta: Node2D = get_tree().get_nodes_in_group("generators")[0]
+	var ahi: Vector2i = GridManager.world_to_grid(puesta.global_position)
+	_ok("dos parcelas no se pisan", BuildManager._pisa_parcela(ahi + Vector2i(2, 0), parcela) and BuildManager._pisa_parcela(ahi + Vector2i(2, -2), parcela))
+	_ok("pero otra cosa sí cabe al lado", not BuildManager._pisa_parcela(ahi + Vector2i(1, 0), BuildManager._find_buildable_by_id(&"build_caldero")))
+	var vivos: Array = StatsManager.ACHIEVEMENTS.filter(func(a): return a.stat == "events_survived" and not EventManager.auto_run)
+	_ok("todo logro se puede conseguir", vivos.is_empty(), vivos)
+
+
 func _criterio() -> void:
 	var T := GameEnums.ResourceType
 	var gente: Array = get_tree().get_nodes_in_group("workers")
@@ -1169,6 +1227,7 @@ func _restaurar() -> void:
 
 ## El panel dice qué falta, y su botón lo hace.
 func _pedido_explicado() -> void:
+	InventoryManager.max_capacity = 2000
 	OrderManager.reset_for_prestige()
 	var est: Workstation = get_tree().get_nodes_in_group("workstations").filter(func(e): return e is Workstation and e.carga() == 0 and not e.get_filtered_recipes().is_empty())[0]
 	var rec: RecipeData = est.get_filtered_recipes()[0]

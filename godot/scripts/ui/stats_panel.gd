@@ -25,6 +25,7 @@ const PRETTY_NAMES: Dictionary = {
 	"events_survived": "Eventos sobrevividos",
 	"playtime_seconds": "Tiempo jugado",
 	"pescas": "Pescas en el estanque",
+	"recetas_descubiertas": "Recetas descubiertas",
 }
 
 
@@ -60,6 +61,8 @@ func _rebuild_stats() -> void:
 	for child in stats_list.get_children():
 		child.queue_free()
 	for key in StatsManager.stats.keys():
+		if key == "events_survived" and StatsManager.get_stat(key) == 0:
+			continue   # los eventos están apagados
 		var row := HBoxContainer.new()
 		var name_label := Label.new()
 		name_label.text = PRETTY_NAMES.get(key, key)
@@ -69,7 +72,7 @@ func _rebuild_stats() -> void:
 		if key == "playtime_seconds":
 			value_label.text = _format_duration(StatsManager.get_stat(key))
 		else:
-			value_label.text = str(StatsManager.get_stat(key))
+			value_label.text = NumFormat.separated(StatsManager.get_stat(key))
 		value_label.modulate = Color(1, 0.9, 0.5, 1)
 		row.add_child(value_label)
 		stats_list.add_child(row)

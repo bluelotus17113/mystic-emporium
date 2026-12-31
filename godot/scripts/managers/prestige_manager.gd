@@ -6,7 +6,7 @@ signal prestige_done(stars_awarded: int, total_stars: int)
 signal stars_changed(new_total: int)
 
 const PRESTIGE_MIN_REPUTATION: int = 100
-const REP_TO_STARS_DIVISOR: int = 10
+const RAIZ_POR_ESTRELLA: float = 4.0   ## con la reputación tal cual, 8.800 daban ×46 al vender
 const COIN_BONUS_PER_STAR: float = 0.05
 
 var stars: int = 0:
@@ -24,7 +24,7 @@ func can_prestige() -> bool:
 
 
 func preview_stars_gain() -> int:
-	return int(InventoryManager.reputation / REP_TO_STARS_DIVISOR)
+	return int(sqrt(InventoryManager.reputation) / RAIZ_POR_ESTRELLA)
 
 
 func get_coin_multiplier() -> float:
@@ -49,7 +49,7 @@ func do_prestige() -> bool:
 	stars += gain
 	lifetime_stars += gain
 	prestige_count += 1
-	NotificationManager.post("✨ Prestigio %d! +%d Estrellas. Bonus coins: +%d%%" % [
+	NotificationManager.post("✨ ¡Prestigio %d! +%d Estrellas. Al vender ganas +%d%%" % [
 		prestige_count, gain, int((get_coin_multiplier() - 1.0) * 100)
 	], NotificationManager.Kind.INFO)
 	prestige_done.emit(gain, stars)

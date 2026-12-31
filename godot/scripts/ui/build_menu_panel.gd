@@ -34,7 +34,7 @@ static func _find_sprite_tex(n: Node) -> Texture2D:
 				if names.size() > 0:
 					anim = names[0]
 			if sf.has_animation(anim) and sf.get_frame_count(anim) > 0:
-				return sf.get_frame_texture(anim, 0)
+				return sf.get_frame_texture(anim, sf.get_frame_count(anim) - 1 if n.get_parent() is ResourceGenerator else 0)   # la parcela, ya crecida
 	for c in n.get_children():
 		var t: Texture2D = _find_sprite_tex(c)
 		if t != null:

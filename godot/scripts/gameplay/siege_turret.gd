@@ -24,6 +24,7 @@ var _level: int = 1
 var _cd: float = 0.0
 var _spr: Sprite2D = null
 var _hb: HealthBar = null
+var _caida: bool = false   ## derribada hasta que acabe el asedio
 
 
 func _ready() -> void:
@@ -37,15 +38,16 @@ func _ready() -> void:
 	add_child(_hb)
 	_hb.setup(max_hp, -44.0, false)
 	_hb.died.connect(_destroyed)
+	SiegeManager.siege_ended.connect(func(_won): _levantar())
 	_setup_click()
 
 
-## Recibe daño de un ogro (la torreta puede ser destruida durante el asedio).
+## Recibe daño de un ogro (puede caer, pero se levanta al acabar el asedio).
 func hit(amount: float) -> void:
-	if _hb == null:
+	if _hb == null or _caida:
 		return
 	_hb.take_damage(amount)
-	if _spr != null:
+	if _spr != null and not _caida:
 		_spr.modulate = Color(1.6, 1.2, 1.2)
 		create_tween().tween_property(_spr, "modulate", Color.WHITE, 0.18)
 
@@ -53,13 +55,25 @@ func hit(amount: float) -> void:
 func _destroyed() -> void:
 	VFXManager.play(VFXManager.FX.BUILD, global_position)
 	AudioManager.play_named(&"torreta_rota")
-	if GridManager.has_method("remove_area"):
-		GridManager.remove_area(self)
-	queue_free()
+	_caida = true
+	_hb.hide()
+	create_tween().tween_property(_spr, "modulate", Color(0.45, 0.42, 0.55, 0.6), 0.2)
+
+
+func is_downed() -> bool:
+	return _caida
+
+
+func _levantar() -> void:
+	_hb.setup(_hb.max_hp, -44.0, false)
+	if _caida:
+		_caida = false
+		_hb.show()
+		create_tween().tween_property(_spr, "modulate", Color.WHITE, 0.4)
 
 
 func _process(delta: float) -> void:
-	if not SiegeManager.is_active():
+	if _caida or not SiegeManager.is_active():
 		return
 	_cd -= delta
 	if _cd > 0.0:

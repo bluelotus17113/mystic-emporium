@@ -213,6 +213,19 @@ static func _glifo(n: String) -> Texture2D:
 static func _crecer() -> Dictionary:
 	var hay: int = InventoryManager.arcane_coins
 	var obras: Array = BuildManager.get_unlocked_buildables()
+	# Sin lo básico (tras prestigiar o demoler) no hay nada que vender.
+	var basico: Array = []
+	if Engine.get_main_loop().get_nodes_in_group("generators").is_empty():
+		basico = [&"build_generador_hierbas", &"natural", "De ahí sale todo lo demás"]
+	elif WorkstationManager.get_by_type(GameEnums.StationType.CAULDRON).is_empty():
+		basico = [&"build_caldero", &"taller", "Para volver a hacer pociones"]
+	if not basico.is_empty():
+		var b: BuildableData = BuildManager._find_buildable_by_id(basico[0])
+		return {"titulo": "Construye: %s" % b.display_name, "icono": load("res://scripts/ui/build_menu_panel.gd")._icon_from_scene(b),
+			"detalle": basico[2] if b.cost <= hay else "Vende hierbas del inventario: llevas %d de %d" % [hay, b.cost],
+			"ir": func():
+				Engine.get_main_loop().get_first_node_in_group("zone_camera").goto_zone(basico[1])
+				UIManager.open(&"build" if b.cost <= InventoryManager.arcane_coins else &"inventory")}
 	if WorkstationManager.get_by_type(GameEnums.StationType.ARCANE_LIBRARY).is_empty():
 		for b in obras:
 			if b.id == &"build_biblioteca" and b.cost <= hay:

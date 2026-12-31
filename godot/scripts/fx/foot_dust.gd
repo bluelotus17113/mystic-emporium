@@ -63,7 +63,7 @@ static func spawn(host: Node2D) -> void:
 
 	var p: CPUParticles2D = null
 	while not _pool.is_empty():
-		var cand: CPUParticles2D = _pool.pop_back()
+		var cand = _pool.pop_back()   # SIN tipar: puede estar liberado
 		if is_instance_valid(cand):
 			p = cand
 			break                                  # los caducados se descartan solos

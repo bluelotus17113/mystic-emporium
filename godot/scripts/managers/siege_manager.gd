@@ -2,7 +2,7 @@ extends Node
 ## Orquesta el minijuego de Asedio (opt-in): una oleada de ogros entra por la
 ## izquierda del Patio Natural y avanza hacia el cultivo (la base). El jugador lo
 ## defiende con torretas (y luego workers/protagonista). Ganar da recompensa;
-## perder, una penalización leve. No es persistente: empieza y termina.
+## perder no quita nada: se cobra lo aguantado. No es persistente: empieza y termina.
 
 signal siege_started
 signal siege_ended(won: bool)
@@ -45,26 +45,23 @@ var _wave_reward: int = 12
 var _diff: float = 1.0        ## multiplicador de dificultad (rep + nivel natural)
 var _total_waves: int = TOTAL_WAVES
 var _base_hp_max: float = BASE_MAX_HP
-var _win_streak: int = 0  ## victorias consecutivas (persistido)
+var _ganados: int = 0  ## asedios repelidos en total (persistido; perder no los borra)
 var _base_node: Node2D = null
 var _base_bar: HealthBar = null
 
 
-func win_streak() -> int:
-	return _win_streak
-
-
 func get_save_state() -> Dictionary:
-	return {"streak": _win_streak}
+	return {"streak": _ganados}
 
 
 func load_save_state(data: Dictionary) -> void:
-	_win_streak = int(data.get("streak", 0))
+	_ganados = int(data.get("streak", 0))
 
 
 ## Escala la dificultad con la progresión: reputación y nivel del Patio Natural.
 func _compute_difficulty() -> void:
-	var rep_tier: float = float(InventoryManager.reputation) / 20.0
+	# En raíz: en línea recta, con 15.000 de reputación venían 450 ogros por oleada.
+	var rep_tier: float = sqrt(InventoryManager.reputation) / 10.0
 	var lvl: int = ZoneExpansionManager.natural_level
 	_diff = 1.0 + rep_tier * 0.15 + float(lvl) * 0.10
 	_total_waves = clampi(TOTAL_WAVES + int((rep_tier + float(lvl)) / 3.0), TOTAL_WAVES, 6)
@@ -218,7 +215,7 @@ func _spawn_boss() -> void:
 	e.global_position = Isla.a_tierra(Vector2(
 		maxf(map.position.x + 30.0, rect.position.x - APPROACH_MARGIN),
 		rect.get_center().y))
-	var boss_hp: float = (320.0 + _wave_hp * 3.0) * _diff
+	var boss_hp: float = 320.0 * _diff + _wave_hp * 3.0   # _wave_hp ya lleva la dificultad
 	e.setup(base_position, boss_hp, 21.0, _wave_dmg * 2.2, _wave_reward * 8)
 	var walk: String = BOSS_WALK if ResourceLoader.exists(BOSS_WALK) else ""
 	e.set_variant(1.85, Color(1.0, 0.55, 0.5), true, "Ogro Rey", walk)
@@ -231,8 +228,9 @@ func _spawn_boss() -> void:
 func damage_base(amount: float) -> void:
 	if state != State.ACTIVE or _base_bar == null:
 		return
-	_base_bar.take_damage(amount)
-	base_hp_changed.emit(_base_bar.hp, _base_bar.max_hp)
+	var barra: HealthBar = _base_bar   # si cae, _end() la suelta
+	barra.take_damage(amount)
+	base_hp_changed.emit(barra.hp, barra.max_hp)
 
 
 func on_enemy_died(_e: Node) -> void:
@@ -272,22 +270,21 @@ func _end(won: bool) -> void:
 	_base_node = null
 	_base_bar = null
 	if won:
-		_win_streak += 1
-		var streak_mult: float = 1.0 + float(_win_streak - 1) * 0.15  # +15% por racha
-		var reward: int = int(float(200 + _total_waves * 60) * _diff * streak_mult)
+		var veterania: float = 1.0 + minf(_ganados, 10.0) * 0.1   # +10 % por cada uno repelido, hasta el doble
+		_ganados += 1
+		var reward: int = int(float(200 + _total_waves * 60) * _diff * veterania)
 		InventoryManager.add_coins(reward)
-		InventoryManager.add_reputation(8 + _win_streak)
+		InventoryManager.add_reputation(8 + mini(_ganados, 10))
 		var msg: String = "🏆 ¡Asedio repelido! +%d ⚜" % reward
-		if _win_streak >= 2:
-			msg += "  ·  🔥 Racha x%d" % _win_streak
+		if _ganados >= 2:
+			msg += "  ·  Ya van %d" % _ganados
 		NotificationManager.post(msg, NotificationManager.Kind.INFO)
 		AudioManager.play_named(&"siege_victory")
 		_maybe_unlock_trophy()
 	else:
-		_win_streak = 0
-		var loss: int = mini(InventoryManager.arcane_coins, 80)
-		InventoryManager.spend_coins(loss)
-		NotificationManager.post("💥 Los ogros arrasaron el cultivo… -%d ⚜. Racha perdida." % loss, NotificationManager.Kind.ALERT)
+		var aguante: int = int(float(maxi(0, _wave - 1) * 40) * _diff)
+		InventoryManager.add_coins(aguante)
+		NotificationManager.post("Esta vez han pasado, pero no se ha perdido nada." + (" Por aguantar: +%d ⚜" % aguante if aguante > 0 else ""), NotificationManager.Kind.INFO)
 		AudioManager.play_named(&"siege_defeat")
 	siege_ended.emit(won)
 
@@ -303,8 +300,12 @@ func _maybe_unlock_trophy() -> void:
 	NotificationManager.post("🏆 ¡Nuevo! Desbloqueaste el Trofeo de Asedio. Constrúyelo donde quieras.", NotificationManager.Kind.INFO)
 
 
+## El campo de batalla: el centro del patio, donde está el huerto. Con el patio entero
+## los ogros tardaban minutos en cruzarlo y el cultivo quedaba lejísimos de todo.
 func _natural_rect() -> Rect2:
-	return GridManager.get_zone_rect(GameEnums.ZoneType.NATURE)
+	var r: Rect2 = GridManager.get_zone_rect(GameEnums.ZoneType.NATURE)
+	var t: Vector2 = r.size.min(Vector2(1250, 700))
+	return Rect2(r.get_center() - t * 0.5, t)
 
 
 func _in_natural() -> bool:

@@ -11,11 +11,15 @@ const QUEST_TEMPLATES: Array = [
 	{"type": "complete_orders", "target": 10, "label": "Entrega 10 pedidos hoy",        "coins": 500, "stars": 2},
 	{"type": "earn_coins",      "target": 500,"label": "Gana 500 ⚜ hoy",                "coins": 100, "stars": 1},
 	{"type": "earn_coins",      "target": 2000,"label": "Gana 2000 ⚜ hoy",              "coins": 400, "stars": 2},
-	{"type": "craft_items",     "target": 10, "label": "Craftea 10 items hoy",          "coins": 250, "stars": 1},
-	{"type": "craft_items",     "target": 30, "label": "Craftea 30 items hoy",          "coins": 600, "stars": 2},
+	{"type": "craft_items",     "target": 10, "label": "Fabrica 10 cosas hoy",          "coins": 250, "stars": 1},
+	{"type": "craft_items",     "target": 30, "label": "Fabrica 30 cosas hoy",          "coins": 600, "stars": 2},
 	{"type": "build_anything",  "target": 2,  "label": "Construye 2 edificios hoy",     "coins": 150, "stars": 1},
 	{"type": "research",        "target": 1,  "label": "Completa 1 investigación hoy",  "coins": 300, "stars": 1},
 ]
+
+## Lo que cabe en la barra de arriba; el nombre entero sale en el globo de ayuda.
+const CORTO: Dictionary = {"complete_orders": "Entrega pedidos", "earn_coins": "Gana monedas",
+	"craft_items": "Fabrica", "build_anything": "Construye", "research": "Investiga"}
 
 var current_quest: Dictionary = {}  ## vacío = no hay quest activa
 var current_progress: int = 0
@@ -88,7 +92,7 @@ func _complete() -> void:
 	if stars > 0:
 		PrestigeManager.stars += stars
 		PrestigeManager.lifetime_stars += stars
-	NotificationManager.post("✅ Misión diaria completada! +%d⚜ +%d★" % [coins, stars], NotificationManager.Kind.REWARD)
+	NotificationManager.post("✅ ¡Misión diaria completada! +%d⚜ +%d★" % [coins, stars], NotificationManager.Kind.REWARD)
 	AudioManager.play_named(&"level_up")
 	quest_completed.emit(current_quest)
 	current_quest = {}  ## next refresh viene en el cambio de día
@@ -96,8 +100,8 @@ func _complete() -> void:
 
 func get_progress_text() -> String:
 	if current_quest.is_empty():
-		return "Misión completada ✓ (próxima al cambiar el día)"
-	return "%s · %d/%d" % [current_quest.label, current_progress, current_quest.target]
+		return "Misión cumplida ✓"
+	return "%s %s/%s" % [CORTO.get(current_quest.type, current_quest.label), NumFormat.short(mini(current_progress, int(current_quest.target))), NumFormat.short(int(current_quest.target))]
 
 
 func get_save_state() -> Dictionary:

@@ -354,7 +354,7 @@ func _process(_delta: float) -> void:
 	# ("Misión completada ✓ (próxima al amanecer)") que estiraban la píldora del
 	# reloj hasta un tercio de la pantalla. Entero, en el tooltip.
 	daily_quest_label.text = DailyQuestManager.get_progress_text()
-	daily_quest_label.tooltip_text = daily_quest_label.text
+	daily_quest_label.tooltip_text = DailyQuestManager.current_quest.get("label", "Mañana hay otra")
 	var q: Dictionary = DailyQuestManager.current_quest
 	if q.is_empty():
 		daily_quest_progress.value = 1.0

@@ -10,6 +10,7 @@ func _ready() -> void:
 		return
 	CalendarManager._hora_forzada = 0.5   # a mediodía: de noche no hay sombras que medir
 	await get_tree().create_timer(3.0).timeout
+	InventoryManager.max_capacity = 2000   # la partida de prueba viene con la bolsa llena
 	var fallos: int = 0
 
 	var arboles: Array = get_tree().get_nodes_in_group("arboles_talables")

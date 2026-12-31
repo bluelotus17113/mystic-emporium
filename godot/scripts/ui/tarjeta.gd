@@ -74,6 +74,10 @@ func _montar(titulo: String, lineas: Array, extra: String, al_extra: Callable, g
 	offset_left = MARGEN
 	offset_top = -MARGEN
 	offset_bottom = -MARGEN
+	# Con un panel abierto espera: abajo a la izquierda taparía sus botones.
+	visible = UIManager.get_active_panel_name() == &""
+	UIManager.panel_opened.connect(func(_p): hide())
+	UIManager.panel_closed.connect(func(_p): show())
 	modulate.a = 0.0
 	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(self, "modulate:a", 1.0, 0.25)

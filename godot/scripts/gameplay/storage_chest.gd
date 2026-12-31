@@ -6,15 +6,11 @@ extends Node2D
 
 
 func _ready() -> void:
+	if is_in_group(&"build_ghost"):
+		return
 	add_to_group("storage")
-	InventoryManager.max_capacity += capacity_bonus
-	print("[Storage] +%d capacidad (total: %d)" % [capacity_bonus, InventoryManager.max_capacity])
+	InventoryManager.contar_armarios()
 
 
 func _exit_tree() -> void:
-	# Avoid de-bonus during scene tear-down (game closing). Only refund if game is running.
-	# SceneTree no tiene is_inside_tree(); usamos current_scene como proxy de "app viva".
-	var tree := get_tree()
-	if tree == null or tree.current_scene == null:
-		return
-	InventoryManager.max_capacity = max(50, InventoryManager.max_capacity - capacity_bonus)
+	InventoryManager.contar_armarios(self)

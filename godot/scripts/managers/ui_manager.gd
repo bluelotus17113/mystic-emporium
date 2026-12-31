@@ -107,11 +107,13 @@ func _entrar(target: Control) -> void:
 	target.position = en - target.size * 0.5
 	target.pivot_offset = target.size * 0.5
 	# Al tamaño que le toca, o lo que quepa en la ventana.
-	var hueco: Vector2 = target.get_viewport_rect().size - Vector2(40, 84)   # arriba van las pestañas
+	# Arriba van las pestañas; si las lleva, debajo de la barra para no pisarla.
+	var arriba: float = 64.0 if PanelTabs.grupo_de(_panels.find_key(target)) == &"" else 142.0
+	var hueco: Vector2 = target.get_viewport_rect().size - Vector2(40, 20.0 + arriba)
 	var k: float = minf(ESCALA.get(_panels.find_key(target), 1.0), minf(hueco.x / target.size.x, hueco.y / target.size.y))
 	var medio: Vector2 = target.size * k * 0.5
 	var centro: Vector2 = target.position + target.pivot_offset
-	centro = centro.clamp(Vector2(20, 64) + medio, Vector2(20, 64) + hueco - medio)
+	centro = centro.clamp(Vector2(20, arriba) + medio, Vector2(20, arriba) + hueco - medio)
 	target.position = centro - target.pivot_offset
 	target.scale = Vector2(0.85, 0.85) * k
 	# Capturamos la posición original y arrancamos 8 px más arriba para "caer".
