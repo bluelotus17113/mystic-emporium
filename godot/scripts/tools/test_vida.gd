@@ -41,6 +41,7 @@ func _ready() -> void:
 		await _toque()
 		_encargos()
 		_ayudas()
+		await _criterio()
 		await _restaurar()
 		_pedido_explicado()
 		_partida_nueva()
@@ -1004,6 +1005,8 @@ func _toque() -> void:
 
 
 func _encargos() -> void:
+	var estrella: ItemData = RecipeManager.find_recipe_by_id(EndingManager.LEGENDARY_RECIPE_ID).output_item
+	_ok("la Estrella no la encarga nadie", not OrderManager._is_orderable(estrella))
 	var mal: Array = []
 	var todos: Array = (CustomerAI.VIP_POOL + CustomerAI.NPC_POOL).map(func(p): return StringName(String(p).get_file().get_basename()))
 	for s in todos:
@@ -1018,6 +1021,114 @@ func _encargos() -> void:
 	AlbumManager.cerrar_encargo(&"npc_bardo")
 	AlbumManager.load_save_state(JSON.parse_string(JSON.stringify(AlbumManager.get_save_state())))
 	_ok("cerrarlo abre el siguiente y se guarda", AlbumManager.encargos_hechos(&"npc_bardo") == 1 and AlbumManager.encargo(&"npc_bardo") == 2)
+
+
+## Los ayudantes eligen con cabeza: primero lo que espera alguien, y lo que sobra, lo último.
+func _criterio() -> void:
+	var T := GameEnums.ResourceType
+	var gente: Array = get_tree().get_nodes_in_group("workers")
+	gente.map(func(w): w.set_physics_process(false); w._release_target())
+	var nodos: Array = ResourceManager._registered_nodes
+	var pedidos: Array = OrderManager._active.duplicate()
+	var bolsa: Dictionary = InventoryManager.items.duplicate()
+	var tope: int = InventoryManager.max_capacity
+	var estudio: ResearchData = ResearchManager._active_research
+	ResearchManager._active_research = ResearchManager._all_research[0]   # que no pida nada
+	var hierro: ItemData = ResourceManager.get_item_for_type(T.IRON_ORE)
+	var cristal: ItemData = ResourceManager.get_item_for_type(T.CRYSTAL)
+	OrderManager._active.clear()
+	InventoryManager.items.clear()
+	InventoryManager._cached_total = 0
+	InventoryManager.max_capacity = 200
+	# Un gólem con un cristal a los pies y una mena lejos.
+	var mundo: Node = get_tree().current_scene
+	var g: WorkerBase = load("res://scenes/characters/worker_golem.tscn").instantiate()
+	mundo.add_child(g)
+	g.set_physics_process(false)
+	_ok("nace con nombre y favorito de su oficio", g.worker_name in WorkerBase.NAMES[GameEnums.WorkerType.GOLEM] and g._favorite_type in g.preferred_resource_types, g.worker_name)
+	g._favorite_type = T.MAGMA_HEART
+	var nuevo := func(tipo: int, item: ItemData, x: float) -> ResourceNode:
+		var n := ResourceNode.new()
+		n.auto_register = false
+		n.resource_type = tipo
+		n.item_data = item
+		mundo.add_child(n)
+		n.global_position = g.global_position + Vector2(x, 0)
+		return n
+	var cerca: ResourceNode = nuevo.call(T.CRYSTAL, cristal, 60.0)
+	var lejos: ResourceNode = nuevo.call(T.IRON_ORE, hierro, 260.0)
+	ResourceManager._registered_nodes = [cerca, lejos]
+	var parcela := ResourceGenerator.new()   # sin ella la mena no tendría de dónde salir
+	parcela.item_data = hierro
+	parcela.resource_type = T.IRON_ORE
+	mundo.add_child(parcela)
+	parcela.set_process(false)
+	Demanda.olvidar()
+	_ok("sin encargos, lo más cercano", g._find_best_target() == cerca)
+	var a := OrderManager.ActiveOrder.new()
+	a.data = OrderData.new()
+	a.data.requested_item = hierro
+	a.data.requested_quantity = 1
+	a.skin = &"npc_elfo_oscuro"
+	OrderManager._active.append(a)
+	Demanda.olvidar()
+	_ok("con un pedido, lo que pide el cliente", g._find_best_target() == lejos and g._motivo == "Nyx", g._motivo)
+	g.target = lejos
+	g._change_state(GameEnums.WorkerState.FETCHING)
+	_ok("y su ficha dice a por qué va y para quién", g._state_label() == "Va a por %s (para Nyx)" % hierro.display_name, g._state_label())
+	_ok("el pedido cuenta quién ha salido a por ello", Guia.frase(Guia.plan(hierro)).ends_with("%s ya va a por ello" % g.worker_name), Guia.frase(Guia.plan(hierro)))
+	var otro: WorkerBase = load("res://scenes/characters/worker_golem.tscn").instantiate()
+	mundo.add_child(otro)
+	otro.set_physics_process(false)
+	otro.global_position = g.global_position
+	otro._favorite_type = T.MAGMA_HEART
+	_ok("si ya va uno, el otro hace otra cosa", otro._find_best_target() == cerca)
+	g._release_target()
+	g._change_state(GameEnums.WorkerState.IDLE)
+	# Lo que falta aún crece: se espera al lado, y uno solo.
+	ResourceManager._registered_nodes = [cerca]
+	parcela.set_process(true)
+	parcela.global_position = g.global_position + Vector2(90, 0)
+	parcela._timer = parcela.get_effective_cooldown() - 1.0
+	_ok("si está a punto de madurar, espera al lado", g._find_best_target() == parcela)
+	g._espera = parcela
+	_ok("y no van dos a esperar lo mismo", otro._find_best_target() == cerca)
+	g._espera = null
+	# Lo que sobra.
+	OrderManager._active.clear()
+	InventoryManager.items[cristal.id] = 40
+	InventoryManager._cached_total = 40
+	Demanda.olvidar()
+	ResourceManager._registered_nodes = [cerca, lejos]
+	_ok("de lo que sobra, después", g._find_best_target() == lejos)
+	InventoryManager.items[cristal.id] = 180
+	InventoryManager._cached_total = 180
+	ResourceManager._registered_nodes = [cerca]
+	_ok("con la bolsa casi llena, lo que sobra se queda en el campo", g._find_best_target() == null)
+	g._favorite_type = T.CRYSTAL
+	g._favorite_manual = true
+	_ok("salvo que se lo hayas pedido tú", g._find_best_target() == cerca)
+	g._vetado = cerca
+	g._veto = Engine.get_physics_frames() + 99
+	_ok("a donde no pudo llegar no vuelve enseguida", g._find_best_target() == null)
+	# Cuánto cuesta, con todo lo que hay en la partida.
+	OrderManager._active.assign(pedidos)
+	var t0: int = Time.get_ticks_usec()
+	for i in 20:
+		Demanda.olvidar()
+		Demanda.de(T.HERB)
+	var ms: float = (Time.get_ticks_usec() - t0) / 20000.0
+	_ok("la cuenta es barata (una cada segundo y medio)", ms < 8.0, ms)
+	for n in [g, otro, cerca, lejos, parcela]:
+		n.queue_free()
+	ResourceManager._registered_nodes = nodos
+	InventoryManager.items = bolsa
+	InventoryManager._cached_total = bolsa.values().reduce(func(x, y): return x + y, 0)
+	InventoryManager.max_capacity = tope
+	ResearchManager._active_research = estudio
+	Demanda.olvidar()
+	await get_tree().process_frame
+	gente.map(func(w): if is_instance_valid(w): w.set_physics_process(true))
 
 
 func _ayudas() -> void:

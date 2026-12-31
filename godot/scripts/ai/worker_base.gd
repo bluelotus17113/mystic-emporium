@@ -45,10 +45,19 @@ var xp: int = 0
 var wtrait: int = Trait.DILIGENTE
 var _favorite_type: int = -1  ## especialización: recurso preferido de entre sus tipos
 var _favorite_manual: bool = false  ## true si la eligió el jugador, false si salió al azar
-## Cuánto pesa el favorito al elegir destino. Se multiplica por la distancia AL
-## CUADRADO, así que 0.45 equivale a tratarlo como si estuviese un ~33% más cerca:
-## se nota la especialidad, pero un nodo a los pies gana a un favorito lejano.
-const FAVORITE_BIAS: float = 0.45
+## Cómo elige qué traer: lo que tardaría en llegar, por lo que pese el motivo (menos
+## es antes). Nada es absoluto: si lo fuera, se quedaría pegado a un solo recurso.
+const PESO_PEDIDO: float = 0.12    ## lo espera un cliente, o el jugador ha marcado el árbol
+const PESO_ESTUDIO: float = 0.35
+const FAVORITE_BIAS: float = 0.67  ## el favorito que le tocó en suerte
+const PESO_ELEGIDO: float = 0.35   ## el que ha elegido el jugador
+const PESO_SOBRA: float = 6.0
+const RESERVA: float = 0.05        ## de la bolsa: a partir de ahí, de eso ya sobra
+const BOLSA_JUSTA: float = 0.85    ## con la bolsa así, lo que sobra se queda en el campo
+var _motivo: String = ""           ## para quién va lo que busca
+var _espera: ResourceGenerator = null   ## junto a esta parcela, a punto de madurar
+var _vetado: Node2D = null         ## no pudo llegar: un rato sin intentarlo
+var _veto: int = 0                  ## fotograma de física en que se le pasa
 var energy: float = 1.0
 var _resting: bool = false
 ## Siesta del dormilón: corta, de día y donde le pille. No es el descanso normal
@@ -313,7 +322,8 @@ func apply_save_dict(d: Dictionary) -> void:
 	level = clampi(int(d.get("level", level)), 1, MAX_LEVEL)
 	xp = int(d.get("xp", xp))
 	energy = clampf(float(d.get("energy", energy)), 0.0, 1.0)
-	_favorite_type = int(d.get("favorite", _favorite_type))
+	if int(d.get("favorite", -1)) >= 0:   # antes nacían sin ninguno
+		_favorite_type = int(d.favorite)
 	_favorite_manual = bool(d.get("favorite_manual", false))
 	if d.has("casa_x") and d.has("casa_y"):
 		var cx: int = int(d["casa_x"])
@@ -598,6 +608,12 @@ func _state_label() -> String:
 		return "😴 Durmiendo"
 	if _resting:
 		return "☕ Descansando"
+	if state == GameEnums.WorkerState.IDLE and is_instance_valid(_espera):
+		return "Espera a que madure: %s%s" % [_espera.item_data.display_name, _para()]
+	if state == GameEnums.WorkerState.FETCHING and is_instance_valid(target) and target is ResourceNode and target.item_data != null:
+		return "Va a por %s%s" % [target.item_data.display_name, _para()]
+	if state == GameEnums.WorkerState.IDLE and InventoryManager.get_total_count() >= InventoryManager.max_capacity:
+		return "La bolsa está llena"
 	match state:
 		GameEnums.WorkerState.IDLE: return "😌 Ocioso"
 		GameEnums.WorkerState.FETCHING: return "🏃 Buscando"
@@ -605,6 +621,10 @@ func _state_label() -> String:
 		GameEnums.WorkerState.DELIVERING: return "📦 Entregando"
 		GameEnums.WorkerState.MOVING: return "🚶 Moviéndose"
 		_: return "…"
+
+
+func _para() -> String:
+	return " (para %s)" % _motivo if _motivo != "" else ""
 
 
 func _get_name() -> String:
@@ -703,6 +723,8 @@ func _physics_process(delta: float) -> void:
 				if global_position.distance_to(target.global_position) < 60.0:
 					_on_arrived_at_target()
 				else:
+					_vetado = target
+					_veto = Engine.get_physics_frames() + 480
 					_release_target()
 					_change_state(GameEnums.WorkerState.IDLE)
 			if target == null or not is_instance_valid(target):
@@ -1053,52 +1075,103 @@ func _on_idle(delta: float) -> void:
 		else:
 			velocity = Vector2.ZERO
 		return
-	# Si el inventario está lleno, no recolectar más (evita spam y trabajo en vacío).
-	if InventoryManager.get_total_count() >= InventoryManager.max_capacity:
-		_wander(delta)
-		return
 	# Escanear todos los nodos de recurso cada frame por worker es caro; basta
-	# con hacerlo cada TARGET_SEARCH_INTERVAL. Entre búsquedas, wander.
+	# con hacerlo cada TARGET_SEARCH_INTERVAL.
 	_target_search_cd -= delta
 	if _target_search_cd <= 0.0:
 		_target_search_cd = TARGET_SEARCH_INTERVAL
-		var candidate = _find_best_target()
-		if candidate != null and candidate.has_method("reserve") and candidate.reserve(self):
+		var candidate: Node2D = _find_best_target()
+		if candidate is ResourceGenerator:
+			_espera = candidate
+		elif candidate != null and candidate.reserve(self):
+			_espera = null
 			target = candidate
 			_change_state(GameEnums.WorkerState.FETCHING)
 			return
-	# No hay recursos libres (o todos reservados por otros workers): wander como ocioso.
+		else:
+			_espera = null
+	if is_instance_valid(_espera):
+		if global_position.distance_to(_espera.global_position) > 44.0:
+			_move_to_point(_espera.global_position, delta)
+		else:
+			velocity = Vector2.ZERO
+			_face_toward(_espera.global_position)
+		return
+	# Nada que hacer: si está cansado, aprovecha y se sienta; si no, pasea.
+	if energy < 0.6:
+		velocity = Vector2.ZERO
+		return
 	_wander(delta)
 
 
-func _find_best_target():
-	# Si hay lista de tipos, picamos el más cercano de TODOS los tipos. Sin lista
-	# (compat workers viejos), usamos el tipo singular.
-	if preferred_resource_types.is_empty():
-		return ResourceManager.get_closest_available_node(global_position, preferred_resource_type, self)
-	# Especialización individual: el favorito PESA, pero no manda.
-	#
-	# Antes se cogía el favorito siempre que hubiese un nodo suyo libre, y solo se
-	# miraba el resto si no lo había. Con listas de dos tipos daba igual; al subir el
-	# Espíritu a nueve tipos y el Gólem a seis dejó de dar igual: como las parcelas
-	# regeneran, el favorito casi nunca falta, así que un ayudante se quedaba pegado a
-	# un único recurso y no volvía a tocar los otros ocho en toda la partida.
-	var best = null
-	var best_score: float = INF
-	for t in preferred_resource_types:
-		var cand = ResourceManager.get_closest_available_node(global_position, t, self)
-		if cand == null:
+func _tipos() -> Array:
+	return preferred_resource_types if not preferred_resource_types.is_empty() else [preferred_resource_type]
+
+
+## Lo que más conviene traer: un recurso maduro o, si lo que falta aún está creciendo,
+## su parcela, para esperarlo al lado. null si no hay nada que merezca el viaje.
+func _find_best_target() -> Node2D:
+	var hay: int = InventoryManager.get_total_count()
+	if hay >= InventoryManager.max_capacity:
+		return null
+	var justa: bool = hay >= InventoryManager.max_capacity * BOLSA_JUSTA
+	var pesos: Dictionary = {}
+	for t in _tipos():
+		pesos[t] = _peso(t, justa)
+	var mejor: Node2D = null
+	var coste: float = INF
+	for n in ResourceManager._registered_nodes:
+		if not is_instance_valid(n) or not pesos.has(n.resource_type) or not n.is_available() \
+				or n.is_reserved_for_other(self) or (n == _vetado and Engine.get_physics_frames() < _veto):
 			continue
-		var d: float = cand.global_position.distance_squared_to(global_position)
-		if t == _favorite_type:
-			# El curioso no tiene favorito: Rasgos.sesgo_favorito le devuelve 1.0 y
-			# entonces gana siempre el nodo más cercano. Es lo que hace que se le
-			# vea cambiar de recurso mientras los demás repiten ruta.
-			d *= Rasgos.sesgo_favorito(wtrait, FAVORITE_BIAS)
-		if d < best_score:
-			best_score = d
-			best = cand
-	return best
+		var peso: float = PESO_PEDIDO if n is TreeNatural else pesos[n.resource_type].x
+		var c: float = (0.5 + global_position.distance_to(n.global_position) / move_speed) * peso
+		if c < coste:
+			coste = c
+			mejor = n
+	for g in get_tree().get_nodes_in_group("generators"):
+		if not pesos.has(g.resource_type) or pesos[g.resource_type].y == 0.0 or g.madura() or not g.is_processing() \
+				or _lo_espera_otro(g):
+			continue
+		var c: float = (0.5 + maxf(global_position.distance_to(g.global_position) / move_speed, g.get_effective_cooldown() - g._timer)) \
+				* pesos[g.resource_type].x
+		if c < coste:
+			coste = c
+			mejor = g
+	if mejor != null:
+		var d: Dictionary = Demanda.de(mejor.resource_type)
+		_motivo = d.para if not d.is_empty() and pesos[mejor.resource_type].y > 0.0 else ""
+	return mejor
+
+
+## x: cuánto pesa traer ese recurso (INF = no traerlo). y: 1 si hace falta de verdad.
+func _peso(t: int, justa: bool) -> Vector2:
+	var d: Dictionary = Demanda.de(t)
+	if not d.is_empty():
+		var va: int = _de_camino(t)
+		if va < d.falta:
+			return Vector2(PESO_PEDIDO if va < d.pedidos else PESO_ESTUDIO, 1.0)
+	var item: ItemData = ResourceManager.get_item_for_type(t)
+	var lleno: float = InventoryManager.get_item_count(item) / maxf(15.0, InventoryManager.max_capacity * RESERVA) if item != null else 0.0
+	var peso: float = 1.0
+	if t == _favorite_type:
+		peso = PESO_ELEGIDO if _favorite_manual else Rasgos.sesgo_favorito(wtrait, FAVORITE_BIAS)
+	if lleno >= 1.0 and not (t == _favorite_type and _favorite_manual):
+		return Vector2(INF if justa else PESO_SOBRA * peso, 0.0)
+	return Vector2(peso * (0.7 + 0.6 * minf(lleno, 1.0)), 0.0)   # de lo que menos hay, antes
+
+
+## Cuánto de eso traen ya los demás.
+func _de_camino(t: int) -> int:
+	var n: int = 0
+	for w in get_tree().get_nodes_in_group("workers"):
+		if w != self and is_instance_valid(w.target) and w.target is ResourceNode and w.target.resource_type == t:
+			n += w.target.yield_quantity
+	return n
+
+
+func _lo_espera_otro(g: ResourceGenerator) -> bool:
+	return get_tree().get_nodes_in_group("workers").any(func(w): return w != self and w._espera == g)
 
 
 func _wander(delta: float) -> void:
@@ -1153,6 +1226,7 @@ func _release_target() -> void:
 	if target != null and is_instance_valid(target) and target.has_method("release"):
 		target.release(self)
 	target = null
+	_espera = null
 
 
 func _on_arrived_at_target() -> void:

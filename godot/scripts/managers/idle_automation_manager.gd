@@ -134,7 +134,7 @@ func _pick_best_recipe_for(station: Workstation) -> RecipeData:
 			var need: Dictionary = _items_for_orders[r.output_item.id]
 			score = int(100 * need.qty * (1.0 + need.max_tier * 0.5))
 		# Prioridad 2: intermedio necesario para producir un item pedido.
-		elif _is_intermediate_for_orders(r.output_item):
+		elif Demanda.hay_que_fabricar(r.output_item):
 			score = 30
 		# Sin demanda: saltar (no craftear).
 		if score <= 0:
@@ -145,22 +145,6 @@ func _pick_best_recipe_for(station: Workstation) -> RecipeData:
 			best_score = score
 			best = r
 	return best
-
-
-func _is_intermediate_for_orders(item: ItemData) -> bool:
-	# Recorre el catálogo de recetas: ¿algún output que necesitamos usa este item como ingrediente?
-	for needed_id in _items_for_orders.keys():
-		var target_item: ItemData = InventoryManager.item_lookup.get(needed_id)
-		if target_item == null:
-			continue
-		# Buscar receta que produzca target_item y consuma item
-		for r in RecipeManager.get_unlocked_recipes():
-			if r.output_item == null or r.output_item.id != needed_id:
-				continue
-			for pair in r.get_ingredient_pairs():
-				if pair.item != null and pair.item.id == item.id:
-					return true
-	return false
 
 
 # ---------- Auto-Delivery ----------

@@ -187,6 +187,10 @@ func cosechar() -> bool:
 	return true
 
 
+func madura() -> bool:
+	return is_instance_valid(_current_node) and _current_node.is_available()
+
+
 func get_effective_cooldown() -> float:
 	return generation_cooldown * cooldown_multiplier
 

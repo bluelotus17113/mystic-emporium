@@ -8,9 +8,9 @@ var _research_tick: float = 0.0
 
 
 func _ready() -> void:
-	super()
 	worker_type = GameEnums.WorkerType.APPRENTICE
 	preferred_resource_type = GameEnums.ResourceType.NONE
+	super()
 	move_speed = 75.0
 
 

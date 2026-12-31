@@ -4,7 +4,6 @@ extends WorkerBase
 
 
 func _ready() -> void:
-	super()
 	worker_type = GameEnums.WorkerType.ESPIRITU
 	preferred_resource_types = [
 		GameEnums.ResourceType.ARCANE_WATER,
@@ -17,4 +16,5 @@ func _ready() -> void:
 		GameEnums.ResourceType.CELESTIAL_SHARD,
 		GameEnums.ResourceType.ETERNAL_FROST,
 	]
+	super()
 	move_speed = 95.0

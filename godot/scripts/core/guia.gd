@@ -111,7 +111,9 @@ static func _recoger(p: Dictionary) -> Dictionary:
 		var b: BuildableData = parcela_de(recurso_de(p.item))
 		p.texto = "Construye en el patio: %s" % b.display_name if b != null else "Aún no sabes de dónde sacarlo: investiga"
 	elif Engine.get_main_loop().get_nodes_in_group("workers").any(func(w): return is_instance_valid(w) and int(w.worker_type) == tipo):
-		p.texto = "Lo trae %s" % QUIEN.get(tipo, "un ayudante")
+		var va: Array = Engine.get_main_loop().get_nodes_in_group("workers").filter(func(w):
+			return is_instance_valid(w.target) and w.target is ResourceNode and w.target.item_data == p.item)
+		p.texto = "%s ya va a por ello" % va[0].worker_name if not va.is_empty() else "Lo trae %s" % QUIEN.get(tipo, "un ayudante")
 	else:
 		p.texto = ("Recógelo con un clic o contrata a %s" % QUIEN.get(tipo, "un ayudante")).replace(" a el ", " al ")
 	return p

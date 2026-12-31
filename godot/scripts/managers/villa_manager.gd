@@ -36,7 +36,7 @@ const PROYECTOS: Array = [
 		"ventaja": "+15% velocidad de fabricación", "vecino": &"npc_archimago",
 		"saludo": "Brilla. Después de tantos años, brilla.",
 		"historia": "Se apagó hace tanto que los niños creen que siempre fue una piedra."},
-	{"id": &"academia", "nombre": "La academia", "coste": 4500000, "efecto": &"sale", "valor": 0.20,
+	{"id": &"academia", "nombre": "La academia", "coste": 3000000, "efecto": &"sale", "valor": 0.20,
 		"ventaja": "+20% monedas por pedido", "vecino": &"npc_elfo_bosque",
 		"saludo": "La cuarta generación empieza hoy. Gracias a ti.",
 		"historia": "Tres generaciones de magos salieron por esa puerta. La cuarta te espera."},

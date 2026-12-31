@@ -4,7 +4,7 @@ class_name Rasgos
 
 
 ## Un curioso no tiene recurso favorito: todos los tipos pesan igual.
-## base es FAVORITE_BIAS (0.45), que reduce la distancia² ~33 % del favorito.
+## base es FAVORITE_BIAS (0.67): el favorito cuenta como si estuviera un tercio más cerca.
 ## Devolver 1.0 anula el sesgo: gana el nodo más cercano siempre.
 static func sesgo_favorito(wtrait: int, base: float) -> float:
 	if wtrait == WorkerBase.Trait.CURIOSO:

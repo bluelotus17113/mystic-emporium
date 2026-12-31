@@ -9,13 +9,13 @@ extends WorkerBase
 
 
 func _ready() -> void:
-	super()
 	worker_type = GameEnums.WorkerType.LENADOR
 	preferred_resource_types = [
 		GameEnums.ResourceType.ARCANE_WOOD,
 		GameEnums.ResourceType.UMBRAL_ROOT,
 		GameEnums.ResourceType.ANCIENT_SAP,
 	]
+	super()
 	move_speed = 80.0
 
 

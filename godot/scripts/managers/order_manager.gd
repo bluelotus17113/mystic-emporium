@@ -409,7 +409,8 @@ func expire_order(entry: ActiveOrder) -> void:
 
 
 func _is_orderable(item: ItemData) -> bool:
-	return _can_craft_now(item)
+	# La Estrella es el final del juego: no es un encargo de nadie.
+	return item != null and item.id != EndingManager.LEGENDARY_ITEM_ID and _can_craft_now(item)
 
 
 ## ¿El jugador puede PRODUCIR este item AHORA con lo que tiene? No basta con que
@@ -460,7 +461,7 @@ func _dentro() -> Array:
 func _pedido_de_encargo(skin: StringName) -> OrderData:
 	var cap: int = AlbumManager.encargo(skin)
 	var pool: Array = RecipeManager.get_unlocked_recipes().filter(func(r):
-		return r.output_item != null and r.output_item.tier <= cap + 3 and _can_craft_now(r.output_item)).map(
+		return r.output_item != null and r.output_item.tier <= cap + 3 and _is_orderable(r.output_item)).map(
 		func(r): return r.output_item)
 	if pool.is_empty():
 		return null
@@ -526,7 +527,7 @@ func _make_procedural_order() -> OrderData:
 		if r == null or r.output_item == null:
 			continue
 		# Solo items que el jugador puede producir de verdad ahora mismo.
-		if not _can_craft_now(r.output_item):
+		if not _is_orderable(r.output_item):
 			continue
 		pool.append(r.output_item)
 	if pool.is_empty():
