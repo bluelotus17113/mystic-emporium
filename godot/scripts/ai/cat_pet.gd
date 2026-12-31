@@ -176,7 +176,7 @@ func _physics_process(delta: float) -> void:
 			if _timer <= 0.0:
 				_wake()
 		State.WANDER:
-			var dir: Vector2 = _wander_target - global_position
+			var dir: Vector2 = PuertaSalas.rodear(global_position, _wander_target) - global_position
 			if dir.length() < 6.0:
 				velocity = Vector2.ZERO
 				_pick_wander()
@@ -195,7 +195,7 @@ func _physics_process(delta: float) -> void:
 			if _timer <= 0.0:
 				_next_activity()
 		State.PLAY:
-			var d: Vector2 = _wander_target - global_position
+			var d: Vector2 = PuertaSalas.rodear(global_position, _wander_target) - global_position
 			if d.length() < 8.0:
 				_pounces -= 1
 				if _pounces <= 0:
@@ -214,7 +214,7 @@ func _physics_process(delta: float) -> void:
 				pass  # la maga cambió de zona: gestionar el cruce por el portal
 			else:
 				var pd: Vector2 = proto.global_position + Vector2(24, 12) - global_position
-				velocity = pd.normalized() * FOLLOW_SPEED if pd.length() > 26.0 else Vector2.ZERO
+				velocity = (PuertaSalas.rodear(global_position, global_position + pd) - global_position).normalized() * FOLLOW_SPEED if pd.length() > 26.0 else Vector2.ZERO
 				if pd.length() > 26.0:
 					move_and_slide()
 				if _timer <= 0.0:
@@ -225,7 +225,7 @@ func _physics_process(delta: float) -> void:
 			else:
 				var cd: Vector2 = _chase_target.global_position - global_position
 				if cd.length() > 22.0:
-					velocity = cd.normalized() * POUNCE_SPEED * 0.8
+					velocity = (PuertaSalas.rodear(global_position, global_position + cd) - global_position).normalized() * POUNCE_SPEED * 0.8
 					move_and_slide()
 				else:
 					velocity = Vector2.ZERO
@@ -265,7 +265,13 @@ func _next_activity(just_woke: bool = false) -> void:
 	elif roll < 0.58 and _pick_portal():
 		state = State.PORTAL
 		_puff(_emote, "🌀")
-	elif roll < 0.62:
+	elif roll < 0.61 and global_position.x > PuertaSalas.EDIFICIO:
+		# A curiosear a la otra sala, por la puerta.
+		var al_taller: bool = global_position.x > PuertaSalas.SITIO.x
+		home_position = PuertaSalas.SITIO + Vector2(-200 if al_taller else 200, 20)
+		state = State.WANDER
+		_pick_wander()
+	elif roll < 0.65:
 		state = State.SIT
 	elif roll < 0.74:
 		state = State.GROOM

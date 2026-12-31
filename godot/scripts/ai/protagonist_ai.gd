@@ -75,6 +75,7 @@ var _delivering_timer: float = 0.0
 var _bubble_label: Label = null
 var _bubble_tween: Tween = null
 var _step_accum: float = 0.0
+var _vuelta: float = 0.0              ## lo que lleva volviendo a su sitio
 var _door_node: ZoneDoor = null       ## puerta que va a cruzar
 var _door_approach: Vector2 = Vector2.ZERO
 var _door_watchdog: float = 0.0
@@ -319,7 +320,11 @@ func _physics_process(_delta: float) -> void:
 				_complete_delivery_and_return()
 		State.RETURNING:
 			_move_toward(home_position)
+			_vuelta += _delta
+			if _vuelta > 12.0:   # algo le corta el paso
+				aparecer_en(home_position)
 			if global_position.distance_to(home_position) <= arrival_distance:
+				_vuelta = 0.0
 				global_position = home_position
 				state = State.IDLE_HOME
 				velocity = Vector2.ZERO
@@ -468,6 +473,7 @@ var _busca_oficio: float = 3.0
 var _estacion: Workstation = null
 var _puesto: Vector2 = Vector2.ZERO
 var _faena: float = 0.0
+var _plazo: float = 0.0          ## lo que debería tardar en llegar, con margen
 var _manos: bool = false         ## ya está en su puesto, con la herramienta
 
 
@@ -505,6 +511,7 @@ func _ponerse(e: Workstation) -> void:
 	elif e.station_type == GameEnums.StationType.MYSTIC_FORGE:
 		donde = Vector2(56.0, 34.0)            # el yunque está a la derecha
 	_puesto = _clamp_to_rect(e.global_position + donde, GridManager.get_zone_rect_at(e.global_position))
+	_plazo = 0.6 + global_position.distance_to(_puesto) / move_speed * 1.4
 	state = State.TRABAJANDO
 
 
@@ -534,8 +541,10 @@ func _tick_oficio(delta: float) -> void:
 		velocity = Vector2.ZERO
 		_facing = &"side"
 		_facing_x = signf(_estacion.global_position.x - global_position.x)
-	elif _faena > 6.0:   # algo le corta el paso
-		_dejar_oficio()
+	elif _faena > _plazo:   # un mueble le corta el paso: lo salta
+		_flash_teleport()
+		global_position = _puesto
+		_flash_teleport()
 	else:
 		_move_toward(_puesto)
 
@@ -724,6 +733,21 @@ func walk_through_door(door: ZoneDoor) -> void:
 	_idle_timer = 0.0
 	state = State.THROUGH_DOOR
 	say(["🚪", "✨", "🚶"].pick_random())
+
+
+## A la otra sala, andando, por la puerta del tabique.
+func cruzar_puerta() -> void:
+	if state == State.DRAGGING or state == State.DELIVERING:
+		return
+	var cam: Node = get_tree().get_first_node_in_group("zone_camera")
+	if global_position.x < PuertaSalas.EDIFICIO:   # está en el patio: aparece ante la puerta
+		aparecer_en(PuertaSalas.SITIO + Vector2(-70, 0))
+	var al_taller: bool = global_position.x > PuertaSalas.SITIO.x
+	home_position = PuertaSalas.SITIO + Vector2(-96 if al_taller else 96, 6)
+	_idle_timer = 0.0
+	_vuelta = 0.0
+	state = State.RETURNING
+	cam.goto_zone(&"taller" if al_taller else &"recepcion")
 
 
 func _pass_through_door() -> void:

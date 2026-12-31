@@ -75,6 +75,12 @@ func _ready() -> void:
 	var sala := SalaRecepcion.new()
 	sala.name = "SalaRecepcion"
 	get_tree().get_first_node_in_group("world_container").add_child(sala)
+	var taller := SalaTaller.new()
+	taller.name = "SalaTaller"
+	sala.add_sibling(taller)
+	var puerta := PuertaSalas.new()
+	puerta.name = "PuertaSalas"
+	sala.add_sibling(puerta)
 	var fachada := FachadaEmporio.new()
 	fachada.name = "FachadaEmporio"
 	add_child(fachada)
@@ -235,7 +241,7 @@ func _resumen_de_ausencia() -> void:
 	Tarjeta.mostrar(get_node_or_null("UICanvas"), "Mientras no estabas", lineas)
 
 
-## Faroles por defecto: dos por zona (se encienden solos de noche).
+## Faroles por defecto (BuildManager.FAROLES): se encienden solos de noche.
 func _spawn_default_lanterns() -> void:
 	# Solo en partida nueva: si ya hay faroles (cargados del save o movidos/
 	# borrados por el jugador), no volver a spawnearlos ni revivir los borrados.
@@ -251,19 +257,20 @@ func _spawn_default_lanterns() -> void:
 	var cur: StringName = &""
 	if cam != null and cam.has_method("get_current_zone"):
 		cur = cam.get_current_zone().name
-	for zr in _find_zone_regions(get_tree().current_scene):
-		var info: Array = _zone_name_group(zr.zone_type)
+	for celda in BuildManager.FAROLES.values():
+		# El del arco del patio puede caer un paso fuera del jardín más pequeño.
+		var en_patio: bool = ZoneExpansionManager.map_rect().has_point(GridManager.grid_to_world(celda))
+		var info: Array = _zone_name_group(GameEnums.ZoneType.NATURE if en_patio else GridManager.get_zone_type(celda))
 		if info.is_empty():
 			continue
-		for off in [Vector2(-zr.size.x * 0.34, -zr.size.y * 0.18), Vector2(zr.size.x * 0.34, -zr.size.y * 0.18)]:
-			var lan: Node2D = scene.instantiate()
-			world.add_child(lan)
-			lan.global_position = zr.global_position + off
-			lan.add_to_group(info[1])
-			lan.visible = (cur == &"" or cur == info[0])
-			# Registrar en el grid → se puede mover/demoler/copiar como cualquier objeto.
-			# cost 0: al ser gratis, no da reembolso al demolerlos.
-			BuildManager.register_prebuilt(lan, lan.global_position, &"deco_lantern", 0)
+		var lan: Node2D = scene.instantiate()
+		world.add_child(lan)
+		lan.add_to_group(info[1])
+		lan.visible = (cur == &"" or cur == info[0])
+		# Registrar en el grid → se puede mover/demoler/copiar como cualquier objeto.
+		# cost 0: al ser gratis, no da reembolso al demolerlos.
+		if not BuildManager.register_prebuilt(lan, GridManager.grid_to_world(celda), &"deco_lantern", 0):
+			lan.queue_free()
 
 
 ## Sombras del patio que siguen al sol. Va dentro del world_container para
@@ -332,9 +339,8 @@ func _spawn_escaparate() -> void:
 	print("[Escaparate] %d decoraciones en fila en la zona %s" % [ESCAPARATE.size(), cur])
 
 
-## Puertas entre zonas contiguas (recepción↔taller, taller↔patio). La maga las
-## cruza con un clic y viaja sola, sin arrastrarla. Se colocan en la pared
-## trasera del lado que mira al vecino.
+## El portal entre el taller y el patio: un arco en cada lado. La maga lo cruza con un
+## clic. Entre el taller y la recepción hay una puerta (PuertaSalas).
 func _spawn_zone_doors() -> void:
 	if not get_tree().get_nodes_in_group("zone_doors").is_empty():
 		return
@@ -353,8 +359,6 @@ func _spawn_zone_doors() -> void:
 		cur = cam.get_current_zone().name
 	# Adyacencias: [zona, destino]. Cada par tiene su puerta de vuelta.
 	var links: Array = [
-		[&"recepcion", &"taller"],
-		[&"taller", &"recepcion"],
 		[&"taller", &"natural"],
 		[&"natural", &"taller"],
 	]
@@ -365,15 +369,12 @@ func _spawn_zone_doors() -> void:
 		var tzr: ZoneRegion = regions.get(target)
 		if zr == null or tzr == null:
 			continue
-		# Lado hacia el vecino: si el destino está a la izquierda, portal a la izquierda.
-		var dir: float = -1.0 if tzr.global_position.x < zr.global_position.x else 1.0
-		var edge_x: float = zr.global_position.x + dir * (zr.size.x * 0.5 - 70.0)
-		var floor_y: float = zr.global_position.y + zr.size.y * 0.16
 		var door := ZoneDoor.new()
+		door.arco = &"patio" if mine == &"natural" else &"taller"
 		door.live = true  # portal real (no fantasma)
 		door.setup(mine, target)
 		world.add_child(door)
-		door.global_position = Vector2(edge_x, floor_y)
+		door.global_position = ZoneDoor.EN_TALLER if mine == &"taller" else ZoneDoor.EN_PATIO
 		var info: Array = _zone_name_group(zr.zone_type)
 		door.add_to_group(info[1])  # *_visual → se oculta/enseña con la zona
 		door.visible = (cur == &"" or cur == mine)

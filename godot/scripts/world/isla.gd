@@ -80,6 +80,8 @@ static func sembrar(rng: RandomNumberGenerator, que: String, n: int, hueco: floa
 
 ## A dónde caminar AHORA para llegar a `hacia` sin mojarse ni subirse a la roca.
 static func rodear(desde: Vector2, hacia: Vector2) -> Vector2:
+	if desde.x > PuertaSalas.EDIFICIO:
+		return PuertaSalas.rodear(desde, hacia)
 	var pradera: Rect2 = ZoneExpansionManager.pradera_rect()
 	# En la pradera no hay más estorbo que el estanque, y fuera del mapa ninguno.
 	if pradera.has_point(desde) and pradera.has_point(hacia):

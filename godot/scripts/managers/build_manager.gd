@@ -73,7 +73,7 @@ func register_prebuilt(instance: Node2D, world_pos: Vector2, buildable_id: Strin
 	_grid_rotation_lookup[gp] = rot
 	# La otra puerta de entrada: faroles y props del patio no pasan por
 	# _assign_zone_visual_group, así que se enganchan aquí.
-	if GridManager.get_zone_type(gp) == GameEnums.ZoneType.NATURE:
+	if ZoneExpansionManager.map_rect().has_point(instance.global_position):
 		var sombras: Node = get_tree().get_first_node_in_group("sun_shadows")
 		if sombras != null and sombras.has_method("registrar"):
 			sombras.registrar(instance)
@@ -535,7 +535,7 @@ func _cell_ok_for(b: BuildableData, grid_pos: Vector2i) -> bool:
 	var zone: GameEnums.ZoneType = GridManager.get_zone_type(grid_pos)
 	if zone == GameEnums.ZoneType.NONE:
 		return false
-	if b != null and (not cabe_en(b, zone) or _sobre_mostrador(grid_pos, b)):
+	if b != null and (not cabe_en(b, zone) or _estorba(grid_pos, b) != ""):
 		return false
 	# Misma regla de pared que al construir: mover no puede colar un barril
 	# sobre el muro ni descolgar un cuadro al suelo.
@@ -602,7 +602,7 @@ func _is_valid_placement(grid_pos: Vector2i) -> bool:
 	if zone == GameEnums.ZoneType.NONE:
 		return false
 	# Buildables con allowed_zone definido solo van en esa zona específica.
-	if not cabe_en(_current_buildable, zone) or _sobre_mostrador(grid_pos, _current_buildable):
+	if not cabe_en(_current_buildable, zone) or _estorba(grid_pos, _current_buildable) != "":
 		return false
 	if not _pared_coherente(grid_pos) or not Isla.firme(GridManager.grid_to_world(grid_pos)):
 		return false
@@ -616,10 +616,24 @@ static func cabe_en(b: BuildableData, zona: GameEnums.ZoneType) -> bool:
 			and b.allowed_zone == GameEnums.ZoneType.WORKSHOP and zona == GameEnums.ZoneType.RECEPTION)
 
 
-## Un suelo sí puede ir debajo.
-func _sobre_mostrador(grid_pos: Vector2i, b: BuildableData) -> bool:
-	return b.decoration_category != &"floor" and CustomerAI.MOSTRADOR.grow(-4.0).intersects(
-			Rect2(_footprint_anchor(grid_pos, b.size) * GridManager.CELL_SIZE, b.size * GridManager.CELL_SIZE))
+## De la categoría «suelo», los que tienen bulto: no caben debajo de nada.
+const DE_PIE: Array[StringName] = [&"deco_barril_deco", &"deco_caja_madera", &"deco_floor_lamp", &"deco_plant",
+	&"deco_queue_rope", &"deco_straw_bed"]
+
+
+## Lo que el edificio trae fijo: por qué no se puede poner ahí, o "". Una alfombra o un
+## suelo sí pueden ir debajo.
+func _estorba(grid_pos: Vector2i, b: BuildableData) -> String:
+	if b.decoration_category == &"floor" and b.id not in DE_PIE:
+		return ""
+	var r := Rect2(_footprint_anchor(grid_pos, b.size) * GridManager.CELL_SIZE, b.size * GridManager.CELL_SIZE)
+	if CustomerAI.MOSTRADOR.grow(-4.0).intersects(r):
+		return "Ahí está el mostrador."
+	if ZoneDoor.PIES.any(func(d): return d.grow(-4.0).intersects(r)):
+		return "Ahí está el portal."
+	if PuertaSalas.DELANTE.any(func(d): return d.grow(-4.0).intersects(r)):
+		return "Por ahí se pasa a la otra sala."
+	return ""
 
 
 ## La franja de ladrillo es pared, no suelo: un cuadro colgado en mitad de la
@@ -646,8 +660,8 @@ func _placement_error(grid_pos: Vector2i) -> String:
 		return "Fuera de zona. Construye dentro de Natural, Taller o Recepción."
 	if not cabe_en(_current_buildable, zone):
 		return "Este edificio solo va en la zona %s." % _zone_name(_current_buildable.allowed_zone)
-	if _sobre_mostrador(grid_pos, _current_buildable):
-		return "Ahí está el mostrador."
+	if _estorba(grid_pos, _current_buildable) != "":
+		return _estorba(grid_pos, _current_buildable)
 	if not _pared_coherente(grid_pos):
 		if _current_buildable.decoration_category == &"wall":
 			return "Esto se cuelga: llévalo a la franja de pared, arriba."
@@ -977,6 +991,26 @@ func load_save_state(data: Dictionary) -> void:
 		if entry.has("gen_state") and instance.has_method("apply_state_dict"):
 			instance.apply_state_dict(entry["gen_state"])
 	_subir_adornos_a_la_pared()
+	_recolocar_faroles()
+
+
+## Los faroles de serie: dónde salían antes, en mitad del suelo -> dónde van ahora. En la
+## recepción, junto a la chimenea (el del comienzo) y la otra ventana; en el taller y el
+## patio, a los lados de la puerta del fondo y del arco.
+const FAROLES: Dictionary = {
+	Vector2i(0, -1): Vector2i(0, -4), Vector2i(-19, -1): Vector2i(-20, -4),
+	Vector2i(-53, -1): Vector2i(-43, -4), Vector2i(-30, -1): Vector2i(-40, -4),
+	Vector2i(-245, -3): Vector2i(-226, 1), Vector2i(-226, -3): Vector2i(-221, 1),
+}
+
+
+## En partidas de antes, los que siguen donde salieron (gratis y sin mover) van a su sitio.
+func _recolocar_faroles() -> void:
+	var b := _find_buildable_by_id(&"deco_lantern")
+	for desde in FAROLES:
+		if _grid_buildable_lookup.get(desde, &"") == &"deco_lantern" and int(_grid_cost_lookup.get(desde, 0)) == 0 \
+				and not GridManager.is_cell_occupied(FAROLES[desde]):
+			_reubicar(desde, FAROLES[desde], b)
 
 
 ## Los adornos de pared de las partidas anteriores a la franja de muro están
@@ -995,7 +1029,8 @@ func _subir_adornos_a_la_pared() -> void:
 		var b := _find_buildable_by_id(_grid_buildable_lookup[grid_pos])
 		if b == null or b.decoration_category != &"wall":
 			continue
-		if GridManager.is_wall_cell(grid_pos):
+		# Los que quedarían detrás del arco del portal se cuelgan al lado.
+		if GridManager.is_wall_cell(grid_pos) and _estorba(grid_pos, b) == "":
 			continue
 		var hueco: Array = _hueco_en_la_pared(grid_pos, b)
 		if hueco.is_empty():
@@ -1008,7 +1043,7 @@ func _subir_adornos_a_la_pared() -> void:
 	if subidos > 0:
 		print("[Build] %d adornos de pared subidos al muro." % subidos)
 		NotificationManager.post(
-			"Colgué %d adornos que estaban en el suelo." % subidos,
+			"He recolocado %d adornos de pared." % subidos,
 			NotificationManager.Kind.INFO)
 	if sin_sitio > 0:
 		print("[Build] %d adornos de pared se quedan en el suelo (sin muro o sin hueco)." % sin_sitio)
@@ -1039,7 +1074,7 @@ func _hueco_en_la_pared(desde: Vector2i, b: BuildableData) -> Array:
 			var ancla: Vector2i = _footprint_anchor(destino, b.size)
 			if ancla.x < izq or ancla.x + b.size.x - 1 > der:
 				continue
-			if GridManager.is_area_free(ancla, b.size):
+			if GridManager.is_area_free(ancla, b.size) and _estorba(destino, b) == "":
 				return [destino]
 	return []
 

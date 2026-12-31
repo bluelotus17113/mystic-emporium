@@ -86,7 +86,7 @@ const AMBIENTE_BIOMA: Dictionary = {
 	"ash": {&"ambient_ash": -3.0, &"ambient_wind": -14.0},
 }
 const AMBIENTE_ZONA: Dictionary = {
-	&"taller": {&"ambient_fire": -8.0},
+	&"taller": {&"ambient_fire": -15.0},
 	&"recepcion": {&"ambient_birds": -20.0, &"ambient_wind": -20.0},
 }
 const CON_GRILLOS: Array[String] = ["meadow", "forest", "autumn", "swamp"]

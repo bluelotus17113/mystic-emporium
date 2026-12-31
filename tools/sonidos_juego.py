@@ -100,6 +100,7 @@ SONIDOS = {
     "achievement_unlock": (.44, sala(junta((0, 1, arpegio((R, L, R * 2, F * 2), .1, cel)), (0, .5, cuerda(R / 2, 1.3)), (.4, .15, soplo(.8, 5000, 11000, lambda x: arco(x) ** 2))), .6)),
     "research_complete": (.42, sala(junta((0, .35, soplo(.3, 2000, 7000, arco)), (.12, .9, arpegio((M, L, S, M * 2), .12, cel)), (.12, .5, cuerda(L / 2, 1.4))), .7)),
     "estudio_empieza": (.28, sala(junta((0, .7, soplo(.2, 2200, 7000, arco)), (.16, .6, soplo(.14, 2600, 8000, arco)), (.3, .8, cel(M))))),
+    "puerta": (.30, sala(junta((0, .8, madera(210, .07)), (.03, .35, desliza(120, 190, .2, lambda x: arco(x) * (1 + .7 * np.sign(np.sin(x * 120))))), (.2, .5, madera(135, .12))), .3, .15)),
     "cofre": (.46, sala(junta((0, .5, desliza(180, 320, .3, lambda x: arco(x) * (1 + .6 * np.sign(np.sin(x * 160))))), (.28, .8, madera(110, .14)),
                              (.36, .9, arpegio((R, F, L, R * 2, F * 2), .07, cel)), (.5, .2, soplo(.9, 5000, 11000, lambda x: arco(x) ** 2))), .5)),
     "hallazgo": (.42, sala(junta((0, .8, arpegio((L / 2, R, M, L), .14, lambda f: cuerda(f, 1.4))), (.5, .6, campana(R * 2, 1.4, 4))), .7)),
@@ -238,6 +239,54 @@ def olas():
     return y
 
 
+def rasgueo(n, brillo):
+    """Un trazo de pluma o el roce de una hoja: ruido con cuerpo de `n` segundos."""
+    k = int(AR * n); r = np.convolve(rng.normal(0, 1, k + 8), np.ones(8 - brillo) / (8 - brillo), "same")[:k]
+    x = np.arange(k) / k
+    return (r - np.convolve(r, np.ones(24) / 24, "same")) * np.sin(np.pi * x) ** .7 * (.7 + .3 * np.sin(2 * np.pi * x * rng.uniform(2, 5)))
+
+
+def pluma():
+    """Renglones: unos cuantos trazos seguidos, y una pausa para mojar la pluma."""
+    y = np.zeros((2, N)); ahora = 0.0
+    while ahora < DUR - 1.4:
+        for _ in range(rng.integers(5, 12)):
+            d = rng.uniform(.05, .17)
+            pon(y, ahora, rasgueo(d, 5), rng.uniform(.4, 1), rng.uniform(-.15, .15)); ahora += d + rng.uniform(.01, .07)
+        ahora += rng.uniform(.5, 1.3)
+    return y
+
+
+def paginas():
+    y = np.zeros((2, N))
+    for k in range(8):
+        ini = (k + rng.random() * .6) * DUR / 8
+        pon(y, ini, rasgueo(.34, 3), .8, -.2); pon(y, ini + .2, rasgueo(.22, 5), .5, .3)
+    return y
+
+
+def cristales(cuantos, tonos, vol, dura):
+    y = np.zeros((2, N))
+    for k in range(cuantos):
+        x = np.arange(int(AR * dura)) / AR; f = rng.choice(tonos)
+        pon(y, (k + rng.random() * .8) * DUR / cuantos, sum(a * np.sin(2 * np.pi * f * m * x) * np.exp(-x * c) for m, a, c in ((1, 1, 3), (2.76, .3, 6), (5.4, .1, 10))) * np.minimum(x * 300, 1),
+            vol * rng.uniform(.3, 1), rng.uniform(-.7, .7))
+    return y
+
+
+def zumbido(tonos):
+    """Notas tenidas que laten; dan vueltas enteras, así que cierran."""
+    return np.stack([sum(np.sin(2 * np.pi * round(f * DUR) * X + fase * i) * vaiven(2 + i, 3 + i, base=.55) / (i + 1) for i, f in enumerate(tonos)) for fase in (0, .6)])
+
+
+def engranajes():
+    y = eco(cristales(7, [LA * 2, MI * 2, SI * 2], .5, 2.2), 1.6, .4)
+    for k in range(48):
+        x = np.arange(int(AR * .03)) / AR
+        pon(y, k * DUR / 48, np.sin(2 * np.pi * (1900 if k % 2 else 1500) * x) * np.exp(-x * 180), .35, -.3 + .6 * (k % 2))
+    return y
+
+
 AMBIENTES = {   # volumen RMS en dB: lo fino de la mezcla va en audio_manager.gd
     "ambient_birds": (-30, lambda: cantos(13, [2300, 2900, 3500, 4100]) + .012 * ruido(200, 900) * vaiven(1, 2)),
     "ambient_wind": (-27, lambda: ruido(110, 480) * vaiven(1, 2, 5) + .25 * ruido(500, 1500) * vaiven(2, 3) ** 2),
@@ -251,6 +300,11 @@ AMBIENTES = {   # volumen RMS en dB: lo fino de la mezcla va en audio_manager.gd
     "ambient_crickets": (-32, lambda: bichos(4300, 1.7, 3, .5) + bichos(3500, .9, 2, .3) + .02 * ruido(150, 600)),
     "ambient_fire": (-29, lambda: .5 * ruido(60, 260, .4) * vaiven(3, 7, 11) + .1 * ruido(700, 2500) * vaiven(5, 9) + chasquidos(190, 4)),
     "ambient_cauldron": (-29, lambda: gotas(150, 130, 420, 1, .09) + .10 * ruido(90, 400)),
+    "ambient_pluma": (-31, lambda: pluma()),
+    "ambient_paginas": (-32, lambda: paginas()),
+    "ambient_encanto": (-31, lambda: eco(cristales(34, [RE * 4, FA * 4, LA * 4, SI * 4, RE * 8], .5, 1.4), 1.4, .4) + .015 * ruido(3500, 9000) * vaiven(2, 5) ** 2),
+    "ambient_invocar": (-28, lambda: zumbido([RE / 4, LA / 4, RE / 2, FA / 2]) + .12 * ruido(250, 900) * vaiven(3, 5, base=.3)),
+    "ambient_astros": (-32, lambda: engranajes()),
     "ambient_rain": (-28, lambda: ruido(900, 7000) * vaiven(1, 2, base=.8) + .3 * ruido(150, 600) + gotas(260, 900, 2200, .8, .03)),
 }
 

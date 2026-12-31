@@ -110,6 +110,21 @@ def herramienta(c, cual, m, f):
         c.eli(m + [0, 3.8, 4.0], (1.5 + .5 * (f % 2),) * 3, "oro", "objeto")
 
 
+# El aprendiz en la biblioteca: qué hace cada mano (izquierda, derecha) en cada fotograma.
+ESTUDIO = {"alcanza": [((-5.4, 6.0, .4), (7.6, y, 0)) for y in (11.0, 14.0, 16.0, 14.0)],
+           "lee": [((-4.0, 5.8, 5.0), (4.0, 5.8, 5.0))] * 4,
+           "eureka": [((-6.4, y - 1, 1.5), (6.4, y, 1.5)) for y in (11.0, 14.0, 15.0, 14.0)]}
+
+
+def libro(c, y, pasa, tapa="turquesa"):
+    for s in (-1, 1):
+        gira = rot("y", s * .3)
+        c.eli((s * 2.5, 7.9 + y, 6.2), (2.8, 2.2, .7), "blanco", "hojas", gira)
+        c.eli((s * 2.6, 6.2 + y, 7.0), (2.9, 2.3, .7), tapa, f"tapa{s}", gira)
+    if pasa:
+        c.eli((1.2, 9.4 + y, 7.0), (1.0, 2.4, .6), "crema", "pagina", rot("z", -.5))
+
+
 def humanoide(c, F, p):
     """Cuerpo entero a partir de la ficha F. Devuelve el centro de la cabeza."""
     g = F.get
@@ -139,6 +154,8 @@ def humanoide(c, F, p):
                 mano = np.array([s * 1.9, 5.6 + y + 1.7 * p.f, 5.0])
         if g("oficio") and (s == 1 or g("oficio") != "martillo"):
             mano = np.array([s * 1.5, 0, 0]) + OFICIO[g("oficio")][p.f] + [0, y, 0]
+        if g("estudio"):
+            mano = np.array(ESTUDIO[g("estudio")][p.f][s > 0]) + [0, y, 0]
         c.tubo(hom, mano, 1.5, 1.35, g("manga", piel), f"brazo{s}")
         c.eli(mano, (1.55, 1.5, 1.55), g("guante", piel), f"brazo{s}")
         if s == g("lado_obj", 1):
@@ -193,16 +210,13 @@ def humanoide(c, F, p):
     if g("compania"):    # sentada en su cojín, con un libro o una taza
         c.eli((0, 1.0, 1.4), (8.8, 2.0, 6.6), "violeta", "cojin")
         if g("compania") == "libro":
-            for s in (-1, 1):
-                gira = rot("y", s * .3)
-                c.eli((s * 2.5, 7.9 + y, 6.2), (2.8, 2.2, .7), "blanco", "hojas", gira)
-                c.eli((s * 2.6, 6.2 + y, 7.0), (2.9, 2.3, .7), "turquesa", f"tapa{s}", gira)
-            if p.f:      # pasando página
-                c.eli((1.2, 9.4 + y, 7.0), (1.0, 2.4, .6), "crema", "pagina", rot("z", -.5))
+            libro(c, y, p.f)
         else:
             alto = 6.0 + y + 1.7 * p.f
             c.eli((0, alto, 6.6), (2.0, 1.7, 1.8), "turquesa", "taza")
             c.eli((0, alto + 1.3, 6.6), (1.6, .5, 1.4), "blanco", "taza")
+    if g("estudio") == "lee":
+        libro(c, y, p.f == 3, "vino")
     if g("oficio"):
         herramienta(c, g("oficio"), np.array(OFICIO[g("oficio")][p.f]) + [0, y, 0], p.f)
     if g("objeto") and not p.sienta:
@@ -690,6 +704,12 @@ def compania(F):
 def oficio(F):
     """De perfil: removiendo, martillando y con la varita (4 fotogramas cada uno)."""
     return np.hstack([doble(pintar({**F, "oficio": q}, "idle", f, PERFIL)) for q in OFICIO for f in range(4)])
+
+
+def estudio(F):
+    """De espaldas buscando en el estante, de frente leyendo y el «¡lo tengo!» (4 de cada)."""
+    return np.hstack([doble(pintar({**F, "estudio": q, **({"ojo_alto": 2} if q == "lee" else {})}, "idle", f, v))
+                      for q, v in (("alcanza", ESPALDA), ("lee", FRENTE), ("eureka", FRENTE)) for f in range(4)])
 
 
 def doble(a):

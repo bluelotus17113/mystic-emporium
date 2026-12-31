@@ -35,6 +35,9 @@ func _ready() -> void:
 	UIPalette.fuente(_boton_mesa)
 	_boton_mesa.pressed.connect(func(): _ver_mesa(not _mesa.visible))
 	status_label.get_parent().add_child(_boton_mesa)
+	_consejo = MesaMezcla._texto("", UIPalette.TEXT_DIM)
+	_consejo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	status_label.get_parent().add_child(_consejo)
 	visibility_changed.connect(func():
 		if not visible:
 			_toque.soltar())
@@ -43,6 +46,7 @@ func _ready() -> void:
 var _toque: ToqueMagico
 var _mesa: MesaMezcla
 var _boton_mesa: Button
+var _consejo: Label   ## qué muebles le vienen bien cerca
 var _caja: VBoxContainer
 
 
@@ -150,6 +154,7 @@ func _rebuild() -> void:
 	_apply_theme(active_station.station_type)
 	title_label.text = _station_type_name(active_station.station_type)
 	level_label.text = "Nv %d" % active_station.current_level
+	_consejo.text = Amigos.consejo(active_station.station_type, Amigos.cerca(active_station, active_station.station_type))
 	# rewire upgrade button
 	if _upgrade_pressed_handler.is_valid() and upgrade_button.pressed.is_connected(_upgrade_pressed_handler):
 		upgrade_button.pressed.disconnect(_upgrade_pressed_handler)

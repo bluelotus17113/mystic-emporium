@@ -10,7 +10,7 @@ const HUMO: Array[Vector2] = [Vector2(206, 238), Vector2(258, 679), Vector2(784,
 const FAROLAS: Array[Vector2] = [Vector2(1279, 130), Vector2(282, 156), Vector2(656, 171), Vector2(972, 198), Vector2(800, 210), Vector2(1122, 224), Vector2(1348, 243), Vector2(169, 265), Vector2(1572, 267), Vector2(491, 268), Vector2(327, 278), Vector2(1491, 411), Vector2(179, 412), Vector2(327, 466), Vector2(1213, 555), Vector2(730, 555), Vector2(1528, 557), Vector2(416, 559), Vector2(894, 559), Vector2(281, 632), Vector2(1342, 638), Vector2(1187, 674), Vector2(834, 691)]
 const PUESTOS: Array[Vector2] = [Vector2(800, 234), Vector2(952, 234), Vector2(512, 290), Vector2(1128, 568), Vector2(536, 666), Vector2(466, 668), Vector2(574, 692), Vector2(428, 694)]
 ## Estas ya van en mundo: la base de cada llama.
-const VELAS: Array[Vector2] = [Vector2(-1721, -184), Vector2(-1585, -184), Vector2(-1045, -184), Vector2(-909, -184), Vector2(-656, -184), Vector2(-368, -184), Vector2(-232, -184), Vector2(56, -184)]
+const VELAS: Array[Vector2] = [Vector2(-1703, -184), Vector2(-1603, -184), Vector2(-1027, -184), Vector2(-927, -184), Vector2(-348, -184), Vector2(-252, -184)]
 ## El emporio por fuera (fachada.py), en mundo: esquina del dibujo, fila que pisa, luces y chimeneas.
 const FACHADA := Vector2(-1923, -340)
 const FACHADA_SUR: int = 280

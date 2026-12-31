@@ -296,7 +296,8 @@ def muros_cortados(p, nombre, fx0, fy0, fx1, fy1, postes):
 
 def velas(nombre, W):
     """Dónde hay candelabro. villa_viva.gd les pone la llama."""
-    return (77, 145, 415, 483) if nombre == "taller" else (62, W // 2 - 34, W // 2 + 34, 418)
+    # en huecos que ningún estante, chimenea ni portal tapa, a los lados de ventanas y puerta
+    return (86, 136, 424, 474) if nombre == "taller" else (W // 2 - 24, W // 2 + 24)
 
 
 def pinta(a, nombre, fx0, fy0, fx1, fy1):

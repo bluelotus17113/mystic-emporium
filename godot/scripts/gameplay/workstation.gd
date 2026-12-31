@@ -47,6 +47,11 @@ var _sprite_base_y: float = 0.0
 var _sprite_base_scale: Vector2 = Vector2.ONE
 
 var _encima: bool = false   ## el ratón está sobre ella
+const REVISAR: float = 0.5
+var _revisa: float = randf() * REVISAR
+var _util: bool = false     ## parada, y con ingredientes para algo que espera un cliente
+var amigos: Array = []      ## muebles que le van bien y tiene cerca (ver Amigos)
+var _voz: VozOficio = null
 
 
 func _ready() -> void:
@@ -74,10 +79,12 @@ func _ready() -> void:
 		_sprite_base_y = _sprite.position.y
 		_sprite_base_scale = _sprite.scale
 		_bob_time = randf() * TAU  # offset así no se sincronizan todas
-	_setup_positional_loop()
 	if station_type != GameEnums.StationType.COUNTER:
 		_fx = OficioFx.new(self)
 		add_child(_fx)
+		_voz = VozOficio.new(station_type)
+		add_child(_voz)
+		BuildManager.placement_completed.connect(_al_colocar)
 	_vestir()
 
 
@@ -126,28 +133,21 @@ static func _tira(base: SpriteFrames, hoja: Texture2D) -> SpriteFrames:
 	return sf
 
 
-## Sonido ambiental posicional: el caldero burbujea y la forja cruje
-## solo cuando la cámara está cerca (atenuación 2D).
-func _setup_positional_loop() -> void:
-	var loop_key: StringName
-	match station_type:
-		GameEnums.StationType.CAULDRON:
-			loop_key = &"ambient_cauldron"
-		GameEnums.StationType.MYSTIC_FORGE:
-			loop_key = &"ambient_fire"
-		_:
-			return
-	var stream: AudioStream = AudioManager.get_loop_stream(loop_key)
-	if stream == null:
-		return
-	var p := AudioStreamPlayer2D.new()
-	p.stream = stream
-	p.bus = AudioManager.AMBIENT_BUS
-	p.volume_db = -6.0
-	p.max_distance = 520.0
-	p.attenuation = 1.4
-	add_child(p)
-	p.play()
+## Lo que no hace falta mirar en cada fotograma: si puede hacer algo que alguien espera,
+## qué muebles tiene cerca y si le toca sonar (de cada tipo, una).
+func _revisar() -> void:
+	_util = not _is_crafting and _hace_algo_pedido()
+	amigos = Amigos.cerca(self, station_type)
+	if _voz != null:
+		var otras: Array = WorkstationManager.get_by_type(station_type).filter(func(e): return e._is_crafting)
+		_voz.suena(not otras.is_empty() and otras[0] == self)
+
+
+func _al_colocar(b: BuildableData, _pos: Vector2) -> void:
+	var antes: int = amigos.size()
+	_revisar()
+	if amigos.size() > antes:
+		FloatingText.spawn(self, "Con %s, %s" % [b.display_name, Amigos.extra(amigos)], UIPalette.OK)
 
 
 func _on_hover_enter() -> void:
@@ -184,6 +184,8 @@ func _refresh_hover() -> void:
 	if current_level < MAX_LEVEL:
 		que.nota = "Mejorar: %s monedas" % NumFormat.short(upgrade_cost)
 		que.color_nota = UIPalette.GOLD if InventoryManager.arcane_coins >= upgrade_cost else UIPalette.TEXT_DIM
+	if not amigos.is_empty():
+		que.extra = Amigos.nota(amigos)
 	Cartel.poner(self, _fx.alto, que)
 
 
@@ -218,12 +220,16 @@ func _exit_tree() -> void:
 func _total_craft_time() -> float:
 	if _current_recipe == null:
 		return 0.0
-	var t: float = _current_recipe.crafting_time * crafting_time_multiplier / EmporiumUpgradeManager.craft_speed_multiplier()
+	var t: float = _current_recipe.crafting_time * crafting_time_multiplier / EmporiumUpgradeManager.craft_speed_multiplier() / (1.0 + Amigos.EXTRA * amigos.size())
 	# La primera poción, sin prisa: que dé tiempo a ver el botón de remover.
 	return maxf(t, 12.0) if TutorialManager.current_step == TutorialManager.Step.CRAFT_POWDER else t
 
 
 func _process(delta: float) -> void:
+	_revisa -= delta
+	if _revisa <= 0.0:
+		_revisa = REVISAR
+		_revisar()
 	_apply_idle_bob(delta)
 	if _encima:
 		_refresh_hover()
@@ -245,12 +251,17 @@ func _apply_idle_bob(delta: float) -> void:
 	var amp: float = 2.5 if _is_crafting else 1.0
 	var freq: float = 4.0 if _is_crafting else 1.6
 	_sprite.position.y = _sprite_base_y + sin(_bob_time * freq) * amp
-	# Halo dorado pulsante cuando idle Y hay receta crafteable: invita a usarla.
-	if not _is_crafting and _has_craftable_recipe():
+	# Halo dorado solo si ahora mismo puede hacer algo que espera un cliente.
+	if _util and not _is_crafting:
 		var pulse: float = 0.5 + 0.5 * sin(_bob_time * 3.0)
 		_sprite.modulate = Color(1.0, 1.0, 1.0).lerp(Color(1.35, 1.20, 0.75), pulse * 0.55)
 	elif _sprite.modulate != Color.WHITE:
 		_sprite.modulate = Color.WHITE
+
+
+func _hace_algo_pedido() -> bool:
+	return get_filtered_recipes().any(func(r): return Demanda.quien_espera(r.output_item) != "" \
+			and InventoryManager.has_items(r.get_ingredient_pairs()))
 
 
 func _has_craftable_recipe() -> bool:

@@ -159,9 +159,11 @@ func _plantar_arbol(parent: Node, especie: StringName, pos: Vector2) -> void:
 	BuildManager.register_prebuilt(a, a.global_position, &"deco_tree_%s" % especie, 0)
 
 
-## Celda libre, en tierra y fuera de las sendas.
+## Celda libre, en tierra, fuera de las sendas y sin tapar el arco ni sus faroles.
 func _hay_sitio(pos: Vector2) -> bool:
-	return not GridManager.is_cell_occupied(GridManager.world_to_grid(pos)) \
+	var celda: Vector2i = GridManager.world_to_grid(pos)
+	return not GridManager.is_cell_occupied(celda) and celda not in BuildManager.FAROLES.values() \
+			and not ZoneDoor.PIES.any(func(p): return p.has_point(pos)) \
 			and Isla.firme(pos) and not _mapa.es_senda(pos)
 
 

@@ -42,6 +42,8 @@ func _ready() -> void:
 		_ritmo()
 		await _toque()
 		await _taller()
+		await _taller_sala()
+		await _biblioteca()
 		_encargos()
 		_ayudas()
 		await _criterio()
@@ -375,7 +377,7 @@ func _llegadas() -> void:
 	for c in idos:
 		c.leave()
 	var t: float = 0.0
-	while t < 60.0 and gente.values().any(func(g): return g.fin == 0.0):
+	while t < 60.0 and (gente.values().any(func(g): return g.fin == 0.0) or idos.any(func(c): return is_instance_valid(c))):
 		await get_tree().physics_frame
 		t += get_physics_process_delta_time()
 		for g in gente.values():
@@ -1108,13 +1110,238 @@ func _taller() -> void:
 	est._craft_timer = -30.0
 	maga.acudir(est)
 	await get_tree().create_timer(3.0).timeout
-	_ok("la maga echa una mano", maga._manos and maga._anim_sprite.animation in [&"cucharon", &"martillo", &"varita"], maga._anim_sprite.animation)
+	_ok("la maga echa una mano", maga._manos and maga._anim_sprite.animation in [&"cucharon", &"martillo", &"varita"], [maga._anim_sprite.animation, maga.state, maga._manos, maga.global_position, maga._puesto, maga.ocupada(), maga.velocity])
+	# Con un mueble en medio, llega igual.
+	maga.global_position = maga._puesto + Vector2(-90, 0)
+	maga._ponerse(est)
+	var estorbo := Node2D.new()
+	est.get_parent().add_child(estorbo)
+	estorbo.global_position = maga._puesto + Vector2(-45, 0)
+	SolidBase.attach(estorbo, Vector2(20, 60))
+	await get_tree().create_timer(2.5).timeout
+	_ok("un mueble no la para", maga._manos, [maga.global_position, maga._puesto])
+	estorbo.queue_free()
 	est._queue.clear()
 	est._craft_timer = 1e6
 	await get_tree().create_timer(0.4).timeout
 	_ok("y vuelve al terminar", maga.state != ProtagonistAI.State.TRABAJANDO)
 	IdleAutomationManager.auto_orders = auto
 	UIManager.close_active()
+
+
+## El taller que crece, los muebles amigos, los cofres, las voces, la puerta y el portal.
+## Los faroles de serie en su sitio, y los aprendices estudiando delante de los libros.
+func _biblioteca() -> void:
+	var celdas: Array = BuildManager.FAROLES.values()
+	var barril: BuildableData = BuildManager._find_buildable_by_id(&"deco_barril_deco")
+	_ok("los faroles de serie no estorban", celdas.all(func(c): return (Isla.firme(GridManager.grid_to_world(c))
+			and not GridManager.is_wall_cell(c) and BuildManager._estorba(c, barril) == "")), celdas)
+	var antes: Dictionary = BuildManager.get_save_state().duplicate(true)
+	var desde := Vector2i(-30, -1)
+	var hasta: Vector2i = BuildManager.FAROLES[desde]
+	for c in [desde, hasta]:
+		var hay = GridManager._occupied.get(c)
+		if is_instance_valid(hay):
+			GridManager.remove_area(hay)
+			hay.free()
+	BuildManager._purgar_celdas_muertas()
+	var mundo: Node = get_tree().get_first_node_in_group("world_container")
+	for coste in [60, 0]:
+		var f: Node2D = load("res://scenes/environment/decorations/decoration_lantern.tscn").instantiate()
+		mundo.add_child(f)
+		BuildManager.register_prebuilt(f, GridManager.grid_to_world(desde), &"deco_lantern", coste)
+		BuildManager._recolocar_faroles()
+		_ok("el farol %s" % ("comprado no se toca" if coste > 0 else "de serie va a la puerta"),
+				GridManager.world_to_grid(f.global_position) == (desde if coste > 0 else hasta), f.global_position)
+		GridManager.remove_area(f)
+		f.free()
+		BuildManager._purgar_celdas_muertas()
+
+	var lib: Node2D = load("res://scenes/environment/research_station_library.tscn").instantiate() if get_tree().get_nodes_in_group("research_stations").is_empty() else null
+	if lib != null:
+		mundo.add_child(lib)
+		lib.global_position = Vector2(-1500, -40)
+	else:
+		lib = get_tree().get_nodes_in_group("research_stations")[0]
+	var hechas: Dictionary = ResearchManager.get_save_state()
+	var r: ResearchData = ResearchManager._all_research[0]
+	ResearchManager._completed.erase(r)
+	ResearchManager._active_research = r
+	ResearchManager._progress = 0.0
+	var dos: Array = []
+	for i in 2:
+		var w: WorkerBase = load("res://scenes/characters/worker_apprentice.tscn").instantiate()
+		mundo.add_child(w)
+		w.global_position = lib.global_position + Vector2(-60 + i * 120, 90)
+		w._capture_home()
+		w._sleep_scan = 999.0
+		dos.append(w)
+	var vistos: Dictionary = {}
+	var juntos: float = INF
+	for i in 1200:
+		await get_tree().physics_frame
+		for w in dos:
+			if w.state == GameEnums.WorkerState.WORKING:
+				vistos[w._gesto] = true
+		if dos.all(func(w): return w.state == GameEnums.WorkerState.WORKING):
+			juntos = minf(juntos, dos[0].global_position.distance_to(dos[1].global_position))
+		if vistos.has(&"") and juntos < INF:
+			break
+	_ok("buscan, leen y cambian de balda", vistos.has(&"alcanza") and vistos.has(&"lee") and vistos.has(&""), vistos.keys())
+	_ok("dos no se pisan", juntos > 14.0 and juntos < INF, juntos)
+	_ok("el estudio avanza", ResearchManager._progress > 1.0, ResearchManager._progress)
+	ResearchManager._progress = r.research_time
+	for i in 60:
+		await get_tree().physics_frame
+	_ok("al descubrirlo lo celebran", ResearchManager.is_completed(r) and dos.all(func(w): return w._gesto == &"eureka"), dos.map(func(w): return w._gesto))
+	for i in 180:
+		await get_tree().physics_frame
+	_ok("y vuelven a lo suyo", dos.all(func(w): return w.state == GameEnums.WorkerState.IDLE), dos.map(func(w): return w.state))
+	for w in dos:
+		w.free()
+	ResearchManager.load_save_state(hechas)
+	BuildManager.load_save_state(antes)
+
+
+func _taller_sala() -> void:
+	var mundo: Node = get_tree().get_first_node_in_group("world_container")
+	var sala: SalaTaller = mundo.get_node("SalaTaller")
+	var hechas: int = StatsManager.get_stat("items_crafted_total")
+	var vistos: Array = []
+	for n in [0, 100, 2000]:
+		StatsManager.stats["items_crafted_total"] = n
+		sala._mirar()
+		vistos.append([sala.nivel(), sala._retirables.size()])
+	_ok("el taller crece con lo fabricado", vistos == [[1, 6], [2, 6], [3, 6]], vistos)
+	var pieza: Array = sala._retirables[0]
+	var estorbo := Node2D.new()
+	mundo.add_child(estorbo)
+	var suya: Vector2i = pieza[1].filter(func(c): return not GridManager.is_cell_occupied(c))[0]
+	GridManager.place_object(suya, estorbo)
+	sala._retirar()
+	_ok("la pieza cede el sitio a un mueble", not pieza[0].visible)
+	GridManager.remove_object(suya)
+	estorbo.queue_free()
+	StatsManager.stats["items_crafted_total"] = hechas
+	sala._mirar()
+
+	# Una estación con sus amigos cerca.
+	var est: Workstation = null
+	for e in get_tree().get_nodes_in_group("workstations"):
+		if e is Workstation and e.station_type == GameEnums.StationType.CAULDRON:
+			est = e
+	est._queue.clear()
+	var rec: RecipeData = est.get_filtered_recipes()[0]
+	est._begin_craft(rec)
+	var libro: Dictionary = BuildManager._grid_buildable_lookup.duplicate()
+	var c0: Vector2i = GridManager.world_to_grid(est.global_position)
+	for c in BuildManager._grid_buildable_lookup.keys():
+		if BuildManager._grid_buildable_lookup[c] in Amigos.DE[est.station_type]:
+			BuildManager._grid_buildable_lookup.erase(c)
+	est._revisar()
+	var solo: float = est._total_craft_time()
+	var tiempos: Array = []
+	for q in [[Vector2i(40, 0), &"deco_mortar_pestle"], [Vector2i(2, 1), &"deco_mortar_pestle"], [Vector2i(2, 2), &"deco_mortar_pestle"], [Vector2i(-2, 1), &"deco_potion_jar"]]:
+		BuildManager._grid_buildable_lookup[c0 + q[0]] = q[1]
+		est._revisar()
+		tiempos.append(snappedf(solo / est._total_craft_time(), 0.01))
+	_ok("los amigos ayudan de cerca y sin repetir", tiempos == [1.0, 1.05, 1.05, 1.1], tiempos)
+	BuildManager._grid_buildable_lookup.assign(libro)
+	for t in Amigos.DE:
+		for id in Amigos.DE[t]:
+			var b: BuildableData = BuildManager._find_buildable_by_id(id)
+			_ok("%s existe y cabe en el taller" % id, b != null and BuildManager.cabe_en(b, GameEnums.ZoneType.WORKSHOP) and b.decoration_category != &"wall")
+
+	# Suena la que trabaja, una por tipo, y calla al acabar.
+	est._revisar()
+	var iguales: Array = WorkstationManager.get_by_type(est.station_type)
+	_ok("trabajando suena una", iguales.filter(func(e): e._revisar(); return e._voz._si).size() == 1)
+	for e in iguales:
+		e._is_crafting = false
+		e._current_recipe = null
+		e._queue.clear()
+	est._revisar()
+	_ok("y parada calla", iguales.all(func(e): e._revisar(); return not e._voz._si))
+	# Brilla solo si puede hacer algo que alguien espera.
+	for p in rec.get_ingredient_pairs():
+		InventoryManager.add_item(p.item, p.qty)
+	Demanda.olvidar()
+	Demanda._contar()
+	Demanda._pedidos.clear()
+	Demanda._fabricar.clear()
+	est._revisar()
+	var sin_pedido: bool = est._util
+	Demanda._pedidos[rec.output_item.id] = "Zoraida"
+	est._revisar()
+	_ok("brilla solo si alguien lo espera", est._util and not sin_pedido)
+	Demanda.olvidar()
+
+	# Los cofres se llenan por orden, y se abre el que recibe.
+	var cofres: Array = get_tree().get_nodes_in_group("storage")
+	while cofres.size() < 3:
+		var nuevo: Node2D = load("res://scenes/environment/storage_chest.tscn").instantiate()
+		mundo.add_child(nuevo)
+		nuevo.global_position = Vector2(-1500, 0)
+		cofres = get_tree().get_nodes_in_group("storage")
+	var bolsa: Dictionary = InventoryManager.items.duplicate()
+	var item: ItemData = rec.output_item
+	InventoryManager.items.clear()
+	InventoryManager._cache_dirty = true
+	for c in cofres:
+		c._mirar()
+	_ok("bolsa vacía, cofres vacíos", cofres.all(func(c): return c.estado() == 0))
+	InventoryManager.add_item(item, int(InventoryManager.max_capacity * 1.5 / cofres.size()))
+	_ok("se llenan por orden", cofres[0].estado() == 2 and cofres[1].estado() == 1 and cofres[2].estado() == 0)
+	_ok("se abre al guardar", cofres[1]._dibujo.frame == 4 and cofres[2]._dibujo.frame == 0)
+	InventoryManager.items = bolsa
+	InventoryManager._cache_dirty = true
+
+	# La puerta: nadie cambia de sala por el muro, y se abre al llegar.
+	var mal: int = 0
+	for y in [-90.0, 34.0, 60.0, 180.0]:
+		for d in [1.0, -1.0]:
+			var a := Vector2(-770 - 300 * d, y)
+			var b := Vector2(-770 + 300 * d, -y)
+			for i in 600:
+				var luego: Vector2 = a.move_toward(PuertaSalas.rodear(a, b), 3.0)
+				mal += int(signf(a.x + 770.0) != signf(luego.x + 770.0) and absf(luego.y - 34.0) > 14.0)
+				a = luego
+			mal += int(a.distance_to(b) > 4.0)
+	_ok("de sala a sala, siempre por la puerta", mal == 0, mal)
+	var cam: Node = get_tree().get_first_node_in_group("zone_camera")
+	cam.goto_zone(&"taller")
+	var maga: ProtagonistAI = get_tree().get_first_node_in_group("protagonist")
+	var auto: bool = IdleAutomationManager.auto_orders
+	IdleAutomationManager.auto_orders = false
+	maga.state = ProtagonistAI.State.IDLE_HOME
+	maga.global_position = Vector2(-880, 60)
+	maga.cruzar_puerta()
+	var puerta: PuertaSalas = mundo.get_node("PuertaSalas")
+	var cruzada: float = -1.0
+	for i in 400:
+		await get_tree().physics_frame
+		if cruzada < 0.0 and maga.global_position.x > PuertaSalas.SITIO.x:
+			cruzada = puerta._t
+		if maga.global_position.x > -700.0:
+			break
+	_ok("la maga pasa andando con la puerta abierta", maga.global_position.x > -700.0 and cruzada == 1.0, [maga.global_position, cruzada])
+	_ok("y la cámara va con ella", cam.get_current_zone().name == &"recepcion")
+	await get_tree().create_timer(1.2).timeout
+	_ok("se cierra detrás", puerta._t == 0.0)
+	IdleAutomationManager.auto_orders = auto
+
+	# El portal del patio: un arco a cada lado, y nadie construye encima.
+	var arcos: Array = get_tree().get_nodes_in_group("zone_doors").filter(func(z): return z.arco != &"")
+	_ok("un arco en cada lado, enlazados", arcos.size() == 2 and arcos[0].linked_portal() == arcos[1] and arcos[1].linked_portal() == arcos[0])
+	BuildManager._current_buildable = BuildManager._find_buildable_by_id(&"deco_barril_deco")
+	var monedas: int = InventoryManager.arcane_coins
+	InventoryManager.arcane_coins = 5000
+	_ok("ante el portal no se construye", BuildManager._placement_error(GridManager.world_to_grid(Vector2(-1775, -100))) == "Ahí está el portal.", BuildManager._placement_error(GridManager.world_to_grid(Vector2(-1775, -100))))
+	_ok("ni en el del patio, que está en tierra", Isla.firme(ZoneDoor.EN_PATIO) and BuildManager._estorba(GridManager.world_to_grid(ZoneDoor.EN_PATIO), BuildManager._current_buildable) != ""
+			and ZoneExpansionManager.natural_rect(0).has_point(ZoneDoor.EN_PATIO))
+	_ok("ni tapando la puerta", BuildManager._placement_error(GridManager.world_to_grid(PuertaSalas.DELANTE[0].get_center())) == "Por ahí se pasa a la otra sala.", BuildManager._placement_error(GridManager.world_to_grid(PuertaSalas.DELANTE[0].get_center())))
+	InventoryManager.arcane_coins = monedas
+	BuildManager._current_buildable = null
 
 
 func _toque() -> void:

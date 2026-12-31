@@ -12,10 +12,11 @@ var _titulo: Label
 var _icono: TextureRect
 var _detalle: Label
 var _barra: ProgressBar
+var _extra: Label
 var _nota: Label
 
 
-## `que`: titulo, detalle, y si hacen falta icono, color, barra (0 a 1), nota y color_nota.
+## `que`: titulo, detalle, y si hacen falta icono, color, barra (0 a 1), extra, nota y color_nota.
 static func poner(quien: Node2D, alto: float, que: Dictionary) -> void:
 	if not is_instance_valid(_yo):
 		_yo = Cartel.new()
@@ -60,6 +61,9 @@ func _init() -> void:
 	_barra.custom_minimum_size = Vector2(0, 9)
 	_barra.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(_barra)
+	_extra = MesaMezcla._texto_corto("")
+	_extra.add_theme_color_override(&"font_color", UIPalette.OK)
+	v.add_child(_extra)
 	_nota = MesaMezcla._texto_corto("")
 	v.add_child(_nota)
 	_soltar()
@@ -80,6 +84,8 @@ func _poner(quien: Node2D, alto: float, que: Dictionary) -> void:
 	_detalle.add_theme_color_override(&"font_color", que.get("color", UIPalette.TEXT))
 	_barra.visible = que.has("barra")
 	_barra.value = que.get("barra", 0.0)
+	_extra.text = que.get("extra", "")
+	_extra.visible = _extra.text != ""
 	_nota.text = que.get("nota", "")
 	_nota.visible = _nota.text != ""
 	_nota.add_theme_color_override(&"font_color", que.get("color_nota", UIPalette.TEXT_DIM))

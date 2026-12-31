@@ -8,7 +8,7 @@ signal fin
 
 const ACERA: float = -214.0
 const PUERTA := Vector2(-300, -170)
-const LAMPARA := Vector2(16, -16)
+const LAMPARA := Vector2(16, -112)   ## la de la chimenea: BuildManager.FAROLES
 const ESPERA_CLIC: float = 6.0      ## si no se pulsa la lámpara, la encuentra sola
 const TRASTOS: Array = [
 	["telarana", Vector2(-752, -130), false], ["telarana", Vector2(152, -130), true],
@@ -139,7 +139,7 @@ func _rodar() -> void:
 		_maga.flip_h = false
 		_maga.play(&"walk_side")
 		_di("¡Achís! Cuánto polvo. ¿Dónde estaba la lámpara?", 2))
-	_tw.tween_property(_maga, "position", LAMPARA + Vector2(-130, 14), 2.0)
+	_tw.tween_property(_maga, "position", LAMPARA + Vector2(-90, 46), 2.0)
 	_tw.tween_callback(func():
 		_maga.play(&"idle_side")
 		_luz_lampara = 60.0

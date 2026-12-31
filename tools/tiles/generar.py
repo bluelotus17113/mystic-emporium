@@ -465,6 +465,25 @@ def suelo_sala(n, x, y):
     return s
 
 
+def suelo_taller(n, x, y):
+    """El taller: 1 tablas viejas con polvo, 2 tablas enceradas, 3 espiga de roble con taco."""
+    if n == 1:
+        s = tablas(x, y, "8f6547 9a7050 a67c5a b08866", "6b4a38", 10, 78, s=3)
+        k = azar(x // 4, y // 2, 11) + azar(x // 14, y // 7, 12)
+        s[k > 1.74] = hx("b7a08a")[0]                      # pelusa
+        return s
+    if n == 2:
+        return tablas(x, y, "a9713f b87f4b c68e58 d6a26b", "8a5a3a", 10, 78, s=3)
+    A, L = 12, 44                                           # espiga: tramos en zigzag
+    col = x // L
+    v = y + np.where(col % 2 == 0, x % L, L - 1 - x % L) // 2
+    r = hx("99603c a56a42 ae7349 b87d51 c48a5c")
+    t = 1 + np.round(azar(col, v // A, 8) * 2) + (v % A == 1) * .6 - (azar(x // 5, v, 9) > .9)
+    s = r[np.clip(np.round(t), 0, 4).astype(int)]
+    s[(v % A == 0) | (x % L == 0)] = hx("8a5438")[0]
+    return s
+
+
 def interior(nombre, nivel=1):
     """Suelo de la sala (la caja sale del original) y paredes de paredes.py."""
     a = np.array(Image.open(ORIG / f"{nombre}_background.png").convert("RGBA"))
@@ -477,7 +496,7 @@ def interior(nombre, nivel=1):
     suelo[f.min():f.max() + 1, c.min():c.max() + 1] = True
     x, y = malla(W, H)
     if taller:
-        s = tablas(x, y, "a9713f b87f4b c68e58 d6a26b", "8a5a3a", 10, 78, s=3)
+        s = suelo_taller(nivel, x, y)
     else:
         s = suelo_sala(nivel, x, y)
     fy = np.where(suelo)[0].min()
@@ -486,6 +505,10 @@ def interior(nombre, nivel=1):
     fy1 = np.where(suelo)[0].max()
     a = paredes.pinta(a, nombre, fx0, fy, fx1, fy1)
     a[suelo, :3] = s[suelo]
+    if taller and nivel == 3:                              # cenefa de nogal con filete de oro
+        d = np.minimum(np.minimum(x - fx0, fx1 - x), np.minimum(y - fy, fy1 - y))
+        for q, c in ((suelo & (d < 9), "6e3f30"), (suelo & (d < 8), "7c4a36"), (suelo & ((d == 3) | (d == 6)), "c98a3c"), (suelo & ((d == 4) | (d == 5)), "5c3230")):
+            a[q, :3] = hx(c)[0]
     # la pared pesa sobre el suelo: sombra de contacto en dos pasos, y un filo a los lados
     for z, k in ((y < fy + 9, .88), (y < fy + 4, .84), (x < fx0 + 3, .86)):
         z = suelo & z
@@ -494,11 +517,12 @@ def interior(nombre, nivel=1):
 
 
 CAJA_SALA = (14, 46, 466, 208)
+CAJA_TALLER = (14, 46, 546, 208)
 
 
-def solo_suelo(a):
-    """La caja del suelo de la recepción, sin paredes (SalaRecepcion.SUELO la vuelve a colocar)."""
-    x0, y0, x1, y1 = CAJA_SALA
+def solo_suelo(a, caja=CAJA_SALA):
+    """La caja del suelo de una sala, sin paredes (el juego la vuelve a colocar encima)."""
+    x0, y0, x1, y1 = caja
     return a[y0:y1, x0:x1]
 
 
@@ -555,6 +579,7 @@ def main():
     guarda(sala, fon / "recepcion_background.png")
     for n in (2, 3):                                     # las otras dos salas: solo cambia el suelo
         guarda(solo_suelo(interior("recepcion", n)), fon / f"sala_suelo_{n}.png")
+        guarda(solo_suelo(interior("taller", n), CAJA_TALLER), fon / f"taller_suelo_{n}.png")
     import fachada
     import vida
     fuera = fachada.pinta()[0]

@@ -9,8 +9,8 @@ extends Area2D
 ##  - Colocables (comprados en el menú de obra, en PAREJA): se enlazan por
 ##    `pair`/`pair_id` directamente entre sí, en cualquier zona.
 ##
-## Es un VFX dibujado por código (anillos translúcidos que giran, aplanados al
-## suelo): minimalista y transparente, deja ver el suelo. Solo actúa como portal
+## Los colocables son un VFX dibujado por código (anillos translúcidos que giran,
+## aplanados al suelo). Los del taller y el patio son un arco de piedra (ver `arco`). Solo actúa como portal
 ## real cuando `live == true` (el fantasma de colocación queda como preview).
 
 const R: float = 26.0            ## radio del portal en px
@@ -32,6 +32,15 @@ var my_zone: StringName = &""       ## zona en la que está
 var pair: ZoneDoor = null
 var pair_id: int = -1
 
+const EN_TALLER := Vector2(-1775, -100)   ## contra la pared del fondo
+const EN_PATIO := Vector2(-7140, 84)      ## en la pradera, dentro del jardín más pequeño
+const PIES: Array[Rect2] = [Rect2(-1832, -200, 114, 132), Rect2(-7196, 28, 112, 80)]   ## donde no se construye
+## &"taller" o &"patio": en vez del círculo del suelo, el arco de ese lado
+## (tools/objetos/taller.py).
+var arco: StringName = &""
+var _vortice: Sprite2D
+var _runas: Sprite2D
+
 var _hover: bool = false
 var _t: float = 0.0
 var _flash_t: float = 0.0
@@ -44,36 +53,108 @@ func setup(mine: StringName, target: StringName) -> void:
 
 func _ready() -> void:
 	_t = randf() * TAU  # cada portal gira/pulsa con su propio desfase
-	z_index = -1        # VFX de suelo: sobre el fondo, bajo los personajes
-	# Blend aditivo: los anillos brillan y el suelo se ve a través.
-	var mat := CanvasItemMaterial.new()
-	mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-	material = mat
+	if arco != &"":
+		_levantar_arco()
+	else:
+		z_index = -1        # VFX de suelo: sobre el fondo, bajo los personajes
+		# Blend aditivo: los anillos brillan y el suelo se ve a través.
+		var mat := CanvasItemMaterial.new()
+		mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		material = mat
 	if live:
 		add_to_group("zone_doors")
 		input_pickable = true
 		monitoring = false
 		monitorable = false
 		var col := CollisionShape2D.new()
-		var shape := CircleShape2D.new()
-		shape.radius = R
+		var shape: Shape2D = CircleShape2D.new() if arco == &"" else RectangleShape2D.new()
+		if arco == &"":
+			shape.radius = R
+		else:
+			shape.size = Vector2(84, 112)
+			col.position.y = -54.0
 		col.shape = shape
 		add_child(col)
 		input_event.connect(_on_input_event)
-		mouse_entered.connect(func() -> void: _hover = true)
-		mouse_exited.connect(func() -> void: _hover = false)
+		mouse_entered.connect(_encima.bind(true))
+		mouse_exited.connect(_encima.bind(false))
 	else:
 		input_pickable = false  # el fantasma de colocación no intercepta clics
+
+
+func _levantar_arco() -> void:
+	_vortice = _dibujo("vortice", Vector2(0, -31))
+	_vortice.hframes = 8
+	_dibujo("", Vector2(0, -30))
+	_runas = _dibujo("runas", Vector2(0, -30))
+	var luz: Node2D = preload("res://scripts/environment/warm_light.gd").new()
+	luz.glow_scale = 0.9
+	luz.glow_offset = Vector2(0, -44)
+	luz.base_glow = 0.16
+	luz.night_glow = 0.4
+	luz.glow_color = Color(0.45, 0.95, 0.8) if arco == &"taller" else Color(1.0, 0.7, 0.5)
+	add_child(luz)
+	luz.remove_from_group("warm_spot")
+	# Motas que suben del umbral.
+	var m := CPUParticles2D.new()
+	m.amount = 9
+	m.lifetime = 2.6
+	m.preprocess = 2.6
+	m.position = Vector2(0, -22)
+	m.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	m.emission_rect_extents = Vector2(34, 4)
+	m.direction = Vector2.UP
+	m.spread = 14.0
+	m.gravity = Vector2.ZERO
+	m.initial_velocity_min = 12.0
+	m.initial_velocity_max = 30.0
+	m.scale_amount_min = 2.0
+	m.scale_amount_max = 2.0
+	var g := Gradient.new()
+	g.set_color(0, luz.glow_color)
+	g.set_color(1, Color(luz.glow_color, 0.0))
+	m.color_ramp = g
+	add_child(m)
+
+
+func _dibujo(parte: String, sube: Vector2) -> Sprite2D:
+	var s := Sprite2D.new()
+	s.texture = load("res://art/sprites/environment/portal_%s%s.png" % [arco, "_" + parte if parte != "" else ""])
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	s.scale = Vector2(2, 2)
+	s.offset = sube
+	add_child(s)
+	return s
 
 
 func _process(delta: float) -> void:
 	_t += delta
 	if _flash_t > 0.0:
 		_flash_t -= delta
-	queue_redraw()
+	if arco == &"":
+		queue_redraw()
+		return
+	var golpe: float = clampf(_flash_t / 0.5, 0.0, 1.0)
+	_t += delta * 3.0 * golpe   # al cruzarlo gira más deprisa
+	_vortice.frame = int(_t * 7.0) % 8
+	_vortice.modulate = Color.WHITE * (1.0 + 0.9 * golpe + (0.15 if _hover else 0.0))
+	_runas.modulate.a = maxf(golpe, 1.0 if _hover else 0.35 + 0.35 * sin(_t * PULSE_SPEED))
+
+
+func _encima(si: bool) -> void:
+	_hover = si
+	if arco == &"":
+		return
+	Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if si else Input.CURSOR_ARROW)
+	if si:
+		Cartel.poner(self, 116.0, {"titulo": "Portal", "detalle": "Salir al patio" if arco == &"taller" else "Volver al taller"})
+	else:
+		Cartel.quitar(self)
 
 
 func _draw() -> void:
+	if arco != &"":
+		return
 	# Intensidad base: sube al pasar el mouse y con el destello de activación.
 	var a: float = 0.85
 	if _hover:
@@ -150,7 +231,7 @@ func _on_input_event(_vp: Node, event: InputEvent, _idx: int) -> void:
 	var mb := event as InputEventMouseButton
 	if mb.button_index != MOUSE_BUTTON_LEFT or not mb.pressed:
 		return
-	if _build_mode_active():
+	if en_obra():
 		return
 	var proto: Node = get_tree().get_first_node_in_group("protagonist")
 	if proto != null and proto.has_method("walk_through_door"):
@@ -158,7 +239,7 @@ func _on_input_event(_vp: Node, event: InputEvent, _idx: int) -> void:
 		get_viewport().set_input_as_handled()
 
 
-func _build_mode_active() -> bool:
+static func en_obra() -> bool:
 	return BuildManager.is_active() or BuildManager.is_move_active() \
 			or BuildManager.is_demolish_active() or BuildManager.is_copy_active()
 
@@ -166,4 +247,7 @@ func _build_mode_active() -> bool:
 ## Destello mágico al cruzarlo (feedback de activación).
 func open_flash() -> void:
 	_flash_t = 0.5
-	AudioManager.play_named(&"bubble", 0.12)
+	if arco != &"":
+		AudioManager.play_named(&"portal", 0.05, -4.0)
+	else:
+		AudioManager.play_named(&"bubble", 0.12)
