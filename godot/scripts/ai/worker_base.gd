@@ -136,6 +136,18 @@ var _melee_cd: float = 0.0
 
 signal state_changed(new_state: GameEnums.WorkerState)
 
+## Recoger se ve: el gesto de cada oficio y cuántos golpes da. Al último, lo coge.
+const FAENA: Dictionary = {
+	GameEnums.WorkerType.DUENDE: {"golpes": 1, "dura": 0.6, "saltan": FaenaFx.HOJAS, "suena": &""},
+	GameEnums.WorkerType.GOLEM: {"golpes": 2, "dura": 0.45, "saltan": FaenaFx.PIEDRA, "suena": &"pico"},
+	GameEnums.WorkerType.LENADOR: {"golpes": 2, "dura": 0.42, "saltan": FaenaFx.ASTILLAS, "suena": &"hacha"},
+	GameEnums.WorkerType.ESPIRITU: {"golpes": 1, "dura": 0.7, "saltan": FaenaFx.LUCES, "suena": &""},
+}
+const GOLPES_ARBOL: int = 6
+const AL_LADO: float = 26.0     ## a esta distancia de lo que recoge
+var _golpes: int = 0            ## los que faltan
+var _golpe: float = 0.0         ## lo que falta para el siguiente
+
 
 func _ready() -> void:
 	add_to_group("workers")
@@ -151,6 +163,7 @@ func _ready() -> void:
 	_mood = _make_mood_bubble()
 	_mood_accum = randf_range(MOOD_MIN, MOOD_MAX)
 	_anim_sprite = get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
+	_aprender_faena()
 	# Combate de asedio: vida + recuperación al terminar.
 	_combat_hb = HealthBar.new()
 	add_child(_combat_hb)
@@ -740,7 +753,9 @@ func _physics_process(delta: float) -> void:
 				_on_arrived_at_target()
 		GameEnums.WorkerState.WORKING:
 			_action_timer -= delta
-			if _action_timer <= 0.0:
+			if _golpes > 0:
+				_faenar(delta)
+			elif _action_timer <= 0.0:
 				_change_state(GameEnums.WorkerState.IDLE)
 		_:
 			pass
@@ -812,6 +827,11 @@ func _pasos(delta: float) -> void:
 
 func _update_anim(delta: float) -> void:
 	var is_moving: bool = velocity.length_squared() > 4.0
+	if state == GameEnums.WorkerState.WORKING and _golpes > 0 and not is_moving:
+		_anim_sprite.flip_h = _facing_x < 0.0
+		if _anim_sprite.sprite_frames.has_animation(&"faena") and _anim_sprite.animation != &"faena":
+			_anim_sprite.play(&"faena")
+		return
 	# Workers con hoja direccional (idle/walk × down/up/side): eligen animación
 	# por el eje dominante del movimiento, flip_h para izquierda.
 	if _anim_sprite != null and _anim_sprite.sprite_frames != null \
@@ -1231,27 +1251,77 @@ func _release_target() -> void:
 
 func _on_arrived_at_target() -> void:
 	if target is ResourceNode:
-		(target as ResourceNode).collect()
+		var f: Dictionary = FAENA[worker_type]
+		velocity = Vector2.ZERO
+		_golpes = GOLPES_ARBOL if target is TreeNatural else int(f.golpes)
+		_golpe = f.dura * 0.6   # el golpe cae a mitad del gesto
+		_face_toward(target.global_position)
+		_change_state(GameEnums.WorkerState.WORKING)
+
+
+func _aprender_faena() -> void:
+	if _anim_sprite == null or not FAENA.has(worker_type):
+		return
+	var hoja: String = _anim_sprite.sprite_frames.get_frame_texture(&"idle_side", 0).atlas.resource_path.replace("_anim", "_faena")
+	var sf: SpriteFrames = _anim_sprite.sprite_frames   # la comparten todos los del oficio
+	if sf.has_animation(&"faena") or not ResourceLoader.exists(hoja):
+		return
+	sf.add_animation(&"faena")
+	sf.set_animation_speed(&"faena", 4.0 / FAENA[worker_type].dura)
+	for i in 4:
+		var at := AtlasTexture.new()
+		at.atlas = load(hoja)
+		at.region = Rect2(i * 64, 0, 64, 64)
+		sf.add_frame(&"faena", at)
+
+
+func _faenar(delta: float) -> void:
+	if not is_instance_valid(target) or not target.is_available():   # se lo han llevado
+		_golpes = 0
+		_release_target()
+		_change_state(GameEnums.WorkerState.IDLE)
+		return
+	_golpe -= delta
+	if _golpe > 0.0:
+		return
+	var f: Dictionary = FAENA[worker_type]
+	_golpe = f.dura
+	_golpes -= 1
+	if visible:
+		FaenaFx.saltar(target, f.saltan)
+		AudioManager.play_positional(f.suena, target.global_position, 0.12)
+	if _golpes == 0:
+		target.collect()
 		target = null
 		gain_xp(1)
 		_change_state(GameEnums.WorkerState.IDLE)
+
+
+## Al lado de lo que recoge, no encima.
+func _sitio_de(t: Node2D) -> Vector2:
+	if not t is ResourceNode:
+		return t.global_position
+	var lado: float = -1.0 if global_position.x < t.global_position.x else 1.0
+	return t.global_position + Vector2(lado * (AL_LADO + (14.0 if t is TreeNatural else 0.0)), 2.0)
 
 
 func _move_to(t: Node2D, delta: float) -> void:
 	if t == null or not is_instance_valid(t):
 		velocity = Vector2.ZERO
 		return
-	_drive_to(t.global_position, move_speed, delta)
+	_drive_to(_sitio_de(t), move_speed, delta)
 
 
 func _has_arrived(t: Node2D) -> bool:
 	if t == null:
 		return false
-	return global_position.distance_to(t.global_position) <= arrival_distance
+	return global_position.distance_to(_sitio_de(t)) <= arrival_distance
 
 
 func _change_state(new_state: GameEnums.WorkerState) -> void:
 	if state == new_state:
 		return
 	state = new_state
+	if new_state != GameEnums.WorkerState.WORKING:
+		_golpes = 0
 	state_changed.emit(new_state)

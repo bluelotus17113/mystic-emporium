@@ -1345,6 +1345,16 @@ def farol_tejado():
 
 
 @deco
+def tambor():
+    """El de ensayar: cabe por la puerta."""
+    o = Obj().C(0, 0, 0, 9, 14, "madera", r2=10, tex="tv").C(0, 0, 0, 9.8, 2, "rojo").C(0, 11.6, 0, 10.8, 2.6, "rojo").C(0, 14, 0, 9.6, .8, "crema")
+    for i in range(5):
+        a = i * pi / 4
+        o.L((9.6 * cos(a), 2, 9.6 * sin(a)), (10.6 * cos(a + .3), 11.6, 10.6 * sin(a + .3)), .6, "crema")
+    return o.L((-6, 15.6, 5), (8, 17, 1), .9, "clara").E(-6.6, 15.8, 5, 2.2, None, None, "blanco")
+
+
+@deco
 def dibujo_migas():
     """La tienda, dibujada por Migas, en un marco de palos."""
     o = Obj()

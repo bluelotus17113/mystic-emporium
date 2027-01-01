@@ -45,6 +45,9 @@ def tarea(t):
         if tipo == "maga":
             out[f"{nombre}_sit"] = motor.compania(F)
             out[f"{nombre}_oficio"] = motor.oficio(F)
+        cual = {"duende_anim": "recoge", "lenador_anim": "hacha", "golem_anim": "puno"}.get(nombre)
+        if cual:
+            out[nombre.replace("anim", "faena")] = motor.faena(F, cual)
         if nombre == "apprentice_anim":
             out["apprentice_estudio"] = motor.estudio(F)
         if nombre == "golem_anim":

@@ -1,0 +1,13 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Texture2D" path="res://art/sprites/environment/decoration_tambor.png" id="1_tex"]
+[ext_resource type="Script" path="res://scripts/environment/tambor.gd" id="2_scr"]
+
+[node name="DecoTambor" type="Node2D"]
+y_sort_enabled = true
+script = ExtResource("2_scr")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+texture_filter = 1
+scale = Vector2(2, 2)
+texture = ExtResource("1_tex")

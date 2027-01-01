@@ -110,3 +110,14 @@ func _al_talar(_n: ResourceNode) -> void:
 	padre.add_child(tocon)
 	tocon.global_position = global_position
 	AudioManager.play_named(&"tala")
+	# Cae hacia el lado contrario del leñador; `hide()` se queda con el nodo, no con la copa.
+	if not is_visible_in_tree() and not padre.is_visible_in_tree():
+		return
+	var lado: float = -1.0 if _reserved_by is Node2D and _reserved_by.global_position.x > global_position.x else 1.0
+	_copa.reparent(padre)
+	_copa.set_process(false)
+	_copa.skew = 0.0
+	var tw := _copa.create_tween()
+	tw.tween_property(_copa, "rotation", lado * PI * 0.48, 0.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(_copa, "modulate:a", 0.0, 0.5)
+	tw.tween_callback(_copa.queue_free)

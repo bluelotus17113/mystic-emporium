@@ -38,7 +38,6 @@ func _ready() -> void:
 	_wire_managers()
 	_wire_scene_objects()
 	_wire_audio_hooks()
-	SaveManager.mark_world_ready(true)
 	# Partículas ambientales por zona (luciérnagas/polvo/destellos).
 	var ambience := ZoneAmbience.new()
 	ambience.name = "ZoneAmbience"
@@ -212,14 +211,21 @@ func _ready() -> void:
 	# usa ese slot; si no, AUTO-CARGAMOS el save actual si existe (así el juego
 	# recupera la partida al arrancar directo, sin depender del menú). Sin save,
 	# se arranca limpio y el TutorialManager inicia el tutorial.
+	var entera: bool = true
 	if SaveManager.pending_load_slot >= 0:
 		var slot: int = SaveManager.pending_load_slot
 		SaveManager.pending_load_slot = -1
-		SaveManager.load_game(slot)
+		entera = SaveManager.load_game(slot)
 	elif SaveManager.has_save():
-		SaveManager.load_game(SaveManager.current_slot)
+		entera = SaveManager.load_game(SaveManager.current_slot)
 	else:
 		TutorialManager.start.call_deferred()
+	# Lo último: si algo de arriba falla, esto no llega a correr y nadie guarda un
+	# mundo a medias encima de la partida buena.
+	if entera:
+		SaveManager.mark_world_ready(true)
+	else:
+		NotificationManager.post("La partida no se ha cargado entera, así que no se va a guardar nada encima. Cierra y vuelve a abrir, o mira las copias en Ajustes.", NotificationManager.Kind.ALERT)
 	_resumen_de_ausencia()
 
 

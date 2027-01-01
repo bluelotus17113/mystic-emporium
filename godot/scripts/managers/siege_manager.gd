@@ -31,6 +31,7 @@ const BREAK_SECONDS: float = 6.0
 ## Cuánto a la izquierda (fuera de la pradera usable) aparecen los ogros, para
 ## verlos venir desde lejos con un trayecto largo. Limitado al borde del mapa.
 const APPROACH_MARGIN: float = 800.0
+const VERTICAL: float = 480.0    ## lo mismo, para los que vienen de arriba o de abajo
 const VENTAS_RUMOR: int = 12   ## desde cuándo se oye hablar de las pisadas
 
 var state: int = State.IDLE
@@ -206,8 +207,9 @@ func _start(cap: Dictionary = {}) -> void:
 	_prep_cd = PREP_SECONDS
 	state = State.ACTIVE
 	_spawn_base()
-	if cap.get("noche", false):
+	if cap.get("noche", false) or cap.get("niebla", false):
 		_noche = NocheOgros.new()
+		_noche.niebla = cap.get("niebla", false)
 		_noche.visible = _in_natural()
 		get_tree().get_first_node_in_group("world_container").add_child(_noche)
 	var cam: Node = get_tree().get_first_node_in_group("zone_camera")
@@ -236,7 +238,7 @@ func _next_wave() -> void:
 		_to_spawn = _cola.size()
 	wave_changed.emit(_wave, _total_waves)
 	AudioManager.play_named(&"wave_alarm")
-	NotificationManager.post("Oleada %d de %d: %d ogros." % [_wave, _total_waves, _to_spawn], NotificationManager.Kind.ALERT)
+	NotificationManager.post("Oleada %d de %d: %d ogros%s." % [_wave, _total_waves, _to_spawn, por_donde()], NotificationManager.Kind.ALERT)
 	if _wave >= _total_waves and _cap.is_empty():
 		_spawn_boss()
 
@@ -287,9 +289,13 @@ func _spawn_ogre() -> void:
 	var e := SiegeEnemy.new()
 	e.add_to_group("natural_visual")
 	world.add_child(e)
-	e.global_position = Isla.a_tierra(Vector2(
-		spawn_x,
-		randf_range(rect.position.y + 40.0, rect.end.y - 40.0)))
+	var p := Vector2(spawn_x, randf_range(rect.position.y + 40.0, rect.end.y - 40.0))
+	var de: Array = _lados()
+	var lado: StringName = de[_to_spawn % de.size()]
+	if lado != &"oeste":
+		p.x = randf_range(rect.get_center().x, rect.end.x)
+		p.y = rect.position.y - VERTICAL if lado == &"norte" else rect.end.y + VERTICAL
+	e.global_position = Isla.a_tierra(p)
 	e.setup(base_position,
 		_wave_hp * float(v["hp"]),
 		randf_range(float(v["smin"]), float(v["smax"])),
@@ -299,6 +305,27 @@ func _spawn_ogre() -> void:
 	e.visible = _in_natural()
 	_alive += 1
 	_to_spawn -= 1
+
+
+## Por dónde vienen en esta oleada.
+func _lados() -> Array:
+	var todos: Array = _cap.get("lados", [])
+	return [&"oeste"] if todos.is_empty() else todos[clampi(_wave - 1, 0, todos.size() - 1)]
+
+
+## «, por el norte y el oeste»; nada si solo hay un camino en toda la batalla.
+func por_donde() -> String:
+	return "" if not _cap.has("lados") else ", por el " + " y el ".join(_lados()).replace("norte y el sur y", "norte, el sur y")
+
+
+## El tambor del huerto: abre un claro en la niebla y a los que pilla dentro les entra el baile.
+func tocar_tambor() -> void:
+	if not is_active() or _noche == null:
+		return
+	_noche.abrir()
+	for e in get_tree().get_nodes_in_group("siege_enemies"):
+		if e.global_position.distance_to(base_position) < NocheOgros.CLARO:
+			e.bailar(2.5)
 
 
 ## Elige un tipo de ogro; los Colosos son más probables en oleadas avanzadas.
@@ -363,6 +390,11 @@ func _spawn_base() -> void:
 	huerto.scale = Vector2(2, 2)
 	huerto.offset.y = -huerto.texture.get_height() * 0.5 + 4
 	_base_node.add_child(huerto)
+	if _cap.get("niebla", false):
+		var t := Tambor.new()
+		t.batalla = true
+		_base_node.add_child(t)
+		t.position = Vector2(80, 22)
 	_base_bar = HealthBar.new()
 	_base_node.add_child(_base_bar)
 	_base_bar.setup(_base_hp_max, -84.0, true)

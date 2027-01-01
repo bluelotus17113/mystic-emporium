@@ -30,6 +30,10 @@ const CAPITULOS: Array = [
 	{"lugar": &"tiendas", "titulo": "De noche, para no molestar", "oleadas": [[3, 1, 0], [2, 3, 0], [3, 3, 1]], "noche": true,
 		"despues": &"encargo", "monedas": 600, "fama": 15, "plano": &"build_siege_frost_turret", "recuerdo": &"deco_dibujo_migas",
 		"aviso": "Las torretas solo tiran a lo que se ve. Alumbra con el ratón."},
+	{"lugar": &"tambor", "titulo": "El tambor", "oleadas": [[3, 2, 0], [3, 3, 0], [4, 3, 2]], "noche": false, "niebla": true,
+		"lados": [[&"oeste"], [&"norte", &"oeste"], [&"norte", &"sur", &"oeste"]],
+		"despues": &"cena", "monedas": 1000, "fama": 22, "plano": &"", "recuerdo": &"deco_tambor",
+		"aviso": "Toca el tambor del huerto: abre la niebla y no pueden evitar bailar."},
 ]
 
 ## Migas: 0 manos juntas, 1 con el dibujo, 2 con el bollo. `reta`: la primera respuesta
@@ -144,6 +148,58 @@ const E: Dictionary = {
 			[C, PIENSA, 0, "El que perdimos. Se cayó en un sitio con mucha agua y muchas ranas."],
 			[C, ORGULLO, 1, "Toma, el dibujo. Para que lo pongas en la tienda. Ya no hace falta que diga «no romper»."],
 			[N, 0, 0, "En el camino de vuelta, la maga deja el farol encendido. Por si alguien quiere mirar."],
+		],
+	},
+	&"tambor": {
+		"titulo": "El tambor", "de": "Los ogros, capítulo 3", "lugar": "La ciénaga, donde más ranas hay",
+		"fondo": "cienaga", "musica": &"twilight", "solo": true, "reta": true,
+		"guion": [
+			[N, 0, 0, "Mucha agua y muchas ranas. Y, en medio del barro, algo redondo del tamaño de una habitación."],
+			[M, SORPRESA, DEDO, "¡El tambor de Migas!"],
+			[N, 0, 0, "Tiene encima seis ranas. La más gorda bota, y todo el pantano hace «bom»."],
+			[M, PIENSA, LIBRO, "Entonces no eran truenos. Llevo un año recogiendo la ropa por culpa de una rana."],
+			[N, 0, 0, "Tira de él. El tambor no se mueve. Tira más. La que se hunde es ella."],
+			[M, RUBOR, DEDO, "Vale. Este se queda aquí."],
+			[N, 0, 0, "Por un roto del parche se ve otro tambor, pequeño, guardado dentro del grande. Pone: «Para ensayar»."],
+			[M, ALEGRE, DEDO, "Tú sí que cabes por la puerta."],
+			[N, 0, 0, "Las ranas la miran. La maza está ahí mismo. La niebla empieza a subir."],
+			[M, PIENSA, LIBRO, "Los mayores solo hablan del encargo cuando suena. ¿Y si lo toco?", [
+				["Tocarlo", [
+					[N, 0, 0, "Bom. Bom, bom. Suena tan bonito que da otro más, de propina."],
+					[N, 0, 0, "En la cordillera se apagan todas las lumbres a la vez. Luego se oyen pies. Muchos."],
+					[M, SORPRESA, DEDO, "Ay. ¿Qué he dicho?"]]],
+				["Hoy no", [
+					[M, NORMAL, LIBRO, "Mejor cuando tenga a todos en casa. Con esta niebla no se ve ni el sombrero."],
+					[N, 0, 0, "La rana gorda bota otra vez, decepcionada. Bom."]]]]],
+		],
+	},
+	&"cena": {
+		"titulo": "Lo que dice el tambor", "de": "Los ogros, capítulo 3", "lugar": "El huerto, cuando levanta la niebla",
+		"fondo": "camino", "musica": &"lullaby", "pagina": ["Medio resguardo", "«Vale por un encargo de los grandes. Pagado. Se entrega cuando esté la otra mit…»"],
+		"guion": [
+			[N, 0, 0, "Se va la niebla. Hay ogros sentados por todo el camino, sin aliento. Cada uno trae una cuchara."],
+			[M, SORPRESA, DEDO, "¿Por qué lleváis todos cuchara?"],
+			[C, SORPRESA, 0, "¡Porque has tocado «a cenar»!"],
+			[M, RUBOR, LIBRO, "¿Cómo que he tocado «a cenar»?"],
+			[C, ORGULLO, 0, "Un golpe es «ven». Dos, «ven corriendo». Y tres y uno de propina, «a cenar, que se enfría»."],
+			[M, PIENSA, LIBRO, "Y por eso ibais derechos a las coles."],
+			[C, RUBOR, 0, "Pensábamos que era la ensalada."],
+			[N, 0, 0, "Una ogra muy vieja, con dos agujas de punto en el moño, se ríe hasta que tiene que sentarse."],
+			[N, 0, 0, "—Hacía sesenta años que nadie nos llamaba a la mesa —dice la abuela de Migas.", [
+				["Sacar la olla grande", [
+					[M, ALEGRE, DEDO, "Pues no se diga que he llamado para nada. ¡Migas, trae platos! ¡O barreños!"],
+					[N, 0, 0, "Hay sopa para todos. Le echa canela."]]],
+				["Ofrecerles las coles", [
+					[M, NORMAL, DEDO, "Bueno. Una col. Una para todos."],
+					[N, 0, 0, "La parten en diecinueve trozos, con muchísimo respeto."]]]]],
+			[N, 0, 0, "Con la cuchara rebañada, la abuela saca del moño un papel doblado mil veces."],
+			[PAGINA],
+			[M, SORPRESA, LIBRO, "¡Es un resguardo de mi tienda! Pero está partido."],
+			[C, PIENSA, 1, "Media se la quedaba quien paga. La otra, quien lo hacía."],
+			[M, PIENSA, LIBRO, "¿Y quién lo hacía?"],
+			[N, 0, 0, "—El herrero. En la fragua que no se apaga —dice la abuela—. Era nuestra, antes de ser de nadie."],
+			[C, ALEGRE, 0, "Quédate el tambor de ensayar. Con ese solo se puede decir «a bailar»."],
+			[N, 0, 0, "Se van monte arriba, en fila y sin pisar una sola col."],
 		],
 	},
 }

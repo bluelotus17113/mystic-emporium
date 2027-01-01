@@ -105,6 +105,8 @@ const LUGARES: Array = [
 		"texto": "Desde aquí se ve el tejado del emporio. Alguien ha dejado una piedra plana para sentarse, y otra más pequeña al lado."},
 	{"id": &"tiendas", "nombre": "El campamento de los ogros", "bioma": &"snow", "celda": Vector2(-22, -16), "monedas": 350, "trae": 5, "receta": &"", "tras": 1,
 		"texto": "La olla siempre está al fuego y siempre sobra un plato. Le han puesto un cartel: «Para la de la tienda». Lleva canela."},
+	{"id": &"tambor", "nombre": "El tambor hundido", "bioma": &"swamp", "celda": Vector2(26, 128), "monedas": 400, "trae": 5, "receta": &"", "tras": 2,
+		"texto": "Las ranas han decidido que es suyo. Ensayan cada tarde y, cuando aciertan, a lo lejos alguien contesta."},
 ]
 
 var hallados: Array[StringName] = []

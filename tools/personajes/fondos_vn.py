@@ -394,6 +394,64 @@ def campamento():
     return f.imagen()
 
 
+# --- Los ogros: el tambor hundido, con la niebla subiendo -------------------------
+def junco(f, x, y, h, tallo, puro):
+    f.linea([(x, y), (x + h * .06, y - h)], tallo, 2)
+    f.linea([(x + 3, y), (x + 3 + h * .3, y - h * .62)], tallo, 2)
+    f.linea([(x + h * .05, y - h * .98), (x + h * .06, y - h * .78)], puro, 6)
+
+
+def rana(f, x, y, k, ojo="f6f0d8"):
+    f.elipse(x, y - 7 * k, 13 * k, 9 * k, "6fa860")
+    for s in (-1, 1):
+        f.elipse(x + s * 12 * k, y - 3 * k, 5 * k, 4 * k, "568c55")
+        f.elipse(x + s * 6 * k, y - 15 * k, 4.4 * k, 4.4 * k, "6fa860")
+        f.elipse(x + s * 6 * k, y - 15.6 * k, 2.4 * k, 2.6 * k, ojo)
+        f.caja(x + s * 6 * k - 1, y - 16 * k, 2, 3, "2c2440")
+    f.elipse(x, y - 4 * k, 9 * k, 4.6 * k, "b6d08a")
+
+
+def cienaga():
+    f = Fondo("9fb8ae")
+    cielo(f, ("5f7f8c", "739498", "88a8a2", "9fbbab", "b9ccb4", "d2dabd"), 216)
+    # Árboles pelados, cada vez más cerca.
+    for x, y, k, col in ((60, 226, .8, "86a39c"), (214, 220, .6, "93aea3"), (452, 222, .7, "8ca89f"), (590, 230, .95, "7c9a95")):
+        f.linea([(x, y), (x - 4 * k, y - 60 * k), (x + 6 * k, y - 150 * k)], col, 13 * k)
+        for s, h, l in ((-1, 70, 48), (1, 92, 56), (-1, 116, 34), (1, 134, 26)):
+            f.linea([(x, y - h * k), (x + s * l * .6 * k, y - (h + 18) * k), (x + s * l * k, y - (h + 16) * k)], col, 5 * k)
+            f.linea([(x + s * l * .8 * k, y - (h + 16) * k), (x + s * l * .82 * k, y - (h - 14) * k)], col, 2)
+    f.caja(0, 214, W, 150, "7fa093")
+    for i in range(36):   # el agua, a rayitas
+        y = 222 + i * 3.9
+        f.caja((i * 173) % 620, y, 26 + i * 1.6, 2, "a5c0ad" if i % 3 else "6a8c84")
+    for y, a, col in ((226, 210, "b7cbb8"), (246, 150, "aec5b3")):   # jirones
+        for x in (90, 330, 560):
+            f.elipse(x + y % 40, y, a * .5, 7, col)
+    f.elipse(322, 304, 226, 40, "5d7467")
+    f.elipse(322, 308, 196, 32, "4e6259")
+    # El tambor: una habitación, torcida.
+    f.forma([(204, 214, 1), (212, 292), (260, 322), (330, 328), (398, 314), (436, 276), (450, 194, 1)], "9a6c54", [([(360, 190), (460, 190), (460, 330), (344, 336), (376, 280)], "7a5349")])
+    for i, x in enumerate(range(226, 410, 26)):
+        f.linea([(x, 226 + 28 * sin((x - 200) / 250 * pi)), (x + 12, 262 + 40 * sin((x - 200) / 250 * pi)), (x + 24, 224 + 28 * sin((x - 174) / 250 * pi))], "ecd9b4", 3)
+    f.linea([(203, 214), (222, 240), (272, 258), (336, 258), (396, 242), (436, 214), (451, 190)], "b5484f", 15)
+    f.linea([(203, 209), (222, 235), (272, 253), (336, 253), (396, 237), (436, 209), (451, 185)], "d0655f", 5)
+    f.forma([(203, 206), (240, 180), (316, 166), (396, 164), (446, 178), (440, 208), (392, 232), (330, 246), (262, 246), (216, 230)], "eadcbc", [([(200, 214), (300, 250), (440, 210), (440, 250), (200, 250)], "d3c1a4")])
+    f.poli([(364, 206), (380, 196), (392, 204), (384, 218), (370, 220)], "3a2f48")   # el roto
+    for x, y, k in ((268, 200, .8), (322, 214, 1.5), (300, 182, .6), (356, 184, .7), (412, 190, .8), (240, 222, .7)):
+        rana(f, x, y, k)
+    f.elipse(322, 336, 140, 12, "4e6259")
+    f.elipse(170, 322, 34, 8, "79a06a")
+    rana(f, 170, 320, .9)
+    f.elipse(486, 330, 40, 9, "79a06a")
+    rana(f, 492, 328, 1.)
+    for x, y, h in ((22, 350, 120), (48, 356, 92), (74, 352, 134), (556, 356, 96), (586, 350, 140), (612, 356, 110)):
+        junco(f, x, y, h, "4f7a5e", "6b4a48")
+    for x, y in ((120, 150), (176, 236), (500, 140), (548, 206), (420, 110), (250, 126)):   # luces
+        f.elipse(x, y, 7, 7, "cfe6c4")
+        f.elipse(x, y, 3, 3, "fbffe6")
+    return f.imagen()
+
+
 def dibujo():
     """La tienda vista por un ogro pequeño: carboncillo y cuatro ceras. 176×104."""
     f = Fondo("f6e4c0")
@@ -431,7 +489,7 @@ def dibujo():
 def main():
     sale = pathlib.Path(__file__).resolve().parents[2] / "godot/art/sprites/ui/episodios"
     sale.mkdir(exist_ok=True)
-    for hace in (camino, tienda, tejado, nieve, campamento, dibujo):
+    for hace in (camino, tienda, tejado, nieve, campamento, cienaga, dibujo):
         Image.fromarray(hace()).save(sale / f"{hace.__name__}.png", optimize=True)
 
 

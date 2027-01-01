@@ -70,10 +70,8 @@ func _process(delta: float) -> void:
 
 
 func _notification(what: int) -> void:
-	# OJO al guardia _world_ready: sin él, cerrar una ventana cuyo mundo no llegó
-	# a cargar (bootstrap con error de parseo, por ejemplo) guarda el estado por
-	# defecto ENCIMA de la partida buena.
-	if what == NOTIFICATION_WM_CLOSE_REQUEST and _world_ready:
+	# Si el mundo no llegó a cargar, save_game() no escribe nada, pero cerrar se cierra.
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		save_game()
 		get_tree().quit()
 
@@ -176,7 +174,7 @@ func select_slot(slot: int) -> void:
 
 
 func save_game(slot: int = -1) -> void:
-	if _solo_lectura:
+	if _solo_lectura or not _world_ready:   # a medio cargar no se guarda
 		return
 	if slot < 0:
 		slot = current_slot

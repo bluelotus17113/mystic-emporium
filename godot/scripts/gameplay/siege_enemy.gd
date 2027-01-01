@@ -25,6 +25,7 @@ var _avoid_dir: Vector2 = Vector2.ZERO
 var _avoid_time: float = 0.0
 var _slow_factor: float = 1.0
 var _slow_time: float = 0.0
+var _baila: float = 0.0
 var is_boss: bool = false
 var _walk_tex: String = WALK_TEX
 
@@ -65,6 +66,12 @@ func set_variant(scale_mult: float, tint: Color, boss: bool, vname: String, walk
 func apply_slow(factor: float, dur: float) -> void:
 	_slow_factor = minf(_slow_factor, factor)
 	_slow_time = maxf(_slow_time, dur)
+
+
+## Suena el tambor y no lo puede evitar.
+func bailar(dur: float) -> void:
+	_baila = dur
+	Tambor.bote(_spr, int(dur / Tambor.COMPAS))
 
 
 func _ready() -> void:
@@ -122,6 +129,10 @@ func hit(damage: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	if _hb != null and not _hb.is_alive():
+		return
+	if _baila > 0.0:
+		_baila -= delta
+		_spr.flip_h = fmod(_baila, Tambor.COMPAS * 2.0) < Tambor.COMPAS
 		return
 	if _slow_time > 0.0:
 		_slow_time -= delta
@@ -205,8 +216,8 @@ func _lunge(dir: Vector2) -> void:
 	if _spr == null:
 		return
 	var tw := create_tween()
-	tw.tween_property(_spr, "position", Vector2(0, -30) + dir * 10.0, 0.09)
-	tw.tween_property(_spr, "position", Vector2(0, -30), 0.16)
+	tw.tween_property(_spr, "position", dir * 10.0, 0.09)
+	tw.tween_property(_spr, "position", Vector2.ZERO, 0.16)
 
 
 func _die() -> void:

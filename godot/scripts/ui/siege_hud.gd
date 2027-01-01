@@ -96,7 +96,7 @@ func _on_prep(sec: int) -> void:
 
 func _on_wave(w: int, total: int) -> void:
 	_title.text = _nombre()
-	_wave_lbl.text = "Oleada %d de %d" % [w, total]
+	_wave_lbl.text = "Oleada %d de %d%s" % [w, total, SiegeManager.por_donde()]
 
 
 func _on_base_hp(hp: float, max_hp: float) -> void:

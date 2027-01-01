@@ -116,6 +116,12 @@ ESTUDIO = {"alcanza": [((-5.4, 6.0, .4), (7.6, y, 0)) for y in (11.0, 14.0, 16.0
            "eureka": [((-6.4, y - 1, 1.5), (6.4, y, 1.5)) for y in (11.0, 14.0, 15.0, 14.0)]}
 
 
+# Los ayudantes en el campo, de perfil: dónde están las manos y cuánto se agachan.
+FAENA = {"recoge": ([(0, 6.0, 5.0), (0, 3.6, 7.4), (0, 2.4, 8.4), (0, 8.4, 6.4)], (0, -2.2, -3.4, 0)),
+         "hacha": ([(0, 9.6, 6.0), (0, 12.6, 6.0), (0, 8.6, 6.4), (0, 7.2, 6.4)], (0, .6, -.8, -1.2)),
+         "puno": ([(0, 12.0, 6.0), (0, 21.0, 3.6), (0, 9.0, 9.0), (0, 3.8, 9.6)], (0, .8, -1.0, -1.8))}
+
+
 def libro(c, y, pasa, tapa="turquesa"):
     for s in (-1, 1):
         gira = rot("y", s * .3)
@@ -154,6 +160,8 @@ def humanoide(c, F, p):
                 mano = np.array([s * 1.9, 5.6 + y + 1.7 * p.f, 5.0])
         if g("oficio") and (s == 1 or g("oficio") != "martillo"):
             mano = np.array([s * 1.5, 0, 0]) + OFICIO[g("oficio")][p.f] + [0, y, 0]
+        if g("faena"):
+            mano = np.array([s * 1.4, 0, 0]) + FAENA[g("faena")][0][p.f]
         if g("estudio"):
             mano = np.array(ESTUDIO[g("estudio")][p.f][s > 0]) + [0, y, 0]
         c.tubo(hom, mano, 1.5, 1.35, g("manga", piel), f"brazo{s}")
@@ -215,11 +223,16 @@ def humanoide(c, F, p):
             alto = 6.0 + y + 1.7 * p.f
             c.eli((0, alto, 6.6), (2.0, 1.7, 1.8), "turquesa", "taza")
             c.eli((0, alto + 1.3, 6.6), (1.6, .5, 1.4), "blanco", "taza")
+    if g("faena") == "hacha":
+        m = np.array(FAENA["hacha"][0][p.f]) + [0, .4, .8]
+        d = np.array(((0, 5.4, 2.4), (0, 6.2, 1.2), (0, 1.6, 4.4), (0, -.4, 4.6))[p.f])
+        c.tubo(m - d * .35, m + d, .95, .95, "cuero", "objeto", n=14)
+        c.eli(m + d + (np.array([0, -d[2], d[1]]) * -.28), (1.2, 2.6, 2.4), "acero", "objeto")
     if g("estudio") == "lee":
         libro(c, y, p.f == 3, "vino")
     if g("oficio"):
         herramienta(c, g("oficio"), np.array(OFICIO[g("oficio")][p.f]) + [0, y, 0], p.f)
-    if g("objeto") and not p.sienta:
+    if g("objeto") and not p.sienta and not g("faena"):
         objeto(c, g("objeto"), mano_obj, g("lado_obj", 1), perfil)
 
     # --- cabeza
@@ -525,6 +538,8 @@ def golem(c, F, p):
         c.eli(pie, (3.0, 2.1, 3.9), m, f"bota{s}")
         bz = -3.0 * cos(p.w + fase) if p.anda else .6
         hom, puno = np.array([s * 7.6, 13.4 + y, 0]), np.array([s * 10.2, 6.2 + y, bz])
+        if F.get("faena"):
+            puno = np.array([s * 5.0, 0, 0]) + FAENA["puno"][0][p.f]
         c.tubo(hom, puno, 2.3, 2.0, o, f"brazo{s}")
         c.eli(hom, (2.9, 2.6, 3.0), m, f"hombro{s}")
         c.eli(puno, (3.4, 3.3, 3.4), m, f"puno{s}")
@@ -550,6 +565,9 @@ CUERPO = {"humanoide": humanoide, "flotante": flotante, "golem": golem}
 # ------------------------------------------------------------------ volcado a píxeles
 def pintar(F, anim, f, vista):
     c, p = Cuerpo(), Pose(anim, f, vista)
+    if F.get("faena"):
+        p.bob = FAENA[F["faena"]][1][f]
+        p.resp, p.y = 0, p.bob
     tipo = F.get("cuerpo", "humanoide")
     H = CUERPO[tipo](c, F, p)
     V = rot("x", TILT) @ rot("y", vista)
@@ -710,6 +728,11 @@ def estudio(F):
     """De espaldas buscando en el estante, de frente leyendo y el «¡lo tengo!» (4 de cada)."""
     return np.hstack([doble(pintar({**F, "estudio": q, **({"ojo_alto": 2} if q == "lee" else {})}, "idle", f, v))
                       for q, v in (("alcanza", ESPALDA), ("lee", FRENTE), ("eureka", FRENTE)) for f in range(4)])
+
+
+def faena(F, cual):
+    """De perfil, cuatro fotogramas: el golpe (o el tirón) cae en el tercero."""
+    return np.hstack([doble(pintar({**F, "faena": cual}, "idle", f, PERFIL)) for f in range(4)])
 
 
 def doble(a):

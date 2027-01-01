@@ -575,10 +575,49 @@ func _ogros() -> void:
 	await get_tree().create_timer(3.0).timeout
 	largas += await _leer(1)
 	_ok("queda leído y con su recuerdo", SiegeManager.escenas.size() == 4 and dibujo in BuildManager.get_unlocked_buildables() and SiegeManager.pendiente().is_empty())
+	# Capítulo 3: niebla, tres lados y un tambor.
+	var tambor: BuildableData = BuildManager._find_buildable_by_id(&"deco_tambor")
+	await get_tree().create_timer(0.7).timeout
+	_ok("sale el tambor hundido", nodo._sitios.has(&"tambor") and not tambor.unlocked_by_default and tambor.icon != null and tambor.scene != null)
+	nodo.tocar(&"tambor")
+	largas += await _leer(1)
+	_ok("si no se toca, no viene nadie", not SiegeManager.is_active() and SiegeManager.pendiente().get("lugar") == &"tambor")
+	SiegeManager.request_start()
+	var bombo: Tambor = SiegeManager._base_node.find_children("*", "Tambor", false, false)[0]
+	_ok("hay niebla, pero es de día", SiegeManager._noche.niebla and not CalendarManager.a_oscuras)
+	var vienen: Array = []
+	for i in 3:
+		SiegeManager._next_wave()
+		var lados: Dictionary = {}
+		while SiegeManager._to_spawn > 0:
+			SiegeManager._spawn_ogre()
+			var o: Node2D = get_tree().get_nodes_in_group("siege_enemies").back()
+			var d: Vector2 = o.global_position - SiegeManager.base_position
+			lados["oeste" if d.x < -900.0 else ("norte" if d.y < 0.0 else "sur")] = true
+		vienen.append(lados.size())
+	_ok("cada oleada viene por más sitios", vienen == [1, 2, 3], vienen)
+	_ok("y se anuncia", SiegeManager.por_donde() == ", por el norte, el sur y el oeste", SiegeManager.por_donde())
+	var cerca: SiegeEnemy = get_tree().get_first_node_in_group("siege_enemies")
+	await get_tree().process_frame
+	for i in 24:   # donde no haya un farol
+		cerca.global_position = SiegeManager.base_position + Vector2(-380, 0).rotated(i * TAU / 24.0)
+		if not SiegeManager.se_ve(cerca.global_position):
+			break
+	_ok("en la niebla no se ve", not SiegeManager.se_ve(cerca.global_position))
+	bombo.tocar()
+	await get_tree().create_timer(0.8).timeout
+	_ok("el tambor abre un claro y les hace bailar", SiegeManager.se_ve(cerca.global_position) and cerca._baila > 0.0 and bombo._espera > 0.0)
+	var quieto: Vector2 = cerca.global_position
+	await get_tree().create_timer(0.5).timeout
+	_ok("bailando no avanzan", cerca.global_position == quieto)
+	SiegeManager._end(true)
+	await get_tree().create_timer(3.0).timeout
+	largas += await _leer(0)
+	_ok("queda el resguardo y el tambor de ensayar", SiegeManager.escenas.size() == 6 and tambor in BuildManager.get_unlocked_buildables() and SiegeManager.pendiente().is_empty())
 	_ok("ninguna frase de los ogros se sale", largas.is_empty(), largas)
 	var foto: String = JSON.stringify(SiegeManager.get_save_state())
 	SiegeManager.load_save_state(JSON.parse_string(foto))
-	_ok("los ogros se guardan", JSON.stringify(SiegeManager.get_save_state()) == foto and SiegeManager.capitulo == 2, foto)
+	_ok("los ogros se guardan", JSON.stringify(SiegeManager.get_save_state()) == foto and SiegeManager.capitulo == 3, foto)
 	SiegeManager.load_save_state(antes)
 	IslaManager.load_save_state(isla)
 	var habia: Array[BuildableData] = BuildManager.get_unlocked_buildables()
@@ -609,7 +648,7 @@ func _lugares() -> void:
 				or Cofres.sitios.any(func(c): return c.distance_to(p) < 160.0) \
 				or (l.receta != &"" and RecipeManager.find_recipe_by_id(l.receta) == null):
 			mal.append([l.id, Isla.bioma(p), pasos])
-	_ok("doce lugares, en su bioma y se llega andando", IslaManager.LUGARES.size() == 12 and mal.is_empty(), mal)
+	_ok("trece lugares, en su bioma y se llega andando", IslaManager.LUGARES.size() == 13 and mal.is_empty(), mal)
 	IslaManager.load_save_state({})   # partida de antes: sin nada de esto apuntado
 	var cam: Node = get_tree().get_first_node_in_group("zone_camera")
 	var zona: StringName = cam.get_current_zone().name
@@ -1548,6 +1587,25 @@ func _criterio() -> void:
 	g._vetado = cerca
 	g._veto = Engine.get_physics_frames() + 99
 	_ok("a donde no pudo llegar no vuelve enseguida", g._find_best_target() == null)
+	# Recoger se ve: va a su lado, da sus golpes y al último lo coge.
+	var veta: ResourceNode = nuevo.call(T.CRYSTAL, cristal, 60.0)
+	g.target = veta
+	_ok("se pone al lado, no encima", absf(g._sitio_de(veta).x - veta.global_position.x) >= WorkerBase.AL_LADO)
+	g._on_arrived_at_target()
+	g._update_anim(0.0)
+	_ok("pica antes de coger", g.state == GameEnums.WorkerState.WORKING and veta.is_available() and g._anim_sprite.animation == &"faena")
+	var tarda: float = 0.0
+	while is_instance_valid(veta) and veta.is_available() and tarda < 5.0:
+		g._faenar(0.1)
+		tarda += 0.1
+	_ok("y lo coge en un momento", tarda < 1.2 and g.target == null and g.state == GameEnums.WorkerState.IDLE, tarda)
+	veta = nuevo.call(T.CRYSTAL, cristal, 60.0)
+	g.target = veta
+	g._on_arrived_at_target()
+	g._change_state(GameEnums.WorkerState.IDLE)
+	_ok("si le llaman a medias, lo deja donde estaba", g._golpes == 0 and veta.is_available())
+	g._release_target()
+	veta.free()
 	# Cuánto cuesta, con todo lo que hay en la partida.
 	OrderManager._active.assign(pedidos)
 	var t0: int = Time.get_ticks_usec()

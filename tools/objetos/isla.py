@@ -415,6 +415,27 @@ def tiendas():
     return o.D(-2, 24, 17, [".ww.", "ww..", ".w..", "..w."], w="efeef4").E(-34, 2, 20, 8, 2.4, 3, "oscura").E(-34, 4, 20, 7.4, 1.2, 2.6, "blanco")
 
 
+@pieza("lugar_tambor", 104, 72, 60, 96, 60)
+def tambor_hundido():
+    """El tambor grande, medio hundido y con público."""
+    o = Obj().E(0, 0, 4, 45, 1.6, 22, "oscura").E(-6, 1, 12, 34, 1.4, 12, "bosque")
+    o.C(0, 1, 0, 28, 21, "madera", r2=30, tex="tv", rz=-9)
+    o.E(0, 1, 27, 34, 2.6, 9, "oscura").E(-14, 2, 33, 12, 1.6, 4, "bosque")
+    o.C(4, 19, 0, 31.4, 4, "rojo", rz=-9).C(4.4, 22.4, 0, 28.6, 1.4, "crema", rz=-9)
+    for i in range(7):
+        a = i * pi / 6
+        x, z = 30 * cos(a), 30 * sin(a)
+        o.L((x + 1, 3, z), (x * 1.03 + 3.6 + 3 * (-1) ** i, 19 - x * .15, z * 1.03), .9, "crema")
+    for x, z, k in ((-12, 4, 1.), (6, 10, 1.5), (19, -4, .9), (-3, -12, .9), (-34, 19, 1.)):
+        y = 24.6 - x * .15 if abs(x) < 30 else 2
+        o.E(x, y + 2.4 * k, z, 4 * k, 2.9 * k, 3.4 * k, "hoja").E(x, y + 1.8 * k, z + 1.6 * k, 3 * k, 1.8 * k, 2.4 * k, "verde")
+        for s in (-1, 1):
+            o.E(x + s * 2 * k, y + 5 * k, z + 1.4 * k, 1.2 * k, None, None, "blanco").E(x + s * 3.6 * k, y + 1 * k, z + 1 * k, 1.6 * k, 1.2 * k, 2 * k, "hoja")
+    for x, z, h in ((-42, 4, 25), (-38, -4, 32), (-44, -6, 20), (40, 8, 22), (43, 0, 30), (37, -8, 34)):
+        o.L((x, 0, z), (x + 1.4, h, z), .8, "bosque").C(x + 1.2, h - 7, z, 1.6, 7, "oscura")
+    return o
+
+
 @pieza("siege_huerto", 48, 36, 32, 44, 28)
 def siege_huerto():
     """Lo que hay que defender: las coles."""

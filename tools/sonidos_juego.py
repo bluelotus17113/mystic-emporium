@@ -87,6 +87,8 @@ SONIDOS = {
     "build_quita": (.38, sala(junta((0, .8, madera(200, .1)), (.07, .8, madera(150, .12)), (.15, .7, madera(105, .16)), (.03, .5, soplo(.3, 250, 1600, golpe))))),
     "mejora": (.36, sala(junta((0, .7, madera(240, .08)), (.09, .7, madera(300, .08)), (.18, .6, arpegio((R, L, R * 2), .07, cel))))),
     "tala": (.46, sala(junta((0, .9, madera(170, .09)), (.02, .5, soplo(.08, 700, 3500, golpe)), (.22, .7, soplo(.5, 250, 2600, lambda x: arco(x) ** 2)), (.55, 1, grave(120, 60, .25))))),
+    "pico": (.16, sala(junta((0, 1, campana(L * 4, .16, 22, ((1, 1), (2.7, .5), (5.1, .2)))), (0, .6, madera(210, .05)), (.01, .3, soplo(.06, 1500, 6000, golpe))), .2, .1)),
+    "hacha": (.20, sala(junta((0, 1, madera(190, .08)), (0, .35, soplo(.05, 600, 2800, golpe))), .2, .1)),
     "recoge": (.20, junta((0, .7, soplo(.07, 900, 3800, golpe)), (.03, .8, burbuja(420, .07)))),
     # tienda
     "coin_pickup": (.30, sala(junta((0, .8, campana(S * 2, .25, 6, ((1, 1), (2.41, .5), (3.9, .2)))), (.06, 1, campana(MI * 4, .45, 6, ((1, 1), (2.41, .4), (3.9, .15))))), .2, .1)),
@@ -121,6 +123,7 @@ SONIDOS = {
     "wave_alarm": (.40, sala(junta(*[(i * .22, 1, junta((0, 1, grave(150, 62, .3)), (0, .3, soplo(.06, 300, 1500, golpe)))) for i in range(3)]), .4)),
     "ogre_hit": (.42, junta((0, 1, grave(190, 80, .12)), (0, .5, soplo(.07, 400, 2200, golpe)))),
     "ogre_die": (.42, sala(junta((0, .9, ogro(130, 62, .5)), (.32, .9, grave(110, 45, .3))))),
+    "tambor": (.52, sala(junta((0, 1, grave(118, 62, .5)), (0, .4, madera(150, .06)), (.42, .8, grave(118, 62, .4)), (.63, .9, grave(140, 74, .45))), .6, .25)),
     "siege_victory": (.46, sala(junta((0, .7, arpegio((R / 2, F / 2, L / 2, R), .14, lambda f: cuerno(f, .5))), (.56, .7, arpegio((R, F, L, R * 2), .07, cel))), .7)),
     "siege_defeat": (.36, sala(arpegio((L / 2, F / 2, M / 2, R / 2), .22, lambda f: cuerda(f, 1.2, .3), -.05), .7)),
     "torreta": (.24, junta((0, .7, desliza(700, 330, .1, golpe)), (0, .4, soplo(.06, 1200, 5000, golpe)))),
