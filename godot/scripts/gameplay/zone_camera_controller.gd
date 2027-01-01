@@ -60,7 +60,8 @@ func _ready() -> void:
 	_refresh_natural_config(ZoneExpansionManager.natural_level)
 	var z: Dictionary = ZONES[_current_index]
 	position = z.pos
-	zoom = Vector2(z.zoom, z.zoom)
+	zoom = _zoom_de(z)
+	get_viewport().size_changed.connect(_al_cambiar_ventana, CONNECT_DEFERRED)
 	_apply_bounds(z.name)
 	call_deferred("_apply_zone_visibility", z.name)
 	# Ambiente sonoro por zona (fuego en taller, aves en patio…)
@@ -108,6 +109,7 @@ func follow_node(node: Node2D, cerca: float = 2.1) -> void:
 	if WindowController.is_compact():
 		cerca = NITIDO
 	_cerca = cerca
+	cerca = _justo(cerca)
 	exterior = false
 	enfocado = Rect2()
 	follow_target = node
@@ -132,7 +134,25 @@ func stop_follow() -> void:
 
 
 func _zoom_de(z: Dictionary) -> Vector2:
-	return Vector2.ONE * (NITIDO if WindowController.is_compact() else float(z.zoom))
+	return Vector2.ONE * (NITIDO if WindowController.is_compact() else _justo(float(z.zoom)))
+
+
+## El aumento más cercano a `z` con el que cada punto del dibujo ocupa los mismos píxeles de
+## pantalla. Con otro, unos puntos salen más gordos que sus vecinos. Alejando mucho ya no
+## cabe un píxel por punto, y ahí da igual.
+func _justo(z: float) -> float:
+	var por_punto: float = _pixeles_por_punto()
+	return z if z * por_punto < 0.9 else maxf(1.0, roundf(z * por_punto)) / por_punto
+
+
+## Píxeles de pantalla de un punto (2 unidades de mundo) sin aumento: según la ventana.
+func _pixeles_por_punto() -> float:
+	return 2.0 * get_viewport().get_stretch_transform().get_scale().x
+
+
+func _al_cambiar_ventana() -> void:
+	if not exterior and not WindowController.is_compact() and not (_tween != null and _tween.is_running()):
+		zoom = Vector2.ONE * _justo(zoom.x)
 
 
 ## En la ventanita, el sitio desde el que se ve `foco` sin gastar hueco en la calle. Si hay
@@ -341,9 +361,17 @@ func _zoom_by(factor: float) -> void:
 		return
 	if is_following():
 		stop_follow()
-	var z: float = clampf(zoom.x * factor, MIN_ZOOM, MAX_ZOOM)
-	zoom = Vector2(z, z)
-	_clamp_to_zone_bounds()
+	# De cerca, de píxel en píxel; cuando ya no cabe uno por punto, suave como siempre.
+	var por_punto: float = _pixeles_por_punto()
+	var n: float = roundf(zoom.x * por_punto) + signf(factor - 1.0)
+	if n < 1.0 or zoom.x * por_punto < 0.9:
+		zoom = Vector2.ONE * clampf(zoom.x * factor, MIN_ZOOM, 1.0 / por_punto)
+		_clamp_to_zone_bounds()
+		return
+	var z: float = minf(n, maxf(3.0, floorf(MAX_ZOOM * por_punto + 0.2))) / por_punto
+	_tween = create_tween()
+	_tween.tween_property(self, "zoom", Vector2(z, z), 0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_tween.tween_callback(_clamp_to_zone_bounds)
 
 
 ## Aleja hasta que cabe el edificio entero sin pasarse del borde de la villa.
@@ -368,6 +396,7 @@ func mirar_villa(punto: Vector2, z: float = 1.3, dura: float = 1.4) -> void:
 		await zone_changed
 	salir_fuera()
 	_tween.kill()
+	z = _justo(z)
 	var hueco: Vector2 = (EXTERIOR_MAX - get_viewport_rect().size / z) * 0.5
 	_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	_tween.tween_property(self, "position", EXTERIOR_POS + (punto - EXTERIOR_POS).clamp(-hueco, hueco), dura)

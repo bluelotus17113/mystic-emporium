@@ -4,6 +4,8 @@ extends VBoxContainer
 ## Gestos). Es opcional; sin él, o fallándolo, sale normal. Tres notas de 0 a 2: con 3
 ## en total sale buena, con 5 perfecta.
 
+signal jugando(si: bool)
+
 const VERBO: Dictionary = {
 	GameEnums.StationType.CAULDRON: "Remover", GameEnums.StationType.MYSTIC_FORGE: "Martillar",
 	GameEnums.StationType.ENCHANTING_TABLE: "Encantar", GameEnums.StationType.SCRIBE_DESK: "Trazar",
@@ -44,6 +46,7 @@ func _ver_gesto(si: bool) -> void:
 	_boton.visible = not si
 	_ayuda.visible = si
 	_area.visible = si
+	jugando.emit(si)
 
 
 ## Listo cuando esa estación está haciendo algo que aún no tiene su toque. El botón

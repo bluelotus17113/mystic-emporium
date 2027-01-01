@@ -45,7 +45,7 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	region_enabled = true
 	_set_frame(FOLD_FRAME)
-	scale = Vector2(0.55, 0.55)
+	offset = Vector2(0, -6)
 	z_index = 3
 	_tweet = Label.new()
 	_tweet.text = "♪"

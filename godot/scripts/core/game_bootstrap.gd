@@ -117,10 +117,10 @@ func _ready() -> void:
 			elif not AlbumManager.episodio_abierto(quien):
 				Tarjeta.mostrar(ui_canvas, AlbumManager.nombre(quien), ["Tiene algo que contarte, pero espera a que la tienda sea más conocida: %d de reputación." % Episodios.E[quien].rep])
 			AlbumManager.mirar_episodios())
-		AlbumManager.episodio_listo.connect(func(quien: StringName):
+		AlbumManager.episodio_listo.connect(func(quien: StringName, otros: int):
 			if not WindowController.is_compact():   # ahí basta con lo que se ve al volver
 				Tarjeta.mostrar(ui_canvas, "%s quiere contarte algo" % AlbumManager.nombre(quien),
-					["Cuando te venga bien: no se va a ir. Son un par de minutos."], "Escuchar", func(): Episodio.abrir(get_tree(), quien)))
+					["Cuando te venga bien: no se va a ir. Son un par de minutos."] + (["Y %d más esperan en el álbum." % otros if otros > 1 else "Y otro más espera en el álbum."] if otros > 0 else []), "Escuchar", func(): Episodio.abrir(get_tree(), quien)))
 		AlbumManager.episodio_visto.connect(func(quien: StringName):
 			var r: BuildableData = BuildManager._find_buildable_by_id(Episodios.E[quien].recuerdo)
 			Tarjeta.mostrar(ui_canvas, "Un recuerdo: %s" % r.display_name, [r.description, "Está en Construir y no cuesta nada. El episodio se queda en el álbum."]))

@@ -25,12 +25,13 @@ DEST = pathlib.Path(__file__).resolve().parents[2] / "godot/art/sprites/characte
 def revisar(nombre, a):
     """Un dibujo cortado se nota en que llega al borde de la celda sin contorno."""
     linea, mal = np.array(motor.hx(motor.LINEA)), []
-    for fy in range(0, a.shape[0], 64):
-        for fx in range(0, a.shape[1], 64):
-            c = a[fy:fy + 64, fx:fx + 64]
+    k = a.shape[0] if nombre.startswith("ogre_") else 64      # los ogros van cada uno en su lienzo
+    for fy in range(0, a.shape[0], k):
+        for fx in range(0, a.shape[1], k):
+            c = a[fy:fy + k, fx:fx + k]
             for lado, b in (("arriba", c[0]), ("abajo", c[-1]), ("izq", c[:, 0]), ("der", c[:, -1])):
                 if ((b[:, 3] > 0) & (b[:, :3] != linea).any(1)).any():
-                    mal.append(f"{nombre} fila {fy // 64} col {fx // 64}: cortado {lado}")
+                    mal.append(f"{nombre} fila {fy // k} col {fx // k}: cortado {lado}")
     return mal
 
 

@@ -2,7 +2,7 @@ class_name SiegeEnemy
 extends CharacterBody2D
 ## Ogro del asedio: aparece por la izquierda del patio, avanza hacia la base
 ## (el cultivo) y la ataca al llegar. Las torretas/aliados lo dañan. Al morir da
-## monedas. Animaciones PixelLab (ogre_walk / ogre_attack).
+## monedas. Hojas: ogre_walk*, una por talla.
 
 const WALK_TEX := "res://art/sprites/characters/ogre_walk.png"
 
@@ -46,16 +46,17 @@ func setup(target_pos: Vector2, hp: float, spd: float, dmg: float, reward: int) 
 func set_variant(scale_mult: float, tint: Color, boss: bool, vname: String, walk_tex: String = "") -> void:
 	is_boss = boss
 	if _spr != null:
-		_spr.scale = Vector2(scale_mult, scale_mult)
 		_spr.self_modulate = tint
-		_spr.offset = Vector2(0, -30.0 * scale_mult)
 		if walk_tex != "":
 			_walk_tex = walk_tex
-			_spr.sprite_frames = _make_frames()
-			_spr.play(&"walk")
+		if not boss and scale_mult != 1.0:   # cada talla tiene su hoja: un dibujo no se estira
+			_walk_tex = _walk_tex.replace(".png", "_chico.png" if scale_mult < 1.0 else "_grande.png")
+		_spr.sprite_frames = _make_frames()
+		_spr.play(&"walk")
+	if _hb != null:
+		_hb.bar_y = -58.0 * scale_mult
 	if boss and _hb != null:
 		_hb.always_visible = true
-		_hb.bar_y = -58.0 * scale_mult
 		var lbl := Label.new()
 		lbl.text = vname
 		lbl.add_theme_font_size_override(&"font_size", 17)
@@ -78,7 +79,7 @@ func bailar(dur: float) -> void:
 
 func quitar_coraza() -> void:
 	coraza = false
-	_walk_tex = WALK_TEX
+	_walk_tex = _walk_tex.replace("_coraza", "")
 	_spr.sprite_frames = _make_frames()
 	_spr.play(&"walk")
 	FaenaFx.saltar(self, FaenaFx.PIEDRA)
@@ -101,7 +102,6 @@ func _ready() -> void:
 	z_index = 0
 	_spr = AnimatedSprite2D.new()
 	_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_spr.offset = Vector2(0, -30)
 	_spr.sprite_frames = _make_frames()
 	_spr.play(&"walk")
 	add_child(_spr)
@@ -133,10 +133,12 @@ func _add_anim(sf: SpriteFrames, anim: StringName, path: String, count: int, fps
 	sf.set_animation_speed(anim, fps)
 	if tex == null:
 		return
+	var lado: int = tex.get_height()
+	_spr.offset.y = -30.0 if lado == 64 else -lado / 2.0   # los pies, siempre en el suelo
 	for i in count:
 		var at := AtlasTexture.new()
 		at.atlas = tex
-		at.region = Rect2(i * 64, 0, 64, 64)
+		at.region = Rect2(i * lado, 0, lado, lado)
 		sf.add_frame(anim, at)
 
 

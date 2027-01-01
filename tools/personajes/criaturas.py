@@ -211,6 +211,9 @@ OGRO = dict(cuerpo="ogro", piel="ogro", cara=False)
 REY = dict(OGRO, piel="ogro_rey", rey=True)
 
 
+MENUDO = .7                           # las mascotas, con el punto del mismo grueso que la gente
+
+
 def cara_gato(im, F, f, vista):
     """La cabeza cambia de sitio según el modo: ojos y hocico se estampan aquí."""
     if vista == ESPALDA:
@@ -219,7 +222,7 @@ def cara_gato(im, F, f, vista):
     c, p = motor.Cuerpo(), motor.Pose("walk" if F.get("anda") else "idle", f, vista)
     H = gato(c, F, p); V = rot("x", TILT) @ rot("y", vista)
     q = V @ (H + ((0, -.6, 5.) if vista == FRENTE else (0, -.4, .6)))
-    x, y = int(np.floor(q[0] + 16)), int(np.floor(SUELO - q[1]))
+    x, y = int(np.floor(q[0] * MENUDO + 16)), int(np.floor(SUELO - q[1] * MENUDO))
     K, W, R = "2b1b35", "f5ffe8", "c85a6a"
     T = F.get("traje", NARANJA)
     iris, noche = T.get("iris"), T["pelo"] == "m_negro" or T.get("antifaz")
@@ -234,16 +237,16 @@ def cara_gato(im, F, f, vista):
             pon(1, d - 1, K)
         pon(2, 0, iris or K); pon(2, -1, W); pon(4, 1, R)
         return im
-    for x0 in (-4, 2):
+    for x0 in (-3, 1):
         if modo in ("duerme", "lame"):
             pon(x0, 0, K); pon(x0 + 1, 0, K); pon(x0 - (x0 < 0), -1 if modo == "lame" else 0, K)
         else:
             for i in (0, 1):
-                for j in (-2, -1, 0):
+                for j in (-1, 0):
                     pon(x0 + i, j, K)
-            pon(x0, -2, W)
+            pon(x0, -1, W)
             if iris:
-                pon(x0, 0, iris); pon(x0 + 1, 0, iris)
+                pon(x0 + 1, 0, iris)
     pon(-1, 1, R); pon(0, 1, R)
     if modo == "lame" and f % 2:
         pon(0, 2, "f8a692"); pon(0, 3, "f8a692")
@@ -252,7 +255,7 @@ def cara_gato(im, F, f, vista):
 
 def hoja_gato(traje=NARANJA):
     H = np.zeros((640, 256, 4), np.uint8)
-    G = dict(cuerpo="gato", piel="gato", cara=False, traje=traje)
+    G = dict(cuerpo="gato", piel="gato", cara=False, traje=traje, esc=MENUDO)
     filas = [(FRENTE, "anda", 0, 4), (FRENTE, "anda", 1, 4), (ESPALDA, "anda", 0, 4), (ESPALDA, "anda", 1, 4), (PERFIL, "anda", 0, 4), (PERFIL, "anda", 1, 4),
              (FRENTE, "duerme", 0, 2), (FRENTE, "sienta", 0, 2), (FRENTE, "lame", 0, 2), (PERFIL, "agacha", 0, 2)]
     # orden de filas de cat.tscn: abajo, arriba y lado (quieto, andando), dormir, sentarse, lamerse, agacharse
@@ -268,11 +271,12 @@ GIRO = .55                            # el ogro anda en 3/4, mirando a la derech
 
 
 def hoja_ogro(F):
-    t = []
+    """`esc` y `lienzo` son los del explorador y el coloso: nunca se estira un dibujo."""
+    t, e, n = [], F.get("esc", 1), F.get("lienzo", 32)
     for k in range(4):
         im = pintar(F, "walk", k * 2, GIRO)
         H = ogro(motor.Cuerpo(), F, motor.Pose("walk", k * 2, GIRO)); V = rot("x", TILT) @ rot("y", GIRO)
-        q = V @ (H + [0, 0, 4.6]); x, y = int(np.floor(q[0] + 16)), int(np.floor(SUELO - q[1]))
+        q = V @ (H + [0, 0, 4.6]); x, y = int(np.floor(q[0] * e + n / 2)), int(np.floor(SUELO + n - 32 - q[1] * e))
         L, O, D = "2b1b35", "ffe07a", "fffbe8"
         for j, fila in enumerate(("LL...LL", ".LO.OL.", ".......", "D.....D", "DLLLLLD", ".......")):
             for i, z in enumerate(fila):
@@ -302,5 +306,7 @@ def hoja_migas():
     return H
 
 
-HOJAS = {"ogro_migas_anim": hoja_migas, "ogre_walk_coraza": lambda: hoja_ogro(dict(OGRO, coraza=True)), "cat_anim": hoja_gato, "ogre_walk": lambda: hoja_ogro(OGRO), "ogre_boss_walk": lambda: hoja_ogro(REY),
+HOJAS = {"ogro_migas_anim": hoja_migas, "ogre_walk_coraza": lambda: hoja_ogro(dict(OGRO, coraza=True)), "cat_anim": hoja_gato, "ogre_walk": lambda: hoja_ogro(OGRO), "ogre_boss_walk": lambda: hoja_ogro(dict(REY, esc=1.85, lienzo=64)),
+         "ogre_walk_chico": lambda: hoja_ogro(dict(OGRO, esc=.8)), "ogre_walk_grande": lambda: hoja_ogro(dict(OGRO, esc=1.35, lienzo=46)),
+         "ogre_walk_coraza_grande": lambda: hoja_ogro(dict(OGRO, coraza=True, esc=1.35, lienzo=46)),
          **{f"mascota_{k}": (lambda T=T: hoja_gato(T)) for k, T in MASCOTAS.items()}}

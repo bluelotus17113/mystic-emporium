@@ -218,9 +218,11 @@ func _exit_tree() -> void:
 
 ## Tiempo total de crafteo con las mejoras del local aplicadas (velocidad).
 func _total_craft_time() -> float:
-	if _current_recipe == null:
-		return 0.0
-	var t: float = _current_recipe.crafting_time * crafting_time_multiplier / EmporiumUpgradeManager.craft_speed_multiplier() / (1.0 + Amigos.EXTRA * amigos.size())
+	return tiempo_de(_current_recipe) if _current_recipe != null else 0.0
+
+
+func tiempo_de(recipe: RecipeData) -> float:
+	var t: float = recipe.crafting_time * crafting_time_multiplier / EmporiumUpgradeManager.craft_speed_multiplier() / (1.0 + Amigos.EXTRA * amigos.size())
 	# La primera poción, sin prisa: que dé tiempo a ver el botón de remover.
 	return maxf(t, 12.0) if TutorialManager.current_step == TutorialManager.Step.CRAFT_POWDER else t
 
@@ -314,6 +316,22 @@ func _begin_craft(recipe: RecipeData) -> void:
 	_is_crafting = true
 	_craft_timer = 0.0
 	craft_started.emit(recipe)
+
+
+## Saca un encargo de la cola y devuelve lo que llevaba. False si no cabe en la bolsa.
+func quitar_de_cola(i: int) -> bool:
+	if i < 0 or i >= _queue.size():
+		return false
+	var lleva: Array = _queue[i].get_ingredient_pairs()
+	if InventoryManager.get_total_count() + lleva.reduce(func(n, p): return n + p.qty, 0) > InventoryManager.max_capacity:
+		return false
+	_queue.remove_at(i)
+	if i < _tanda:
+		_tanda -= 1
+	for p in lleva:
+		InventoryManager.add_item(p.item, p.qty)
+	queue_changed.emit(_queue.size())
+	return true
 
 
 ## La calidad vale para lo que está en marcha y lo igual que ya espere en cola.

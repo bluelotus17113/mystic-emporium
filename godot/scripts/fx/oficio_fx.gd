@@ -167,7 +167,7 @@ func _estrellas(c: Color) -> void:
 func _avance(item: ItemData) -> void:
 	var y: float = -alto - 38.0
 	if item != null and item.icon != null:
-		draw_texture_rect(item.icon, Rect2(-14, y + roundf(sin(_t * 2.0)), 28, 28), false)
+		draw_texture_rect(item.en_mundo(), Rect2(-16, y - 2 + roundf(sin(_t * 2.0)), 32, 32), false)
 	draw_rect(Rect2(-14, y + 30, 28, 8), BORDE)
 	var hecho: float = clampf(_e._craft_timer / maxf(_e._total_craft_time(), 0.01), 0.0, 1.0)
 	draw_rect(Rect2(-12, y + 32, roundf(12.0 * hecho) * 2.0, 4), [UIPalette.ARCANE, UIPalette.OK, UIPalette.GOLD][_e.calidad])

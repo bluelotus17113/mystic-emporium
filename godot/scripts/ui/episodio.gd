@@ -29,6 +29,10 @@ var _x_maga: float = X_MAGA
 var _alzado: float = ALZADO    ## con la hoja delante no hay caja que tape el corte: bajan
 
 
+func _tema() -> StringName:
+	return ep.musica
+
+
 ## Que no haya otra escena, ni un asedio, ni esté en modo compañero.
 static func se_puede(arbol: SceneTree) -> bool:
 	return arbol.get_first_node_in_group("escena") == null \
@@ -50,7 +54,6 @@ static func abrir(arbol: SceneTree, de: StringName) -> Episodio:
 
 func _vestir() -> void:
 	leyendo = true
-	AudioManager.poner_musica(ep.musica)
 	_velo.color = UIPalette.INK
 	_texto.visible_characters = 0
 	_saltar.text = "Dejarlo para luego"
@@ -175,6 +178,13 @@ func _pasar() -> void:
 
 ## `f` llega como en Episodios; Escena la quiere sin el «quién».
 func _di(f: Array) -> void:
+	if f[0] == Episodios.VISTE:
+		_cliente.visible = f[1] != &""
+		if _cliente.visible:
+			_cliente.vestir("res://art/sprites/ui/clientes/%s_" % f[1])
+		_n += 1
+		_di(_guion[_n])
+		return
 	if f[0] == Episodios.SI:
 		_seguir(f[1][decision])
 		return
@@ -188,11 +198,11 @@ func _di(f: Array) -> void:
 	_placa.size = Vector2.ZERO
 	_texto.add_theme_color_override(&"font_color", UIPalette.TEXT if _placa.visible else UIPalette.TEXT_DIM)
 	if hoja:
-		AudioManager.play_named(&"hallazgo")
+		AudioManager.play_escena(&"hallazgo")
 		_hoja.modulate.a = 0.0
 		create_tween().tween_property(_hoja, "modulate:a", 1.0, 0.4)
 	elif _quien == Episodios.N and "cloc" in String(f[3]).to_lower():   # el caldero, a compás
-		AudioManager.play_named(&"craft_bubble")
+		AudioManager.play_escena(&"craft_bubble")
 	super([0, 0, ""] if hoja else f.slice(1))
 
 
@@ -222,7 +232,7 @@ func _mover(delta: float) -> void:
 	var x: float = (_velo.size.x - 640.0 * PUNTO) * 0.5
 	for a in [[_maga, _x_maga, Episodios.M], [_cliente, X_CLIENTE, Episodios.C]]:
 		var habla: bool = _quien == a[2]
-		a[0].mover(delta, _t + a[1] * 0.01, habla and _hablando(), Vector2(x + a[1] * PUNTO, y))
+		a[0].mover(delta, _t + a[1] * 0.01, habla and _hablando(), Vector2(x + a[1] * PUNTO, y + (float(ep.get("baja", 0)) * PUNTO if a[2] == Episodios.C else 0.0)))
 		a[0].modulate = a[0].modulate.lerp(Color.WHITE if habla else APAGADO, minf(1.0, delta * 8.0))
 
 
@@ -238,5 +248,5 @@ func _apuntar() -> void:
 
 
 func _exit_tree() -> void:
+	super()
 	leyendo = false
-	AudioManager.quitar_musica()

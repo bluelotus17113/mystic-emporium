@@ -25,7 +25,7 @@ func _process(delta: float) -> void:
 
 static func que_da(r: ResearchData) -> Texture2D:
 	if r.recipe_to_unlock != null and r.recipe_to_unlock.output_item != null:
-		return r.recipe_to_unlock.output_item.icon
+		return r.recipe_to_unlock.output_item.en_mundo()
 	return r.buildable_to_unlock.icon if r.buildable_to_unlock != null else null
 
 
@@ -46,7 +46,8 @@ func _draw() -> void:
 	var y: float = -alto - 46.0
 	var icono: Texture2D = que_da(r)
 	if icono != null:
-		draw_texture_rect(icono, Rect2(-14, y + roundf(sin(_t * 2.0)), 28, 28), false)
+		var t: Vector2 = icono.get_size() * (2.0 if icono.get_height() <= 16 else 1.0)
+		draw_texture_rect(icono, Rect2(Vector2(-t.x * 0.5, y + 30.0 - t.y + roundf(sin(_t * 2.0))), t), false)
 	draw_rect(Rect2(-22, y + 30, 44, 8), BORDE)
 	draw_rect(Rect2(-20, y + 32, roundf(20.0 * hecho) * 2.0, 4), UIPalette.ARCANE)
 

@@ -15,14 +15,14 @@ func _ready() -> void:
 	var parent: Node = get_tree().get_first_node_in_group("world_container")
 	if parent == null:
 		parent = self
-	# Props por bioma: (asset, letra de la isla, cantidad, escala, separación). Pocos:
+	# Props por bioma: (asset, letra de la isla, cantidad, separación). Pocos:
 	# cada bioma se reconoce por el suelo, no por llenarlo.
-	_sembrar(parent, rng, "environment/biome_pine_snow", "n", 30, 1.8, 90.0)
-	_sembrar(parent, rng, "environment/biome_cactus", "d", 13, 1.6, 150.0)
-	_sembrar(parent, rng, "environment/biome_rock", "d", 5, 1.7, 240.0)
-	_sembrar(parent, rng, "environment/biome_rock", "n", 5, 1.7, 240.0)
-	_sembrar(parent, rng, "environment/biome_cave_mushroom", "c", 12, 1.5, 130.0)
-	_sembrar(parent, rng, "minish_objects/tree_dead", "c", 8, 1.8, 200.0)
+	_sembrar(parent, rng, "environment/biome_pine_snow", "n", 30, 90.0)
+	_sembrar(parent, rng, "environment/biome_cactus", "d", 13, 150.0)
+	_sembrar(parent, rng, "environment/biome_rock", "d", 5, 240.0)
+	_sembrar(parent, rng, "environment/biome_rock", "n", 5, 240.0)
+	_sembrar(parent, rng, "environment/biome_cave_mushroom", "c", 12, 130.0)
+	_sembrar(parent, rng, "minish_objects/tree_dead", "c", 8, 200.0)
 	_nenufares_de_cienaga(parent, rng)
 	_nevada(parent)
 	var suelo: Node = get_tree().get_first_node_in_group("biome_map")
@@ -32,16 +32,16 @@ func _ready() -> void:
 			_poblar(t, suelo._puestos[t])
 
 
-## Lo que crece en las tierras nuevas: [dibujo, escala] por letra. Sin tronco sólido: por
+## Lo que crece en las tierras nuevas: qué dibujos por letra. Sin tronco sólido: por
 ## allí se anda deprisa. Va y viene con su trozo, siempre igual.
 const SILVESTRE: Dictionary = {
-	98: [["tree_oak", 2.2], ["tree_pine", 2.2], ["tree_oak", 2.2], ["tree_birch", 2.2]],
-	46: [["tree_oak", 2.2], ["tree_cherry", 2.2], ["tree_bush_big", 2.2]],
-	110: [["biome_pine_snow", 1.8], ["biome_pine_snow", 1.8], ["biome_rock", 1.7]],
-	100: [["biome_cactus", 1.6], ["biome_cactus", 1.6], ["biome_rock", 1.7]],
-	99: [["biome_cave_mushroom", 1.5], ["tree_pine", 2.0]],
-	111: [["tree_oak", 2.2], ["tree_birch", 2.2], ["tree_oak", 2.2]],
-	118: [["biome_rock", 1.8]],
+	98: ["tree_oak", "tree_pine", "tree_oak", "tree_birch"],
+	46: ["tree_oak", "tree_cherry", "tree_bush_big"],
+	110: ["biome_pine_snow", "biome_pine_snow", "biome_rock"],
+	100: ["biome_cactus", "biome_cactus", "biome_rock"],
+	99: ["biome_cave_mushroom", "tree_pine"],
+	111: ["tree_oak", "tree_birch", "tree_oak"],
+	118: ["biome_rock"],
 }
 const ESPESURA: Dictionary = {98: 0.75, 46: 0.16, 110: 0.4, 100: 0.25, 99: 0.3, 111: 0.55, 118: 0.18}
 static var _dorado: ShaderMaterial = null
@@ -63,11 +63,11 @@ func _poblar(t: Vector2i, dibujo: Sprite2D) -> void:
 				or Isla.letra(pos - Vector2(40, 0)) != l or puestos.any(func(q): return q.distance_to(pos) < 95.0):
 			continue
 		puestos.append(pos)
-		var que: Array = SILVESTRE[l][cual % SILVESTRE[l].size()]
+		var que: String = SILVESTRE[l][cual % SILVESTRE[l].size()]
 		var s := Sprite2D.new()
-		s.texture = load(ENV + que[0] + ".png")
+		s.texture = load(ENV + que + ".png")
 		s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		s.scale = Vector2(que[1], que[1])
+		s.scale = Vector2(2, 2)
 		s.flip_h = cual % 2 == 0
 		s.offset = Vector2(0, -s.texture.get_height() * 0.5 + 4)
 		if l == 111:
@@ -75,8 +75,8 @@ func _poblar(t: Vector2i, dibujo: Sprite2D) -> void:
 				_dorado = SeasonFX.material_follaje(false).duplicate()
 				_dorado.set_shader_parameter("estacion", CalendarManager.Season.AUTUMN)
 			s.material = _dorado
-		elif que[0].begins_with("tree"):
-			s.material = SeasonFX.material_follaje(que[0] == "tree_pine")
+		elif que.begins_with("tree"):
+			s.material = SeasonFX.material_follaje(que == "tree_pine")
 		elif l == 118:
 			s.modulate = Color(0.5, 0.42, 0.56)
 		s.add_to_group("natural_visual")
@@ -93,20 +93,20 @@ func _poblar(t: Vector2i, dibujo: Sprite2D) -> void:
 				n.queue_free())
 
 
-func _sembrar(parent: Node, rng: RandomNumberGenerator, asset: String, letra: String, n: int, k: float, hueco: float) -> void:
+func _sembrar(parent: Node, rng: RandomNumberGenerator, asset: String, letra: String, n: int, hueco: float) -> void:
 	var tex: Texture2D = load("res://art/sprites/%s.png" % asset)
 	for pos in Isla.sembrar(rng, letra, n, hueco):
 		var s := Sprite2D.new()
 		s.texture = tex
 		s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		s.scale = Vector2(k, k)
+		s.scale = Vector2(2, 2)
 		s.offset = Vector2(0, -tex.get_height() * 0.5 + 4)
 		s.add_to_group("natural_visual")
 		s.add_to_group(SunShadows.GRUPO)
 		parent.add_child(s)
 		s.global_position = pos
 		plantados += 1
-		SolidBase.attach(s, Vector2(maxf(18.0, tex.get_width() * k * 0.4), 10.0), Vector2(0, -2))
+		SolidBase.attach(s, Vector2(maxf(18.0, tex.get_width() * 0.75), 10.0), Vector2(0, -2))
 
 
 func _nenufares_de_cienaga(parent: Node, rng: RandomNumberGenerator) -> void:
@@ -117,6 +117,7 @@ func _nenufares_de_cienaga(parent: Node, rng: RandomNumberGenerator) -> void:
 		var s := Sprite2D.new()
 		s.texture = tex
 		s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		s.scale = Vector2(2, 2)
 		s.z_index = -1
 		s.add_to_group("natural_visual")
 		parent.add_child(s)

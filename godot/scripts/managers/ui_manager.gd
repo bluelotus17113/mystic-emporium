@@ -16,7 +16,7 @@ const ANIM_FADE_DURATION: float = 0.22
 const ESCALA: Dictionary = {
 	&"research": 1.33, &"shop": 1.33, &"stats": 1.33, &"generator": 1.33, &"upgrades": 1.33,
 	&"wardrobe": 1.33,
-	&"orders": 1.2, &"settings": 1.2, &"recipe_book": 1.2, &"workstation": 1.2,
+	&"orders": 1.2, &"settings": 1.2, &"recipe_book": 1.2,
 }
 
 var _panels: Dictionary = {}  # name -> Control

@@ -2,7 +2,6 @@ class_name Vitrina
 extends Node2D
 ## Vitrina de la recepción: enseña un artículo de la bolsa y lo vende a quien se para.
 
-const LADO: float = 24.0
 
 var item: ItemData = null
 var _dentro: Sprite2D
@@ -71,9 +70,8 @@ func en_la_sala() -> bool:
 
 func poner(i: ItemData) -> void:
 	item = i
-	_dentro.texture = i.icon if i != null else null
-	if _dentro.texture != null:
-		_dentro.scale = Vector2.ONE * LADO / float(_dentro.texture.get_height())
+	_dentro.texture = i.en_mundo() if i != null else null
+	_dentro.scale = Vector2(2, 2)
 
 
 func vendida() -> void:

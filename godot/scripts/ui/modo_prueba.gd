@@ -35,7 +35,11 @@ func _ready() -> void:
 	for i in Ogros.CAPITULOS.size():
 		v.add_child(_fila("Ogros %d" % (i + 1), [["Lugar", ir_al_lugar.bind(i)], ["Escena", escena.bind(i, false)],
 			["Entregar", entrega.bind(i)] if Ogros.CAPITULOS[i].has("entrega") else ["Batalla", batalla.bind(i)], ["Final", escena.bind(i, true)]]))
-	v.add_child(_fila("Clientes", Episodios.E.keys().map(func(k): return [AlbumManager.nombre(k), cliente.bind(k)])))
+	var clientes := ScrollContainer.new()   # son 44
+	clientes.custom_minimum_size.y = 150
+	clientes.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	clientes.add_child(_fila("Clientes", Episodios.E.keys().map(func(k): return [AlbumManager.nombre(k), cliente.bind(k)])))
+	v.add_child(clientes)
 	v.add_child(_fila("La maga", MAGA.map(func(m): return [m[0], maga.bind(m[1])])))
 	v.add_child(_fila("Su historia", range(HistoriaMaga.CAPITULOS.size()).map(func(i): return [HistoriaMaga.CAPITULOS[i].titulo, historia.bind(i)])))
 	v.add_child(_fila("Ayudas", [["Pasar oleada", pasar_oleada], ["Ganar batalla", func(): SiegeManager._end(true)],

@@ -189,7 +189,7 @@ func _sacar() -> void:
 	var cm: int = roundi(lerpf(p.cm[0], p.cm[1], minf(randf(), randf())))
 	var nuevo: bool = not AlbumManager.peces.has(String(pez))
 	var record: bool = AlbumManager.apuntar_pez(pez, cm)
-	_saltar(Peces.icono(pez))
+	_saltar(load("res://art/sprites/items/mini/pez_%s.png" % pez))
 	var item: ItemData = ResourceManager.get_item_for_type(p.deja)
 	var extra: String = ""
 	if item != null and InventoryManager.add_item(item, 1):
@@ -216,7 +216,7 @@ func _saltar(icono: Texture2D) -> void:
 	var s := Sprite2D.new()
 	s.texture = icono
 	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	s.scale = Vector2.ONE * 28.0 / float(icono.get_height())
+	s.scale = Vector2(2, 2)
 	add_child(s)
 	var de: Vector2 = _corcho
 	var a: Vector2 = _maga.global_position + Vector2(0, -36)

@@ -91,6 +91,7 @@ static func poner(arbol: SceneTree, cual: StringName, dato: String = "") -> Esce
 func _ready() -> void:
 	add_to_group("escena")
 	layer = 21
+	AudioManager.entra_escena(self, _tema())
 	UIManager.close_active()
 	WindowController.mode_changed.connect(func(_c): _salir())   # en la franja no cabe
 	_velo = ColorRect.new()
@@ -155,6 +156,15 @@ func _ready() -> void:
 	tw.tween_property(_velo, "modulate:a", 1.0, 0.35)
 	tw.tween_property(_maga, "bajada", 0.0, 0.55).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_pasar()
+
+
+func _exit_tree() -> void:
+	AudioManager.sale_escena(self)
+
+
+## Su música, de audio/escenas.
+func _tema() -> StringName:
+	return &"maga"
 
 
 ## Lo que añade Episodio antes de que se vea nada.

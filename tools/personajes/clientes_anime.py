@@ -42,7 +42,7 @@ def cabeza(c, D, gesto):
     if "parpadeo" in mas and ojos != "feliz":
         ojos = "cerrado"
     P, m, q = D["piel"], D["menton"], D["quijada"]
-    for s in (-1, 1):
+    for s in (-1, 1) if D.get("orejas", True) else ():
         if D.get("elfo"):
             c.forma(espejo([(34, -4), (50, -14), (74, -24, 1), (64, -2), (50, 12), (36, 15)], s), P[2],
                     [(espejo([(38, 2), (52, -8), (66, -17), (56, 0), (44, 9)], s), P[1])], P[0])
@@ -705,7 +705,7 @@ def pinta(D, gesto="normal", pose=0, v=0):
     if "sueltos" in D:
         D["sueltos"](L, v)
     k = Capa(CX, CY, **giro)
-    cabeza(k, D, gesto)
+    D.get("cabeza", cabeza)(k, D, gesto)
     L.pon(k, sombra=(1, 5))
     for de, por in D.get("tinta", {}).items():   # las líneas de la cara, a juego con la piel
         x, y, an, al = CARA
@@ -718,7 +718,8 @@ def pinta(D, gesto="normal", pose=0, v=0):
     if "casquete" in D:
         D["casquete"](f)
     flequillo(f, D, v)
-    cejas(f, D, gesto)
+    if "cabeza" not in D:
+        cejas(f, D, gesto)
     L.pon(f, sombra=(1, 3))
     s = Capa(CX, CY, **giro)
     D["tocado"](s)
@@ -752,7 +753,7 @@ def hojas(D):
     return junta(cuerpos), junta([[trozo(c) for c in f] for f in caras])
 
 
-def main():
+def main(GENTE=GENTE):
     sale = pathlib.Path(__file__).resolve().parents[2] / "godot/art/sprites/ui/clientes"
     sale.mkdir(exist_ok=True)
     for n in sys.argv[1:] or GENTE:

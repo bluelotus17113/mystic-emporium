@@ -256,7 +256,7 @@ func _recoger() -> void:
 	prota.process_mode = Node.PROCESS_MODE_INHERIT
 	_cam.exterior = false
 	_cam.position = _cam.get_current_zone().pos
-	_cam.zoom = Vector2.ONE * float(_cam.get_current_zone().zoom)
+	_cam.zoom = _cam._zoom_de(_cam.get_current_zone())
 	WindowController._toggle_main_ui(true)
 	_oscuro.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fin.emit()

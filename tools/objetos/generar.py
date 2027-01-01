@@ -21,6 +21,7 @@ from decoracion import DECO
 import iconos_mas  # noqa: F401  (completa ICONOS)
 import peces  # noqa: F401  (completa ICONOS)
 import isla  # noqa: F401  (completa ICONOS y PATIO)
+import recuerdos  # noqa: F401  (completa DECO)
 from iconos import ICONOS
 from nodos import NODOS, PARCELAS, parcela
 from patio import PATIO, pajaro
@@ -50,7 +51,7 @@ def patio(n):
     if n == "bird_fly":
         t, s = [], None
         for f in range(4):
-            o = pajaro(f); a = o.pinta(24, 24, 19, s=s or .8); s = o.escala
+            o = pajaro(f); a = o.pinta(24, 24, 19, s=s or .56); s = o.escala
             t.append(a.repeat(2, 0).repeat(2, 1))
         return np.hstack(t)
     if n == "butterfly":                             # dos fotogramas de 8x8
@@ -65,20 +66,21 @@ def patio(n):
     return g().pinta(w // k, h // k, base // k, ancho=ancho / k, alto=alto / k).repeat(k, 0).repeat(k, 1)
 
 
-def icono(g):
-    """Centrado en 32x32 y con el mismo cuerpo que los demás iconos (~25 px)."""
+def icono(g, lado=32):
+    """Centrado y con el mismo cuerpo que los demás iconos: 25 px de 32, o 15 de 16 para el mundo."""
     o = g(); a = o.pinta(64, 64, 50, s=1.)
     y, x = np.where(a[..., 3] > 0)
-    s = 25 / max(np.ptp(y), np.ptp(x))
+    s = (25 if lado == 32 else 13.4) / max(np.ptp(y), np.ptp(x))
     a = g().pinta(64, 64, 50, s=s)
     y, x = np.where(a[..., 3] > 0)
-    y0, x0 = (y.min() + y.max() + 1) // 2 - 16, (x.min() + x.max() + 1) // 2 - 16
-    return a[y0:y0 + 32, x0:x0 + 32]
+    y0, x0 = (y.min() + y.max() + 1) // 2 - lado // 2, (x.min() + x.max() + 1) // 2 - lado // 2
+    return a[y0:y0 + lado, x0:x0 + lado]
 
 
 # nombre -> carpeta de lo que no sale de medidas.json
 OTROS = {n: v[1] for n, v in PATIO.items()} | {"bird_fly": "environment", "butterfly": "environment"} | dict.fromkeys(LABRADOS, "environment")
 OTROS |= {f"decoration_{n}": "environment" for n in PLANOS} | {f"items/{n}": "items" for n in ICONOS}
+OTROS |= {f"mini/{n}": "items/mini" for n in ICONOS}          # los que se ven en el mundo, al doble
 
 
 # Aspecto de nivel 3 y de nivel 5: misma escala y 32 px más de lienzo (16 por lado).
@@ -97,6 +99,8 @@ def uno(n):
         return n, mejorada(n[:-2], int(n[-1]))
     if n.startswith("items/"):
         return n, icono(ICONOS[n[6:]])
+    if n.startswith("mini/"):
+        return n, icono(ICONOS[n[5:]], 16)
     if n[11:] in PLANOS and n in OTROS:
         g, w, h = PLANOS[n[11:]]
         return n, g().c
@@ -128,7 +132,7 @@ def main():
     p.add_argument("nombres", nargs="*")
     o = p.parse_args()
     todos = [*SUELTOS, *TIRAS, *(f"{n}_{g}" for n in MEJORES for g in (1, 2)), *(f"plot_{n}_anim" for n in PARCELAS), *OTROS]
-    for c in ("environment", "minish_objects", "items"):
+    for c in ("environment", "minish_objects", "items/mini"):
         (o.salida / c).mkdir(parents=True, exist_ok=True)
     malos = []
     with Pool(max(1, (os.cpu_count() or 4) - 4)) as po:

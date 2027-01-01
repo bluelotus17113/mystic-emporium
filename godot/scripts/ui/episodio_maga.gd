@@ -39,7 +39,7 @@ func _di(f: Array) -> void:
 			_sin_maga = not f[2]
 			_seguir([])
 		HistoriaMaga.SUENA:
-			AudioManager.play_named(f[1])
+			AudioManager.play_escena(f[1])
 			_seguir([])
 		HistoriaMaga.SI_ESTRELLA:
 			_seguir(f[2 if EndingManager.emporium_completed_flag else 1])

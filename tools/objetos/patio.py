@@ -3,7 +3,7 @@ from math import cos, pi, sin
 
 import numpy as np
 
-from decoracion import cristal
+from decoracion import apple_tree, cristal
 from estaciones import llama
 from motor import Obj, TEX, azar
 from nodos import rocas
@@ -113,6 +113,17 @@ def mata_flor():
     return o
 
 
+# en grande, para plantarlos como un árbol más
+pieza("tree_flores", 64, 64, 60, 58, 54)(mata_flor)
+pieza("tree_manzano", 64, 64, 60, 58, 58)(apple_tree)
+
+
+@pieza("biome_lilypad", 20, 16, 12, 16, 9)
+def nenufar():
+    o = Obj(sombra=False, cara=42).C(0, 0, 0, 9, 1.4, "hoja", red=.6).B(5, -1, 7, 5, 4, 9, "hoja", quita=True, ry=35)
+    return o.E(-2, 2.2, -1, 3, 1.6, 2.6, "rosa").E(-2, 3.2, -1, 1.5, 1.4, 1.4, "blanco")
+
+
 @pieza("hay_bale", 32, 32, 25, 25, 16, carpeta="minish_objects")
 def paca():
     o = Obj().B(0, 0, 0, 22, 11, 11, "paja", r=1.6, tex="paja")
@@ -121,7 +132,7 @@ def paca():
     return o
 
 
-@pieza("mushroom_red", 32, 32, 30, 26, 30, carpeta="minish_objects")
+@pieza("mushroom_red", 32, 32, 30, 19, 22, carpeta="minish_objects")
 def seta_roja():
     o = Obj().C(0, 0, 0, 4.4, 10, "crema", r2=3.2, red=1.4)
     o.E(0, 12, 0, 11, 8, 10, "rojo").E(0, 7.6, 0, 12, 5.6, 11, "rojo", quita=True)
@@ -146,7 +157,10 @@ def seco():
     return o
 
 
-@pieza("biome_rock", 48, 48, 41, 44, 38)
+pieza("tree_seco", 64, 64, 60, 58, 60)(seco)
+
+
+@pieza("biome_rock", 48, 48, 41, 36, 30)
 def roca():
     o = Obj().E(0, 8, 0, 15, 12, 11, "piedra", tex="mota").E(-10, 5, 4, 8.6, 7, 7, "piedra", tex="mota").E(11, 4.6, 4, 8, 6.4, 7, "piedra", tex="mota")
     o.E(4, 14, -2, 8, 7.6, 7, "piedra", tex="mota").E(0, 3, 10, 5, 3.6, 4, "piedra", tex="mota")
@@ -282,7 +296,7 @@ def pajaro(f):
 
 # ── adornos de temporada para la villa (los coloca season_fx.gd) ─────────
 
-@pieza("temporada_primavera_a", 40, 40, 36, 32, 32)
+@pieza("temporada_primavera_a", 24, 24, 22, 19, 19)
 def tulipanes():
     o = Obj().B(0, 0, 0, 26, 8, 9, "madera", tex="tv").B(0, 7, 0, 28, 2, 11, "clara")
     for i, m in enumerate(("rosa", "oro", "amatista", "rojo", "rosa")):
@@ -291,7 +305,7 @@ def tulipanes():
     return o
 
 
-@pieza("temporada_primavera_b", 40, 48, 44, 32, 40)
+@pieza("temporada_primavera_b", 24, 28, 26, 19, 24)
 def cesta():
     o = Obj().C(0, 0, 0, 8, 9, "paja", r2=11, tex="paja").T(0, 10, 0, 11, 1.4, "clara").T(0, 12, 0, 11, 1.1, "clara", eje="z")
     for i, m in enumerate(("rosa", "blanco", "amatista", "oro", "rosa", "rojo")):
@@ -300,7 +314,7 @@ def cesta():
     return o.E(0, 12.5, 0, 5, 4, 5, "hoja")
 
 
-@pieza("temporada_verano_a", 40, 56, 52, 32, 48)
+@pieza("temporada_verano_a", 24, 34, 32, 19, 29)
 def girasoles():
     o = Obj().C(0, 0, 0, 6, 8, "ladrillo", r2=8).T(0, 8, 0, 8, 1.2, "ladrillo")
     for x, h in ((-8, 22), (0, 31), (8, 25)):
@@ -309,7 +323,7 @@ def girasoles():
     return o
 
 
-@pieza("temporada_verano_b", 48, 40, 36, 40, 30)
+@pieza("temporada_verano_b", 28, 24, 22, 24, 18)
 def sandias():
     o = Obj().B(0, 0, 0, 32, 9, 13, "madera", tex="th")
     for x in (-10, 0, 10):
@@ -317,7 +331,7 @@ def sandias():
     return o.C(5, 10, 8, 6, 3, "rojo", eje="z").C(5, 10, 7, 7, 3, "hoja", eje="z")
 
 
-@pieza("temporada_otono_a", 48, 40, 36, 40, 30)
+@pieza("temporada_otono_a", 28, 24, 22, 24, 18)
 def calabazas():
     o = Obj()
     for x, z, r in ((-9, 0, 9), (9, 1, 7), (1, 8, 5)):
@@ -328,13 +342,13 @@ def calabazas():
     return o.D(-9, 6, 9, ["k.....k", "kk...kk", ".......", "k.k.k.k", ".kkkkk."], k="3a1c30")
 
 
-@pieza("temporada_otono_b", 40, 48, 44, 32, 40)
+@pieza("temporada_otono_b", 24, 28, 26, 19, 24)
 def gavilla():
     o = Obj().C(0, 0, 0, 9, 14, "paja", r2=4, tex="paja").C(0, 14, 0, 4, 12, "paja", r2=10, tex="paja").T(0, 14, 0, 4.4, 1.6, "rojo")
     return o.E(-11, 4, 5, 4.5, 4, 4.5, "naranja").L((-11, 8, 5), (-10, 10, 5), .9, "hoja")
 
 
-@pieza("temporada_invierno_a", 40, 56, 52, 32, 46)
+@pieza("temporada_invierno_a", 24, 34, 32, 19, 28)
 def muneco():
     o = Obj().E(0, 8, 0, 10, 9, 10, "blanco").E(0, 20, 0, 7.4, 7, 7.4, "blanco").E(0, 30, 0, 5.6, 5.4, 5.6, "blanco")
     o.T(0, 25.4, 0, 5, 1.8, "rojo").B(4, 19, 6, 3, 7, 1.6, "rojo")
@@ -346,7 +360,7 @@ def muneco():
     return o.E(0, 21, 7, .9, mat="negro").E(0, 17, 7.4, .9, mat="negro")
 
 
-@pieza("temporada_invierno_b", 48, 64, 60, 40, 56)
+@pieza("temporada_invierno_b", 28, 38, 36, 24, 34)
 def abeto():
     o = Obj().B(0, 0, 0, 11, 6, 11, "ladrillo", tex="ladrillo").C(0, 5, 0, 2.4, 6, "madera")
     for y, r, h in ((9, 15, 15), (18, 12, 14), (27, 8.6, 13)):

@@ -722,9 +722,9 @@ func _ofrecer(regalo: ItemData) -> void:
 	if regalo.icon == null:
 		return
 	var s := Sprite2D.new()
-	s.texture = regalo.icon
+	s.texture = regalo.en_mundo()
 	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	s.scale = Vector2.ONE * 30.0 / float(regalo.icon.get_height())
+	s.scale = Vector2(2, 2)
 	s.position = Vector2(0, -30)
 	s.z_index = 26
 	add_child(s)

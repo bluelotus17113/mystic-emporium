@@ -29,6 +29,7 @@ func _ready() -> void:
 		await _misterios()
 		_escaparate()
 		await _ogros()
+		await _mismo_punto()
 	if toca.call(2):
 		await _pesca()
 		_isla()
@@ -730,6 +731,44 @@ func _ogros() -> void:
 
 
 ## Lugares con nombre, viaje, criaturas y los dos biomas de fuera.
+## Un punto del dibujo mide siempre lo mismo: nada se estira a medias y la cámara para en aumentos justos.
+func _mismo_punto() -> void:
+	var raros: Array = []
+	for s in get_tree().root.find_children("*", "Sprite2D", true, false) + get_tree().root.find_children("*", "AnimatedSprite2D", true, false):
+		var t: Texture2D = s.texture if s is Sprite2D else s.sprite_frames.get_frame_texture(s.animation, 0) if s.sprite_frames != null else null
+		if t is AtlasTexture:
+			t = t.atlas
+		if t == null or not t.resource_path.begins_with("res://art/") or "/fx/" in t.resource_path or t.resource_path.ends_with("isla/general.png"):
+			continue
+		var e: float = absf(s.scale.x)
+		if not (is_equal_approx(e, 1.0) or is_equal_approx(e, 2.0)):
+			raros.append("%s x%.2f" % [t.resource_path.get_file(), e])
+	_ok("ningún dibujo del mundo se estira a medias", raros.is_empty(), raros)
+	var tallas: Array = []
+	for d in [[0.8, false], [1.0, false], [1.35, false], [1.85, true]]:
+		var o := SiegeEnemy.new()
+		add_child(o)
+		o.set_variant(d[0], Color.WHITE, d[1], "", SiegeManager.BOSS_WALK if d[1] else "")
+		var im: Image = o._spr.sprite_frames.get_frame_texture(&"walk", 0).get_image()
+		var pies: float = o._spr.offset.y - im.get_height() * 0.5 + im.get_used_rect().end.y
+		tallas.append([o._spr.scale.x, pies])
+		o.free()
+	_ok("los ogros, cada talla con su hoja y los pies en el suelo", tallas.all(func(x): return x[0] == 1.0 and absf(x[1] + 2.0) < 0.5), tallas)
+	var cam: Node = get_tree().get_first_node_in_group("zone_camera")
+	var mal: Array = []
+	var antes: Vector2i = get_window().size   # sin pantalla mide 64 px y no cabría ni uno por punto
+	for tam in [Vector2i(1280, 720), Vector2i(1532, 834), Vector2i(1920, 1080)]:
+		get_window().size = tam
+		for z in [&"taller", &"recepcion", &"natural"]:
+			cam.goto_zone(z)
+			await get_tree().create_timer(1.5).timeout
+			var px: float = cam.zoom.x * cam._pixeles_por_punto()
+			if px < 1.0 or absf(px - roundf(px)) > 0.01:
+				mal.append([tam, z, px])
+	get_window().size = antes
+	_ok("y la cámara da píxeles enteros por punto", mal.is_empty(), mal)
+
+
 func _lugares() -> void:
 	var antes: Dictionary = IslaManager.get_save_state().duplicate(true)
 	var nodo: Lugares = get_tree().get_first_node_in_group("lugares")
@@ -1382,8 +1421,23 @@ func _taller() -> void:
 	_ok("deja encargar las que alcanzan", panel._tanda(rec) == 4, panel._tanda(rec))
 	panel._on_craft_pressed(rec, 4)
 	_ok("cuatro de una vez", est.carga() == 4 and InventoryManager.get_item_count(rec.get_ingredient_pairs()[0].item) == 0, est.carga())
-	var todas: int = panel._grupos.reduce(func(n, g): return n + g[1].size(), 0)
-	_ok("el panel no pierde recetas al agrupar", todas == est.get_filtered_recipes().size(), todas)
+	_ok("el panel enseña todas las recetas", panel._celdas.size() == est.get_filtered_recipes().size(), panel._celdas.size())
+	_ok("la cola se ve, y cabe", panel._cola.get_children().filter(func(h): return not h.disabled).size() == 3)
+	est._queue.resize(3)
+	var suelto: int = InventoryManager.get_item_count(rec.get_ingredient_pairs()[0].item)
+	InventoryManager.max_capacity += 2000
+	panel._quitar_de_cola(1)
+	_ok("quitar de la cola devuelve lo suyo", est.get_queue_size() == 2 and InventoryManager.get_item_count(rec.get_ingredient_pairs()[0].item) == suelto + rec.get_ingredient_pairs()[0].qty)
+	for otra in panel._celdas:
+		panel._celdas[otra].pressed.emit()
+		if panel._elegida != otra or panel._f_nombre.text == "" or not panel._f_hacer.is_in_group("foco_%s" % otra.id) or panel._celdas[otra].is_in_group("foco_%s" % otra.id):
+			_ok("se elige %s" % otra.id, false)
+		if not panel._can_afford(otra) and panel._f_hacer.text != "Conseguir":
+			_ok("a %s le falta algo y no lo dice" % otra.id, false)
+	panel._ver_mesa(true)
+	_ok("descubrir no pisa la ficha", panel._mesa.visible and not panel._ficha.visible and not panel._rejilla.visible)
+	panel._ver_mesa(false)
+	InventoryManager.max_capacity -= 2000
 	Demanda.olvidar()
 	Demanda._contar()
 	Demanda._pedidos[rec.output_item.id] = "Zoraida"
@@ -2251,7 +2305,7 @@ func _episodios() -> void:
 		fs[String(s)] = {"favorito": "", "caracter": "normal", "regalos": 0, "encargos": 3}
 	var avisos: Array = []
 	var recuerdos: Array = []
-	var a_uno := func(s): avisos.append(s)
+	var a_uno := func(s, otros): avisos.append([s, otros])
 	var a_dos := func(s): recuerdos.append(s)
 	AlbumManager.episodio_listo.connect(a_uno)
 	AlbumManager.episodio_visto.connect(a_dos)
@@ -2260,10 +2314,13 @@ func _episodios() -> void:
 	AlbumManager.mirar_episodios()
 	_ok("sin reputación nadie cuenta nada", avisos.is_empty() and AlbumManager.pendientes().is_empty())
 	InventoryManager.reputation = 1000
-	_ok("con 1000 avisa Tomás, y solo él", avisos == [&"npc_aldeano"], avisos)
-	InventoryManager.reputation = 8000
-	InventoryManager.reputation = 8100
-	_ok("los demás avisan al llegar a su cifra, una vez", avisos.size() == skins.size(), avisos)
+	_ok("con 1000 avisa Tomás, y solo él", avisos == [[&"npc_aldeano", 0]], avisos)
+	var tope: int = Episodios.E[skins[-1]].rep
+	InventoryManager.reputation = tope
+	InventoryManager.reputation = tope + 100
+	_ok("los demás, juntos en un solo aviso", avisos.size() == 2 and avisos[1] == [skins[1], skins.size() - 2], avisos)
+	_ok("los 44 clientes tienen el suyo", skins.size() == 44 and Historias.H.keys().all(Episodios.hay), skins.size())
+	_ok("y cada uno deja un recuerdo distinto", skins.map(func(s): return Episodios.E[s].recuerdo).all(func(r): return skins.filter(func(s): return Episodios.E[s].recuerdo == r).size() == 1))
 	var hojas: Array = []
 	for vez in 2:
 		for skin in skins:
@@ -2273,7 +2330,7 @@ func _episodios() -> void:
 			if vez == 0:
 				_ok("%s: sus dibujos cuadran" % skin, load("res://art/sprites/ui/clientes/%s_cuerpo.png" % skin).get_size() == Escena.TAM * 3.0
 						and load("res://art/sprites/ui/clientes/%s_cara.png" % skin).get_size() == Episodio.CARA_CLIENTE.size * Vector2(6, 4)
-						and load("res://art/sprites/ui/episodios/%s.png" % ep.fondo).get_size() == Vector2(640, 360) and AudioManager.MUSIC_TRACKS.has(ep.musica))
+						and load("res://art/sprites/ui/episodios/%s.png" % ep.fondo).get_size() == Vector2(640, 360) and ResourceLoader.exists(AudioManager.ESCENAS_DIR + ep.musica + ".ogg"))
 				e._salir()   # a medias
 				await e.fin
 				_ok("%s: dejarlo a medias no lo gasta" % skin, skin in AlbumManager.pendientes() and not skin in recuerdos)
@@ -2291,17 +2348,22 @@ func _episodios() -> void:
 					if e._frase[2].length() > 105 or e._frase[2] == "":
 						largas.append(e._frase[2])
 				if e._pregunta() and not e._hablando():
+					await get_tree().process_frame
+					await get_tree().process_frame
+					if e._caja.get_rect().end.y > e._velo.size.y:
+						largas.append("se sale la caja: " + e._frase[2])
 					e._responder(e._frase[3][vez])
 				else:
 					e._pasar()
-			_ok("%s: se lee entero" % skin, e._acabada and e.terminado and vistas.size() >= 35 and papel == 1, [vistas.size(), papel])
+			_ok("%s: se lee entero" % skin, e._acabada and e.terminado and vistas.size() >= 25 and papel == int(ep.has("pagina")), [vistas.size(), papel])
 			_ok("%s: ninguna frase se sale" % skin, largas.is_empty(), largas)
 			await e.fin
 			_ok("%s: queda visto, con su respuesta" % skin, AlbumManager.visto(skin) and int(AlbumManager.fichas[skin].episodio) == vez)
 			var r: BuildableData = BuildManager._find_buildable_by_id(ep.recuerdo)
 			_ok("%s: deja su recuerdo" % skin, r != null and r.cost == 0 and r.icon != null and r.scene != null and r in BuildManager.get_unlocked_buildables())
-			hojas.append(AlbumManager.hoja_de(skin))
-	_ok("cada hoja tiene su número y releer no lo cambia", hojas == range(1, skins.size() + 1) + range(1, skins.size() + 1), hojas)
+			if ep.has("pagina"):
+				hojas.append(AlbumManager.hoja_de(skin))
+	_ok("cada hoja tiene su número y releer no lo cambia", hojas == [1, 2, 3, 1, 2, 3], hojas)
 	_ok("el recuerdo se da una sola vez", recuerdos == skins, recuerdos)
 	await get_tree().process_frame
 	_ok("al acabar no queda nada puesto", not Episodio.leyendo and get_tree().get_first_node_in_group("escena") == null)
@@ -2336,8 +2398,8 @@ func _historia_maga() -> void:
 	var abre: Array = [
 		func(): EndingManager.meta_vista = true; InventoryManager.reputation = HistoriaMaga.REP,
 		func(): VillaManager.hechos.append_array([&"fuente", &"cabana"]),
-		func(): Episodios.E.keys().slice(0, 2).map(func(s): AlbumManager.fichas[s] = {"episodio": 0}),
-		func(): AlbumManager.fichas[Episodios.E.keys()[2]] = {"episodio": 0},
+		func(): Episodios.CON_HOJA.keys().slice(0, 2).map(func(s): AlbumManager.fichas[s] = {"episodio": 0}),
+		func(): AlbumManager.fichas[Episodios.CON_HOJA.keys()[2]] = {"episodio": 0},
 		func(): VillaManager.hechos.assign(VillaManager.PROYECTOS.map(func(p): return p.id)),
 		func(): EndingManager.emporium_completed_flag = true]
 	var n: int = HistoriaMaga.CAPITULOS.size()
@@ -2390,7 +2452,7 @@ func _historia_maga() -> void:
 						HistoriaMaga.SUENA: hay = AudioManager._sfx_cache.has(f[1])
 					if not hay:
 						_ok("maga %d: falta %s" % [i + 1, f[1]], false)
-				_ok("maga %d: su música existe" % (i + 1), AudioManager.MUSIC_TRACKS.has(c.musica) and ResourceLoader.exists("res://art/sprites/ui/episodios/%s.png" % c.fondo))
+				_ok("maga %d: su música existe" % (i + 1), ResourceLoader.exists(AudioManager.ESCENAS_DIR + c.musica + ".ogg") and ResourceLoader.exists("res://art/sprites/ui/episodios/%s.png" % c.fondo))
 	_ok("los recuerdos de la maga, una sola vez", recuerdos == range(n), recuerdos)
 	var foto: String = JSON.stringify(AlbumManager.get_save_state())
 	AlbumManager.load_save_state(JSON.parse_string(foto))
@@ -2404,6 +2466,23 @@ func _historia_maga() -> void:
 	AlbumManager.load_save_state(album)
 
 
+## Con una escena delante, del juego no se oye nada; al acabar vuelve.
+func _sonido_escena(e: Escena) -> void:
+	var juego: int = AudioServer.get_bus_index(AudioManager.JUEGO_BUS)
+	await get_tree().create_timer(AudioManager.CALLAR_JUEGO + 0.3).timeout
+	_ok("la escena calla al juego y pone su música", AudioServer.is_bus_mute(juego) and AudioManager._de_escena.playing
+			and AudioManager._de_escena.stream.loop and is_equal_approx(AudioManager._de_escena.volume_linear, 1.0))
+	_ok("todo el juego pasa por lo que se calla", [&"Music", &"SFX", &"Ambiente"].all(func(b): return AudioServer.get_bus_send(AudioServer.get_bus_index(b)) == AudioManager.JUEGO_BUS))
+	AudioManager.play_named(&"ui_click")
+	AudioManager.play_named(&"trampa")
+	var buses: Dictionary = {}
+	for p in AudioManager._sfx_pool:
+		if p.playing:
+			buses[p.stream] = p.bus
+	_ok("sus botones se oyen y los golpes de fuera no", buses.get(AudioManager._sfx_cache[&"ui_click"]) == AudioManager.ESCENA_SFX_BUS
+			and buses.get(AudioManager._sfx_cache[&"trampa"]) == AudioManager.SFX_BUS)
+
+
 ## Las escenas grandes de la maga, de principio a fin.
 func _escena() -> void:
 	var cuerpo: Texture2D = load("res://art/sprites/ui/maga/cuerpo.png")
@@ -2414,6 +2493,8 @@ func _escena() -> void:
 			and TutorialManager.PASOS.all(func(p): return not p.has("escena") or Escena.GUIONES.has(p.escena)))
 	for cual in Escena.GUIONES:
 		var e: Escena = Escena.poner(get_tree(), cual, "la fuente")
+		if cual == &"llegada":
+			await _sonido_escena(e)
 		var acaba: Array = [false]
 		e.fin.connect(func(): acaba[0] = true)
 		_ok("%s: una a la vez" % cual, Escena.poner(get_tree(), cual) == null)
@@ -2433,6 +2514,9 @@ func _escena() -> void:
 				and vistas.all(func(t): return t.length() < 110 and not "%s" in t), vistas.size())
 		await e.fin
 		_ok("%s: y no deja nada delante" % cual, acaba[0] and get_tree().get_first_node_in_group("escena") == null)
+	await get_tree().create_timer(AudioManager.VOLVER_JUEGO + 0.3).timeout
+	var juego: int = AudioServer.get_bus_index(AudioManager.JUEGO_BUS)
+	_ok("al acabar vuelve el sonido del juego", not AudioServer.is_bus_mute(juego) and is_equal_approx(AudioServer.get_bus_volume_linear(juego), 1.0) and not AudioManager._de_escena.playing)
 
 
 func _vinculos() -> void:

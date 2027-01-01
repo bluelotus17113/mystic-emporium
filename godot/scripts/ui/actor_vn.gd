@@ -22,6 +22,11 @@ func _init(dibujos: String, cara: Rect2) -> void:
 	_cara = _trozo(dibujos + "cara.png", cara)
 
 
+func vestir(dibujos: String) -> void:
+	_cuerpo.atlas = load(dibujos + "cuerpo.png")
+	_cara.atlas = load(dibujos + "cara.png")
+
+
 func _trozo(hoja: String, r: Rect2) -> AtlasTexture:
 	var a := AtlasTexture.new()
 	a.atlas = load(hoja)

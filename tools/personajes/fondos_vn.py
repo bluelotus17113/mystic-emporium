@@ -565,14 +565,16 @@ def desvan():
 
 
 # --- La maga: la plaza, al anochecer ---------------------------------------------------
-def plaza():
-    f = Escena("8a6a9c")
-    sol = (320, 190)
-    c = cielo(f, ("2a2c62", "4a4484", "80609c", "c07c9c", "f0a890"), 218, sol, "ffc890", 240, .4)
-    estrellas(f, 90, 110, 8)
-    nubes(f, 70, 30, ("3c3c74", "6a5a94", "a8789c", "e0a0a0"), sol, 5, .14, 190, 24, .85, 170)
-    f.niebla = borroso(c, 12) * .7 + rgb("9a78a4") * .3
-    montes(f, [(110, 210, 60), (540, 220, 70)], 220, ("4c4480", "6a5c94"), ("4c4480", "6a5c94"), 3, .5, 0)
+def plaza(dia=False):
+    f = Escena("b8d0e4" if dia else "8a6a9c")
+    sol = (430, 40) if dia else (320, 190)
+    c = cielo(f, ("4c98dc", "7cbcec", "b4dcf0", "e8f0e0") if dia else ("2a2c62", "4a4484", "80609c", "c07c9c", "f0a890"), 218, sol, "fff8d8" if dia else "ffc890", 240, .4)
+    if not dia:
+        estrellas(f, 90, 110, 8)
+    nubes(f, 70, 30, ("9ab8dc", "c8dcf0", "eef6fc", "ffffff") if dia else ("3c3c74", "6a5a94", "a8789c", "e0a0a0"), sol, 5, .14, 190, 24, .85, 170)
+    f.niebla = borroso(c, 12) * .7 + rgb("c8dce8" if dia else "9a78a4") * .3
+    mo = ("7c94b8", "9cb8c0") if dia else ("4c4480", "6a5c94")
+    montes(f, [(110, 210, 60), (540, 220, 70)], 220, mo, mo, 3, .5, 0)
     g = np.random.default_rng(9)
     M, T = ("d8b49c", "e0c0a4", "ccaaa0"), ("7a50b4", "3f7c8c", "9a5470", "6a4ca0")
     for fila, (y, a0, fg) in enumerate(((228, 30, .3), (246, 52, .08))):
@@ -580,8 +582,8 @@ def plaza():
         while x < W + 8:
             an = a0 * (.85 + .4 * g.random())
             if not (fila and 196 < x + an / 2 < 444):
-                casa(f, x, y + g.integers(-2, 3), an, an * .64, M[int(g.integers(3))], T[int(g.integers(4))], "ffd070", int(x * 7) % 89, fg, .95)
-                if fila:
+                casa(f, x, y + g.integers(-2, 3), an, an * .64, M[int(g.integers(3))], T[int(g.integers(4))], "6a7ab0" if dia else "ffd070", int(x * 7) % 89, fg, .1 if dia else .95)
+                if fila and not dia:
                     f.halo(x + an * .3, y - an * .36, an * .55, "ffb060", .22)
             x += an + 4 + g.integers(0, 10)
     for x, k, s in ((206, .62, 2), (446, .58, 5)):
@@ -651,10 +653,11 @@ def plaza():
         p_ = caja(x - 2, 168, 5, 96)
         f.sombra(elipse(x, 264, 12, 4), 0, 1, 2, .5)
         metal(f, p_ | elipse(x, 263, 9, 4) | caja(x - 5, 164, 11, 5), "5a4a6c", 2)
-        f.pon(poli((x - 6, 164), (x + 7, 164), (x + 9, 142), (x - 8, 142)), rampa(("fff4c8", "ffc860"), (Y - 142) / 22), luz=1.)
+        f.pon(poli((x - 6, 164), (x + 7, 164), (x + 9, 142), (x - 8, 142)), rampa(("fff4c8", "ffc860"), (Y - 142) / 22), luz=.3 if dia else 1.)
         metal(f, poli((x - 11, 143), (x + 12, 143), (x + 1, 131)) | caja(x, 142, 1, 22), "5a4a6c", 2)
-        f.foco(x, 154, 34, 110, "ffb860", 1.5)
-        f.halo(x, 154, 74, "ffb050", .34)
+        if not dia:
+            f.foco(x, 154, 34, 110, "ffb860", 1.5)
+            f.halo(x, 154, 74, "ffb050", .34)
     hilo = [(0, 92), (90, 126), (186, 134), (320, 96), (454, 134), (560, 122), (640, 88)]
     xs = np.arange(0, W + 1, 4)
     ys = np.interp(xs, [a for a, _ in hilo], [b for _, b in hilo]) + 7 * np.abs(np.sin(xs / 64 * pi))
@@ -662,7 +665,9 @@ def plaza():
     for i, x in enumerate(range(10, W, 21)):
         y = float(np.interp(x, xs, ys))
         f.pon(poli((x - 5, y), (x + 5, y), (x, y + 11)), ("c84a6a", "d8a040", "4a9a9c", "8a5cc4")[i % 4], 1, n=(sin(i), -.2, .8))
-    f.halo(*sol, 300, "ff9a70", .2)
+    f.halo(*sol, 300, "fff4c8" if dia else "ff9a70", .2)
+    if dia:
+        return f.revela("8c9cb8", "fff0c8", (.3, -.7, .55), vin=.35, abajo="6c6058")
     return f.revela("6c5c90", "ffb890", (0, -.6, .55), vin=.42, abajo="40304c")
 
 

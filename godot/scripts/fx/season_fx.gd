@@ -58,6 +58,7 @@ func _adornar(season: int) -> void:
 		var s := Sprite2D.new()
 		s.texture = load("res://art/sprites/environment/temporada_%s_%s.png" % [NOMBRE[season], "ab"[i % 2]])
 		s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		s.scale = Vector2(2, 2)
 		s.offset.y = -s.texture.get_height() * 0.5
 		s.position = ADORNOS[i]
 		s.z_index = -15   # sobre la villa (-20) y bajo el edificio (-10)

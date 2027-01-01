@@ -1,321 +1,500 @@
 extends PanelContainer
+## El panel de cualquier estación. Arriba, la estación trabajando y su cola; en medio, todas
+## sus recetas en rejilla; abajo, la elegida y el botón de fabricar. Nada cambia de sitio
+## al empezar o acabar algo.
 
 const PANEL_NAME: StringName = &"workstation"
-
-@onready var title_label: Label = $Margin/VBox/Header/Title
-@onready var level_label: Label = $Margin/VBox/Header/LevelLabel
-@onready var close_button: Button = $Margin/VBox/Header/CloseButton
-@onready var upgrade_button: Button = $Margin/VBox/Header/UpgradeButton
-@onready var craft_box: VBoxContainer = $Margin/VBox/CraftProgressBox
-@onready var craft_label: Label = $Margin/VBox/CraftProgressBox/CraftLabel
-@onready var craft_bar: ProgressBar = $Margin/VBox/CraftProgressBox/CraftBar
-@onready var recipe_list: VBoxContainer = $Margin/VBox/Scroll/RecipeList
-@onready var status_label: Label = $Margin/VBox/StatusLabel
+const COLUMNAS: int = 7
+const CELDA := Vector2(93, 75)
+const TINTAS: Dictionary = {
+	GameEnums.StationType.CAULDRON: Color("8fe07a"), GameEnums.StationType.MYSTIC_FORGE: Color("ff9a4a"),
+	GameEnums.StationType.ENCHANTING_TABLE: Color("c89bff"), GameEnums.StationType.SCRIBE_DESK: Color("7cc0ff"),
+	GameEnums.StationType.SUMMONING_CIRCLE: Color("ff7a9a"), GameEnums.StationType.ASTRO_OBSERVATORY: Color("f6d47a"),
+}
+const NOMBRES: Dictionary = {
+	GameEnums.StationType.CAULDRON: "Caldero alquímico", GameEnums.StationType.MYSTIC_FORGE: "Forja mística",
+	GameEnums.StationType.ENCHANTING_TABLE: "Mesa de encantar", GameEnums.StationType.SCRIBE_DESK: "Escritorio",
+	GameEnums.StationType.SUMMONING_CIRCLE: "Círculo de invocar", GameEnums.StationType.ASTRO_OBSERVATORY: "Observatorio",
+}
 
 var active_station: Workstation = null
-var _upgrade_pressed_handler: Callable = Callable()
-var _auto_button: Button = null
-var _auto_pressed_handler: Callable = Callable()
+var _elegida: RecipeData = null
+var _recordada: Dictionary = {}   ## tipo de estación -> la última elegida
+var _grupos: Array = []           ## [recetas que espera alguien], [posibles], [las demás]
+var _celdas: Dictionary = {}      ## receta -> su celda
+var _sucio: bool = false
+var _acum: float = 0.0
+
+var _titulo: Label
+var _nivel: HBoxContainer
+var _mejorar: Button
+var _viva: EstacionViva
+var _lado: VBoxContainer
+var _que: Label
+var _cuanto: Label
+var _barra: ProgressBar
+var _cola: GridContainer
+var _toque: ToqueMagico
+var _pest_recetas: Button
+var _pest_mesa: Button
+var _sola: Button
+var _rejilla: GridContainer
+var _vacio: Label
+var _mesa: MesaMezcla
+var _ficha: PanelContainer
+var _f_icono: TextureRect
+var _f_nombre: Label
+var _f_datos: Label
+var _f_para: Label
+var _f_piezas: HBoxContainer
+var _f_hacer: Button
+var _f_varias: Button
+var _consejo: Label
 
 
 func _ready() -> void:
+	_montar()
 	UIManager.register_panel(PANEL_NAME, self)
-	close_button.pressed.connect(UIManager.close_active)
 	WorkstationManager.workstation_clicked.connect(_on_workstation_clicked)
-	_build_auto_button()
-	_toque = ToqueMagico.new()
-	craft_box.get_parent().add_child(_toque)
-	craft_box.get_parent().move_child(_toque, craft_box.get_index() + 1)
-	_mesa = MesaMezcla.new()
-	_scroll_caja().add_child(_mesa)
-	_mesa.hide()
-	_boton_mesa = Button.new()
-	_boton_mesa.icon = load("res://art/sprites/ui/glyph/mezcla.png")
-	_boton_mesa.focus_mode = Control.FOCUS_NONE
-	UIPalette.fuente(_boton_mesa)
-	_boton_mesa.pressed.connect(func(): _ver_mesa(not _mesa.visible))
-	status_label.get_parent().add_child(_boton_mesa)
-	_consejo = MesaMezcla._texto("", UIPalette.TEXT_DIM)
-	_consejo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	status_label.get_parent().add_child(_consejo)
+	InventoryManager.item_changed.connect(func(_i, _n): _sucio = true)
+	InventoryManager.coins_changed.connect(func(_n): _sucio = true)
 	visibility_changed.connect(func():
 		if not visible:
 			_toque.soltar())
 
 
-var _toque: ToqueMagico
-var _mesa: MesaMezcla
-var _boton_mesa: Button
-var _consejo: Label   ## qué muebles le vienen bien cerca
-var _caja: VBoxContainer
+## ── Montaje ────────────────────────────────────────────────────────────
+
+func _montar() -> void:
+	add_theme_stylebox_override(&"panel", UIPalette.marco("panel", 27.0, 21.0))
+	var v := _caja_v(self, 9)
+
+	var cab := _caja_h(v, 12)
+	_titulo = IslaPanel._rotulo("")
+	cab.add_child(_titulo)
+	_nivel = _caja_h(cab, 3)
+	_nivel.alignment = BoxContainer.ALIGNMENT_BEGIN
+	_nivel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_nivel.mouse_filter = Control.MOUSE_FILTER_PASS
+	for i in Workstation.MAX_LEVEL:
+		var p := ColorRect.new()
+		p.custom_minimum_size = Vector2(12, 15)
+		p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_nivel.add_child(p)
+	_mejorar = IslaPanel._boton("", func():
+		if active_station.try_upgrade():
+			_al_cambiar())
+	cab.add_child(_mejorar)
+	cab.add_child(IslaPanel._boton("×", UIManager.close_active))
+
+	var escena := _caja_h(v, 15)
+	escena.custom_minimum_size.y = 180
+	_viva = EstacionViva.new()
+	_viva.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	escena.add_child(_viva)
+	_lado = _caja_v(escena, 6)
+	_lado.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var arriba := _caja_h(_lado, 9)
+	_que = _letra(arriba, 24, UIPalette.TEXT)
+	_que.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_que.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_cuanto = _letra(arriba, 24, UIPalette.TEXT_DIM)
+	_barra = ProgressBar.new()
+	_barra.custom_minimum_size.y = 15
+	_barra.show_percentage = false
+	_barra.max_value = 1.0
+	_barra.step = 0.001
+	_lado.add_child(_barra)
+	_cola = GridContainer.new()
+	_cola.columns = Workstation.MAX_QUEUE
+	_cola.add_theme_constant_override(&"h_separation", 3)
+	_lado.add_child(_cola)
+	for i in Workstation.MAX_QUEUE:
+		var h := _hueco(Vector2(38, 38), 32)
+		h.pressed.connect(_quitar_de_cola.bind(i))
+		_cola.add_child(h)
+	_toque = ToqueMagico.new()
+	_toque.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_toque.alignment = BoxContainer.ALIGNMENT_END
+	_lado.add_child(_toque)
+	# El gesto necesita todo el ancho: mientras dura, lo demás se aparta.
+	_toque.jugando.connect(func(si: bool):
+		_viva.visible = not si
+		for c in [arriba, _barra, _cola]:
+			c.visible = not si)
+
+	var pest := _caja_h(v, 6)
+	_pest_recetas = _pestana("Recetas", pest, func(): _ver_mesa(false))
+	_pest_mesa = _pestana("", pest, func(): _ver_mesa(true))
+	var aire := Control.new()
+	aire.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	aire.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pest.add_child(aire)
+	_sola = IslaPanel._boton("", func():
+		active_station.set_auto_craft(not active_station.auto_craft_enabled)
+		_ver_sola())
+	_sola.tooltip_text = "Si trabaja sola, fabrica lo que haga falta sin que se lo pidas"
+	pest.add_child(_sola)
+
+	var s := ScrollContainer.new()
+	s.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(s)
+	var dentro := _caja_v(s, 0)
+	dentro.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_rejilla = GridContainer.new()
+	_rejilla.columns = COLUMNAS
+	_rejilla.add_theme_constant_override(&"h_separation", 3)
+	_rejilla.add_theme_constant_override(&"v_separation", 3)
+	dentro.add_child(_rejilla)
+	_vacio = MesaMezcla._texto("Aún no sabes ninguna receta de aquí. Prueba a descubrirlas mezclando.", UIPalette.TEXT_DIM)
+	dentro.add_child(_vacio)
+	_mesa = MesaMezcla.new()
+	dentro.add_child(_mesa)
+	_mesa.hide()
+
+	_ficha = IslaPanel._caja(UIPalette.borde(0.5))
+	v.add_child(_ficha)
+	var f := _caja_h(_ficha, 15)
+	_f_icono = MesaMezcla._icono(null, 96)
+	f.add_child(_f_icono)
+	var fv := _caja_v(f, 6)
+	fv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var fa := _caja_h(fv, 9)
+	_f_nombre = _letra(fa, 26, UIPalette.TEXT)
+	_f_nombre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_f_nombre.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_f_datos = _letra(fa, 21, UIPalette.TEXT_DIM)
+	_f_piezas = _caja_h(fv, 6)
+	var fb := _caja_h(fv, 6)
+	_f_para = _letra(fb, 21, UIPalette.GOLD)
+	_f_para.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_f_para.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_f_varias = IslaPanel._boton("", func(): _on_craft_pressed(_elegida, _tanda(_elegida)))
+	_f_varias.tooltip_text = "Encargar varias seguidas"
+	fb.add_child(_f_varias)
+	_f_hacer = IslaPanel._boton("Fabricar", _pulsar_hacer)
+	_f_hacer.custom_minimum_size.x = 180
+	fb.add_child(_f_hacer)
+
+	_consejo = _letra(v, 20, UIPalette.TEXT_DIM)
+	_consejo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
-## El scroll solo admite un hijo: la lista y la mesa comparten una caja.
-func _scroll_caja() -> VBoxContainer:
-	if _caja == null:
-		_caja = VBoxContainer.new()
-		_caja.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_caja.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		var s: Node = recipe_list.get_parent()
-		recipe_list.reparent(_caja)
-		s.add_child(_caja)
-	return _caja
+func _caja_v(padre: Node, aire: int) -> VBoxContainer:
+	var c := VBoxContainer.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.add_theme_constant_override(&"separation", aire)
+	padre.add_child(c)
+	return c
+
+
+func _caja_h(padre: Node, aire: int) -> HBoxContainer:
+	var c := HBoxContainer.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.add_theme_constant_override(&"separation", aire)
+	padre.add_child(c)
+	return c
+
+
+func _letra(padre: Node, cuerpo: int, c: Color) -> Label:
+	var l := Label.new()
+	l.add_theme_font_size_override(&"font_size", cuerpo)
+	l.add_theme_color_override(&"font_color", c)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	padre.add_child(l)
+	return l
+
+
+func _pestana(t: String, padre: Node, al_pulsar: Callable) -> Button:
+	var b := IslaPanel._boton(t, al_pulsar)
+	padre.add_child(b)
+	return b
+
+
+## Un cuadro con un icono dentro.
+func _hueco(medida: Vector2, icono: int) -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = medida
+	b.focus_mode = Control.FOCUS_NONE
+	for e in [&"normal", &"hover", &"pressed", &"disabled"]:
+		b.add_theme_stylebox_override(e, _marco_celda(UIPalette.borde(0.8 if e == &"hover" else 0.25), UIPalette.SURFACE_LO))
+	var i := MesaMezcla._icono(null, icono)
+	i.position = ((medida - Vector2(icono, icono)) * 0.5).floor()
+	i.size = Vector2(icono, icono)
+	b.add_child(i)
+	return b
+
+
+func _marco_celda(borde: Color, fondo: Color) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = fondo
+	sb.border_color = borde
+	sb.set_border_width_all(3)
+	UIPalette.pixelar(sb)
+	return sb
+
+
+## ── La estación que se mira ─────────────────────────────────────────────
+
+func _on_workstation_clicked(station: Workstation) -> void:
+	if is_instance_valid(active_station) and active_station != station and active_station.craft_started.is_connected(_al_cambiar):
+		for s in [active_station.craft_started, active_station.craft_completed, active_station.queue_changed, active_station.upgraded]:
+			s.disconnect(_al_cambiar)
+	active_station = station
+	if not station.craft_started.is_connected(_al_cambiar):
+		for s in [station.craft_started, station.craft_completed, station.queue_changed, station.upgraded]:
+			s.connect(_al_cambiar)
+	_viva.estacion = station
+	_viva.tinta = TINTAS.get(station.station_type, UIPalette.ARCANE)
+	_titulo.text = NOMBRES.get(station.station_type, "Estación")
+	_titulo.add_theme_color_override(&"font_color", _viva.tinta)
+	UIPalette.tinta_barra(_barra, _viva.tinta)
+	_consejo.text = Amigos.consejo(station.station_type, Amigos.cerca(station, station.station_type))
+	_sola.visible = IdleAutomationManager.ganada(&"craft")
+	_ver_sola()
+	_grupos = []
+	_elegida = null
+	_toque.mirar(station)
+	_ver_mesa(false)
+	# De una estación a otra se cambia en el sitio, sin cerrar y volver a abrir.
+	if not UIManager.is_open(PANEL_NAME):
+		UIManager.open(PANEL_NAME)
+
+
+func _ver_sola() -> void:
+	var si: bool = active_station.auto_craft_enabled
+	_sola.text = "Sola: sí" if si else "Sola: no"
+	_sola.add_theme_color_override(&"font_color", UIPalette.OK if si else UIPalette.TEXT_DIM)
 
 
 func _ver_mesa(si: bool) -> void:
 	_mesa.visible = si
-	recipe_list.visible = not si
-	_boton_mesa.text = "Volver a las recetas" if si else "Descubrir recetas (%d)" % RecipeManager.por_descubrir(active_station.station_type).size()
+	_rejilla.visible = not si
+	_ficha.visible = not si
+	for p in [[_pest_recetas, not si], [_pest_mesa, si]]:
+		p[0].add_theme_color_override(&"font_color", UIPalette.GOLD if p[1] else UIPalette.TEXT_DIM)
 	if si:
+		_vacio.hide()
 		_mesa.abrir(active_station)
+	refrescar()
+
+
+## Las señales de la estación traen cosas distintas, o ninguna.
+func _al_cambiar(_a = null) -> void:
+	if visible and is_instance_valid(active_station):
+		refrescar()
+
+
+func _process(delta: float) -> void:
+	if not visible or not is_instance_valid(active_station):
+		return
+	_marcha()
+	_acum += delta
+	if _sucio and _acum > 0.25:
+		refrescar()
+
+
+## Lo que cambia en cada fotograma: qué hace y cuánto le queda.
+func _marcha() -> void:
+	var r: RecipeData = active_station._current_recipe
+	if r == null:
+		_que.text = "En reposo"
+		_que.add_theme_color_override(&"font_color", UIPalette.TEXT_DIM)
+		_cuanto.text = ""
+		_barra.value = 0.0
+		return
+	var total: float = active_station._total_craft_time()
+	_que.text = r.display_name + ["", " · buena", " · perfecta"][active_station.calidad]
+	_que.add_theme_color_override(&"font_color", [UIPalette.TEXT, UIPalette.OK, UIPalette.GOLD][active_station.calidad])
+	_cuanto.text = "%d s" % ceili(maxf(0.0, total - active_station._craft_timer))
+	_barra.value = clampf(active_station._craft_timer / maxf(total, 0.01), 0.0, 1.0)
+
+
+func refrescar() -> void:
+	_sucio = false
+	_acum = 0.0
+	var e: Workstation = active_station
+	for i in Workstation.MAX_LEVEL:
+		(_nivel.get_child(i) as ColorRect).color = _viva.tinta if i < e.current_level else UIPalette.SURFACE_HI
+	_nivel.tooltip_text = "Nivel %d de %d. Cada nivel fabrica más deprisa." % [e.current_level, Workstation.MAX_LEVEL]
+	_mejorar.visible = e.current_level < Workstation.MAX_LEVEL
+	_mejorar.text = "Mejorar %s" % NumFormat.short(e.upgrade_cost)
+	_mejorar.disabled = InventoryManager.arcane_coins < e.upgrade_cost
+	_mejorar.tooltip_text = "Fabricará un %d%% más deprisa" % roundi((1.0 / Workstation.UPGRADE_TIME_REDUCTION - 1.0) * 100.0)
+	for i in Workstation.MAX_QUEUE:
+		var h: Button = _cola.get_child(i)
+		var hay: bool = i < e._queue.size()
+		h.disabled = not hay
+		(h.get_child(0) as TextureRect).texture = e._queue[i].output_item.icon if hay else null
+		h.tooltip_text = "%s\nClic para quitarla y recuperar los ingredientes" % e._queue[i].display_name if hay else ""
+	_pest_mesa.text = "Descubrir (%d)" % RecipeManager.por_descubrir(e.station_type).size()
+	if not _mesa.visible:
+		_ver_recetas()
+
+
+func _quitar_de_cola(i: int) -> void:
+	if active_station.quitar_de_cola(i):
+		AudioManager.play_named(&"ui_click")
 	else:
-		_populate_recipes()
+		NotificationManager.post("No cabe en la bolsa lo que llevaba dentro", NotificationManager.Kind.INFO)
 
 
+## ── Las recetas ─────────────────────────────────────────────────────────
 
-func _build_auto_button() -> void:
-	_auto_button = Button.new()
-	_auto_button.custom_minimum_size = Vector2(120, 32)
-	_auto_button.add_theme_font_size_override(&"font_size", 17)
-	_auto_button.toggle_mode = true
-	_auto_button.text = "🤖 Sola: sí"
-	var header: HBoxContainer = $"Margin/VBox/Header"
-	header.add_child(_auto_button)
-	# Reordenamos para que quede entre UpgradeButton y CloseButton.
-	var close_idx: int = close_button.get_index()
-	header.move_child(_auto_button, close_idx)
-
-
-func _on_workstation_clicked(station: Workstation) -> void:
-	# La de antes sigue fabricando: que no mueva la barra de esta.
-	if is_instance_valid(active_station) and active_station != station and active_station.craft_started.is_connected(_on_craft_started):
-		active_station.craft_started.disconnect(_on_craft_started)
-		active_station.craft_progress.disconnect(_on_craft_progress)
-		active_station.craft_completed.disconnect(_on_craft_completed)
-		active_station.queue_changed.disconnect(_on_queue_changed)
-		active_station.upgraded.disconnect(_on_upgraded)
-	active_station = station
-	_grupos = []
-	_rebuild()
-	_ver_mesa(false)
-	_toque.mirar(station)
-	# Si el panel ya está abierto (cambiando de una estación a otra), refrescamos
-	# en el sitio: nada de cerrar/reabrir con animación (evita el parpadeo).
-	if not UIManager.is_open(PANEL_NAME):
-		UIManager.open(PANEL_NAME)
-	# Listen to this station's craft progress so we can refresh status
-	if not station.craft_started.is_connected(_on_craft_started):
-		station.craft_started.connect(_on_craft_started)
-		station.craft_progress.connect(_on_craft_progress)
-		station.craft_completed.connect(_on_craft_completed)
-		station.queue_changed.connect(_on_queue_changed)
-		station.upgraded.connect(_on_upgraded)
-	_refresh_craft_progress()
-
-
-func _refresh_craft_progress() -> void:
-	# Si la estación activa está crafteando, mostrar barra con su estado actual.
-	if active_station != null and active_station._is_crafting and active_station._current_recipe != null:
-		var total: float = active_station._total_craft_time()
-		var pct: float = clamp(active_station._craft_timer / max(0.001, total), 0.0, 1.0)
-		craft_label.text = "⚗ Crafteando %s… %d%%%s" % [active_station._current_recipe.display_name, int(pct * 100), _queue_suffix()]
-		craft_bar.value = pct
-		craft_box.show()
-	else:
-		craft_box.hide()
-
-
-## Sufijo con la cola pendiente para las etiquetas de progreso.
-func _queue_suffix() -> String:
-	if active_station == null:
-		return ""
-	var q: int = active_station.get_queue_size()
-	return "  (+%d en cola)" % q if q > 0 else ""
-
-
-func _on_queue_changed(_size: int) -> void:
-	if not visible:
-		return
-	_refresh_craft_progress()
-	_populate_recipes()
-
-
-func _on_craft_progress(recipe: RecipeData, percent: float) -> void:
-	if not visible or active_station == null:
-		return
-	craft_box.show()
-	craft_bar.value = percent
-	craft_label.text = "⚗ Crafteando %s… %d%%%s" % [recipe.display_name, int(percent * 100), _queue_suffix()]
-
-
-func _rebuild() -> void:
-	if active_station == null:
-		return
-	_apply_theme(active_station.station_type)
-	title_label.text = _station_type_name(active_station.station_type)
-	level_label.text = "Nv %d" % active_station.current_level
-	_consejo.text = Amigos.consejo(active_station.station_type, Amigos.cerca(active_station, active_station.station_type))
-	# rewire upgrade button
-	if _upgrade_pressed_handler.is_valid() and upgrade_button.pressed.is_connected(_upgrade_pressed_handler):
-		upgrade_button.pressed.disconnect(_upgrade_pressed_handler)
-	_upgrade_pressed_handler = Callable(active_station, "try_upgrade")
-	upgrade_button.pressed.connect(_upgrade_pressed_handler)
-	var maxed: bool = active_station.current_level >= Workstation.MAX_LEVEL
-	upgrade_button.disabled = maxed
-	upgrade_button.text = "Al máximo" if maxed else "⬆ %d⚜" % active_station.upgrade_cost
-	# Auto-craft toggle: refresca texto + reconecta handler con la station activa.
-	if _auto_pressed_handler.is_valid() and _auto_button.pressed.is_connected(_auto_pressed_handler):
-		_auto_button.pressed.disconnect(_auto_pressed_handler)
-	_auto_pressed_handler = Callable(self, "_on_auto_toggled")
-	_auto_button.pressed.connect(_auto_pressed_handler)
-	_auto_button.set_pressed_no_signal(active_station.auto_craft_enabled)
-	_auto_button.text = "🤖 Sola: sí" if active_station.auto_craft_enabled else "⏸ Sola: no"
-	_auto_button.modulate = Color(0.85, 1, 0.85, 1) if active_station.auto_craft_enabled else Color(1, 0.85, 0.85, 1)
-	status_label.text = ""
-	_auto_button.visible = IdleAutomationManager.ganada(&"craft")
-	_boton_mesa.visible = active_station.station_type != GameEnums.StationType.ARCANE_LIBRARY
-	# Recetas de ESTA estación: sin esto la lista se quedaba con las de la estación
-	# anterior hasta el siguiente evento de crafteo (el "flash" del menú viejo).
-	_populate_recipes()
-
-
-func _on_auto_toggled() -> void:
-	if active_station == null:
-		return
-	active_station.set_auto_craft(_auto_button.button_pressed)
-	_auto_button.text = "🤖 Sola: sí" if active_station.auto_craft_enabled else "⏸ Sola: no"
-	_auto_button.modulate = Color(0.85, 1, 0.85, 1) if active_station.auto_craft_enabled else Color(1, 0.85, 0.85, 1)
-	_populate_recipes()
-
-
-func _populate_recipes() -> void:
-	# remove_child inmediato (no solo queue_free) para que las filas viejas no se
-	# vean un frame junto a las nuevas al cambiar de estación.
-	for child in recipe_list.get_children():
-		recipe_list.remove_child(child)
-		child.queue_free()
-	var recipes: Array[RecipeData] = active_station.get_filtered_recipes()
-	if recipes.is_empty():
-		var empty := Label.new()
-		empty.text = "(sin recetas disponibles)"
-		empty.modulate = Color(0.7, 0.7, 0.7, 1)
-		recipe_list.add_child(empty)
-		return
-	_ordenar(recipes)
-	for g in _grupos:
-		if g[1].is_empty():
-			continue
-		var rotulo := Label.new()
-		UIPalette.fuente(rotulo)
-		rotulo.text = g[0]
-		rotulo.add_theme_color_override(&"font_color", g[2])
-		recipe_list.add_child(rotulo)
-		for recipe in g[1]:
-			recipe_list.add_child(_build_recipe_row(recipe))
-
-
-## Lo que esperan los clientes, lo que se puede hacer y lo demás: [rótulo, recetas, color].
-var _grupos: Array = []
+func _ver_recetas() -> void:
+	var recetas: Array[RecipeData] = active_station.get_filtered_recipes()
+	_vacio.visible = recetas.is_empty()
+	_ficha.visible = not recetas.is_empty()
+	_ordenar(recetas)
+	var orden: Array = _grupos.reduce(func(l, g): return l + g, [])
+	if orden != _celdas.keys():
+		for c in _rejilla.get_children():
+			_rejilla.remove_child(c)
+			c.queue_free()
+		_celdas.clear()
+		for r in orden:
+			_celdas[r] = _celda(r)
+			_rejilla.add_child(_celdas[r])
+	if _elegida not in orden:
+		var antes: RecipeData = _recordada.get(active_station.station_type)
+		# Lo que espera un cliente y ya se puede hacer; si no, lo último que se hizo.
+		_elegida = orden.filter(func(r): return r in _grupos[0] and _can_afford(r)).front() if orden.any(func(r): return r in _grupos[0] and _can_afford(r)) \
+				else (antes if antes in orden else (orden[0] if not orden.is_empty() else null))
+	for r in orden:
+		_pintar_celda(r)
+	if _elegida != null:
+		_pintar_ficha()
 
 
 func _ordenar(recipes: Array[RecipeData]) -> void:
 	# Con el ratón en la lista nada cambia de sitio: se iba la receta de debajo del dedo.
-	var cuantas: int = _grupos.reduce(func(n, g): return n + g[1].size(), 0)
-	if cuantas == recipes.size() and is_visible_in_tree() \
-			and (recipe_list.get_parent().get_parent() as Control).get_global_rect().has_point(get_global_mouse_position()):
+	var cuantas: int = _grupos.reduce(func(n, g): return n + g.size(), 0)
+	if cuantas > 0 and cuantas == recipes.size() and is_visible_in_tree() and _rejilla.get_global_rect().has_point(get_global_mouse_position()):
 		return
 	Demanda.olvidar()
-	_grupos = [["Para tus clientes", [], UIPalette.GOLD], ["Puedes hacerlas", [], UIPalette.OK], ["Les falta algo", [], UIPalette.TEXT_DIM]]
+	_grupos = [[], [], []]
 	for r in recipes:
-		_grupos[0 if Demanda.quien_espera(r.output_item) != "" else (1 if _can_afford(r) else 2)][1].append(r)
-	_grupos[0][1] = _grupos[0][1].filter(_can_afford) + _grupos[0][1].filter(func(r): return not _can_afford(r))
+		_grupos[0 if Demanda.quien_espera(r.output_item) != "" else (1 if _can_afford(r) else 2)].append(r)
+	_grupos[0] = _grupos[0].filter(_can_afford) + _grupos[0].filter(func(r): return not _can_afford(r))
+
+
+func _celda(r: RecipeData) -> Button:
+	var b := _hueco(CELDA, 64)
+	(b.get_child(0) as TextureRect).texture = r.output_item.icon
+	var n := IslaPanel._rotulo("")
+	n.add_theme_color_override(&"font_outline_color", UIPalette.INK)
+	n.add_theme_constant_override(&"outline_size", 9)
+	n.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	n.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	n.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	n.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 6)
+	b.add_child(n)
+	b.gui_input.connect(func(e: InputEvent):   # con dos clics, se hace
+		if e is InputEventMouseButton and e.double_click and e.button_index == MOUSE_BUTTON_LEFT:
+			_on_craft_pressed(r))
+	b.pressed.connect(func():
+		AudioManager.play_named(&"ui_click")
+		_elegida = r
+		_recordada[active_station.station_type] = r
+		refrescar())
+	return b
+
+
+## Cuántas salen con lo que hay en la bolsa.
+func _alcanza(r: RecipeData) -> int:
+	return r.get_ingredient_pairs().reduce(func(n, p): return mini(n, InventoryManager.get_item_count(p.item) / p.qty), 99)
+
+
+func _pintar_celda(r: RecipeData) -> void:
+	var b: Button = _celdas[r]
+	var n: int = _alcanza(r)
+	var quien: String = Demanda.quien_espera(r.output_item)
+	(b.get_child(0) as CanvasItem).modulate = Color.WHITE if n > 0 else Color(0.62, 0.56, 0.74, 0.55)
+	(b.get_child(1) as Label).text = "" if n == 0 else ("99+" if n >= 99 else str(n))
+	(b.get_child(1) as Label).add_theme_color_override(&"font_color", UIPalette.TEXT)
+	b.tooltip_text = r.display_name + ("\nLa espera %s" % quien if quien != "" else "") + ("\nFalta algo para hacerla" if n == 0 else "")
+	var borde: Color = UIPalette.GOLD if quien != "" else UIPalette.borde(0.35 if n > 0 else 0.15)
+	var fondo: Color = UIPalette.SURFACE if n > 0 else UIPalette.SURFACE_LO
+	if r == _elegida:
+		borde = _viva.tinta
+		fondo = UIPalette.SURFACE_HI
+	for e in [&"normal", &"hover", &"pressed"]:
+		b.add_theme_stylebox_override(e, _marco_celda(borde if e != &"hover" or r == _elegida or quien != "" else UIPalette.LINE, fondo))
+	# El tutorial señala la receta y, una vez elegida, el botón.
+	var clave := "foco_%s" % r.id
+	if r == _elegida and b.is_in_group(clave):
+		b.remove_from_group(clave)
+	elif r != _elegida and not b.is_in_group(clave):
+		b.add_to_group(clave)
+
+
+## ── La elegida ──────────────────────────────────────────────────────────
+
+var _falta: ItemData = null   ## lo primero que le falta a la elegida
+
+
+func _pintar_ficha() -> void:
+	var r: RecipeData = _elegida
+	_f_icono.texture = r.output_item.icon
+	_f_nombre.text = r.display_name + (" ×%d" % r.output_quantity if r.output_quantity > 1 else "")
+	_f_datos.text = "%d s · vale %s" % [ceili(active_station.tiempo_de(r)), NumFormat.short(r.output_item.base_value * r.output_quantity)]
+	var quien: String = Demanda.quien_espera(r.output_item)
+	_f_para.text = "La espera %s" % quien if quien != "" else ""
+	for c in _f_piezas.get_children():
+		_f_piezas.remove_child(c)
+		c.queue_free()
+	_falta = null
+	for p in r.get_ingredient_pairs():
+		var hay: int = InventoryManager.get_item_count(p.item)
+		var bien: bool = hay >= p.qty
+		if not bien and _falta == null:
+			_falta = p.item
+		_f_piezas.add_child(MesaMezcla._icono(p.item.icon, 40))
+		var l := _letra(_f_piezas, 22, UIPalette.OK if bien else UIPalette.WARN)
+		l.text = "%s/%d" % [NumFormat.short(hay), p.qty]
+		l.mouse_filter = Control.MOUSE_FILTER_PASS
+		l.tooltip_text = p.item.display_name
+	var llena: bool = active_station.get_queue_size() >= Workstation.MAX_QUEUE
+	_f_hacer.text = "Cola llena" if llena and _falta == null else ("Fabricar" if _falta == null else "Conseguir")
+	_f_hacer.disabled = llena and _falta == null
+	_f_hacer.add_theme_color_override(&"font_color", _viva.tinta if _falta == null else UIPalette.WARN)
+	_f_hacer.tooltip_text = "" if _falta == null else "Falta %s" % _falta.display_name
+	if _falta != null and quien == "":
+		_f_para.text = "Falta %s" % _falta.display_name
+	_f_para.add_theme_color_override(&"font_color", UIPalette.GOLD if quien != "" else UIPalette.WARN)
+	var n: int = _tanda(r)
+	_f_varias.visible = n > 1
+	_f_varias.text = "×%d" % n
+	for g in _f_hacer.get_groups():
+		if String(g).begins_with("foco_"):
+			_f_hacer.remove_from_group(g)
+	_f_hacer.add_to_group("foco_%s" % r.id)
+
+
+## Fabricar, o ir a donde se consigue lo que falta.
+func _pulsar_hacer() -> void:
+	if _falta == null:
+		_on_craft_pressed(_elegida)
+		return
+	var hace_falta: int = 1
+	for p in _elegida.get_ingredient_pairs():
+		if p.item == _falta:
+			hace_falta = p.qty
+	var aqui: Array = _celdas.keys().filter(func(r): return r.output_item == _falta)
+	if not aqui.is_empty():   # se hace en esta misma estación: a su receta
+		_elegida = aqui[0]
+		refrescar()
+		return
+	var plan: Dictionary = Guia.plan(_falta, hace_falta)
+	NotificationManager.post(Guia.frase(plan), NotificationManager.Kind.INFO)
+	Guia.ir(plan)
 
 
 ## Cuántas seguidas se pueden encargar, de cinco en cinco.
 func _tanda(recipe: RecipeData) -> int:
-	var n: int = mini(5, Workstation.MAX_QUEUE + 1 - active_station.carga())
-	for pair in recipe.get_ingredient_pairs():
-		n = mini(n, InventoryManager.get_item_count(pair.item) / pair.qty)
-	return n
-
-
-func _build_recipe_row(recipe: RecipeData) -> Control:
-	# Card compacta: una sola fila. Si una receta no cabe en la lista
-	# visible, mejor scroll de pocas que cards gigantes que obligan scroll siempre.
-	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(0, 72)
-	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card.clip_contents = true
-	card.tooltip_text = RecipeHints.tooltip_for(recipe)
-
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override(&"margin_left", 6)
-	margin.add_theme_constant_override(&"margin_top", 4)
-	margin.add_theme_constant_override(&"margin_right", 6)
-	margin.add_theme_constant_override(&"margin_bottom", 4)
-	card.add_child(margin)
-
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override(&"separation", 8)
-	margin.add_child(row)
-
-	var icon_rect := TextureRect.new()
-	icon_rect.custom_minimum_size = Vector2(48, 48)
-	icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	if recipe.output_item != null and recipe.output_item.icon != null:
-		icon_rect.texture = recipe.output_item.icon
-	row.add_child(icon_rect)
-
-	var info := VBoxContainer.new()
-	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	info.add_theme_constant_override(&"separation", 0)
-	row.add_child(info)
-
-	var name_label := Label.new()
-	name_label.text = "★".repeat(recipe.tier) + " " + recipe.display_name
-	name_label.add_theme_font_size_override(&"font_size", 19)
-	name_label.clip_text = true
-	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	info.add_child(name_label)
-
-	var piezas := HFlowContainer.new()
-	piezas.add_theme_constant_override(&"h_separation", 6)
-	info.add_child(piezas)
-	for pair in recipe.get_ingredient_pairs():
-		var hay: int = InventoryManager.get_item_count(pair.item)
-		piezas.add_child(MesaMezcla._icono(pair.item.icon, 28))
-		var l := MesaMezcla._texto_corto("%s/%d" % [NumFormat.short(hay), pair.qty])
-		l.add_theme_color_override(&"font_color", UIPalette.OK if hay >= pair.qty else UIPalette.WARN)
-		piezas.add_child(l)
-
-	var quien: String = Demanda.quien_espera(recipe.output_item)
-	if quien != "":
-		var para := MesaMezcla._texto_corto("Para %s" % quien)
-		para.add_theme_color_override(&"font_color", UIPalette.GOLD)
-		info.add_child(para)
-
-	var varias: int = _tanda(recipe)
-	if varias > 1:
-		var b := Button.new()
-		b.text = "×%d" % varias
-		b.custom_minimum_size = Vector2(56, 40)
-		b.focus_mode = Control.FOCUS_NONE
-		b.tooltip_text = "Fabricar %d seguidas" % varias
-		b.pressed.connect(_on_craft_pressed.bind(recipe, varias))
-		row.add_child(b)
-
-	var craft_button := Button.new()
-	craft_button.text = "🔨"
-	craft_button.custom_minimum_size = Vector2(56, 40)
-	craft_button.add_theme_font_size_override(&"font_size", 18)
-	craft_button.disabled = not _can_afford(recipe)
-	craft_button.pressed.connect(_on_craft_pressed.bind(recipe))
-	craft_button.add_to_group("foco_%s" % recipe.id)
-	row.add_child(craft_button)
-	return card
+	return mini(mini(5, Workstation.MAX_QUEUE + 1 - active_station.carga()), _alcanza(recipe))
 
 
 func _can_afford(recipe: RecipeData) -> bool:
@@ -323,123 +502,10 @@ func _can_afford(recipe: RecipeData) -> bool:
 
 
 func _on_craft_pressed(recipe: RecipeData, veces: int = 1) -> void:
-	if active_station == null:
+	if active_station == null or recipe == null:
 		return
-	for i in veces - 1:
+	_recordada[active_station.station_type] = recipe
+	for i in veces:
 		if not active_station.start_craft(recipe):
 			break
-	if not active_station.start_craft(recipe):
-		if active_station.get_queue_size() >= Workstation.MAX_QUEUE:
-			status_label.text = "Cola llena (%d)." % Workstation.MAX_QUEUE
-		else:
-			status_label.text = "Faltan ingredientes."
-		return
-	var qs: int = active_station.get_queue_size()
-	if qs > 0:
-		status_label.text = "%s en cola (%d) ⏳" % [recipe.display_name, qs]
-	else:
-		status_label.text = "Crafteando %s…" % recipe.display_name
-	# Los ingredientes ya se descontaron: refrescar disponibilidad de recetas.
-	_populate_recipes()
-
-
-func _on_craft_started(recipe: RecipeData) -> void:
-	if visible:
-		craft_box.show()
-		craft_bar.value = 0.0
-		craft_label.text = "⚗ Crafteando %s… 0%%" % recipe.display_name
-		_populate_recipes()
-
-
-func _on_craft_completed(recipe: RecipeData) -> void:
-	if visible:
-		status_label.text = "%s producida ✓" % recipe.display_name
-		craft_box.hide()
-		_populate_recipes()
-
-
-func _on_upgraded(_level: int) -> void:
-	if visible:
-		_rebuild()
-
-
-func _station_type_name(t: GameEnums.StationType) -> String:
-	match t:
-		GameEnums.StationType.CAULDRON: return "🧪 Caldero Alquímico"
-		GameEnums.StationType.MYSTIC_FORGE: return "⚒ Forja Mística"
-		GameEnums.StationType.ENCHANTING_TABLE: return "✶ Mesa de Encantamiento"
-		GameEnums.StationType.SCRIBE_DESK: return "✒ Escritorio de Escriba"
-		GameEnums.StationType.SUMMONING_CIRCLE: return "⛧ Círculo de Invocación"
-		GameEnums.StationType.ARCANE_LIBRARY: return "📚 Biblioteca Arcana"
-		GameEnums.StationType.ASTRO_OBSERVATORY: return "☽ Observatorio"
-		_: return "Estación"
-
-
-# Esquema de color por station_type. Cada tema define los tonos que pintamos
-# en panel, header, ProgressBar y botón upgrade. Reutiliza el mismo .tscn.
-const _THEMES: Dictionary = {
-	GameEnums.StationType.CAULDRON: {
-		"bg": Color(0.07, 0.04, 0.10, 1.0),         # púrpura profundo
-		"border": Color(0.42, 0.78, 0.36, 1.0),     # verde brujeril
-		"title": Color(0.78, 1.0, 0.62, 1.0),       # verde fosforescente
-		"level": Color(0.65, 1.0, 0.50, 1.0),
-		"bar_fill": Color(0.55, 0.95, 0.45, 1.0),   # verde tóxico
-		"btn_normal": Color(0.18, 0.36, 0.20, 1.0),
-		"btn_hover": Color(0.28, 0.52, 0.30, 1.0),
-	},
-	GameEnums.StationType.MYSTIC_FORGE: {
-		"bg": Color(0.10, 0.04, 0.03, 1.0),         # carbón
-		"border": Color(0.88, 0.50, 0.18, 1.0),     # cobre brasa
-		"title": Color(1.0, 0.78, 0.42, 1.0),       # oro caliente
-		"level": Color(1.0, 0.62, 0.20, 1.0),
-		"bar_fill": Color(1.0, 0.45, 0.10, 1.0),    # naranja lava
-		"btn_normal": Color(0.45, 0.18, 0.08, 1.0),
-		"btn_hover": Color(0.70, 0.30, 0.12, 1.0),
-	},
-}
-
-const _DEFAULT_THEME: Dictionary = {
-	"bg": Color(0.06, 0.05, 0.12, 1.0),
-	"border": Color(0.35, 0.28, 0.55, 1.0),
-	"title": Color(0.95, 0.92, 1.0, 1.0),
-	"level": Color(1.0, 0.92, 0.45, 1.0),
-	"bar_fill": Color(0.95, 0.78, 0.35, 1.0),
-	"btn_normal": Color(0.20, 0.16, 0.32, 1.0),
-	"btn_hover": Color(0.32, 0.26, 0.50, 1.0),
-}
-
-
-func _apply_theme(t: GameEnums.StationType) -> void:
-	var th: Dictionary = _THEMES.get(t, _DEFAULT_THEME)
-	# Panel raíz: fondo + borde grueso del color temático.
-	var panel_sb := StyleBoxFlat.new()
-	panel_sb.bg_color = th.bg
-	panel_sb.border_color = th.border
-	panel_sb.set_border_width_all(3)
-	UIPalette.pixelar(panel_sb)
-	add_theme_stylebox_override(&"panel", panel_sb)
-
-	# Título y nivel
-	title_label.add_theme_color_override(&"font_color", th.title)
-	level_label.add_theme_color_override(&"font_color", th.level)
-
-	# CraftBar fill
-	var bar_fill := StyleBoxFlat.new()
-	bar_fill.bg_color = th.bar_fill
-	UIPalette.pixelar(bar_fill)
-	craft_bar.add_theme_stylebox_override(&"fill", bar_fill)
-
-	# Upgrade button
-	var btn_normal := StyleBoxFlat.new()
-	btn_normal.bg_color = th.btn_normal
-	btn_normal.border_color = th.border
-	btn_normal.set_border_width_all(1)
-	UIPalette.pixelar(btn_normal)
-	var btn_hover := StyleBoxFlat.new()
-	btn_hover.bg_color = th.btn_hover
-	btn_hover.border_color = th.border
-	btn_hover.set_border_width_all(1)
-	UIPalette.pixelar(btn_hover)
-	upgrade_button.add_theme_stylebox_override(&"normal", btn_normal)
-	upgrade_button.add_theme_stylebox_override(&"hover", btn_hover)
-	upgrade_button.add_theme_stylebox_override(&"pressed", btn_normal)
+	refrescar()

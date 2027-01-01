@@ -121,8 +121,7 @@ func _montar_corral() -> void:
 		if MascotaManager.en_casa(id):
 			continue
 		var s := _sprite(Mascotas.hoja(id), 4, 10, -16, _calle)
-		s.scale = Vector2(0.7, 0.7)
-		s.offset = Vector2(0, -28)
+		s.offset = Vector2(0, -27)
 		s.position = a_mundo(CORRAL[_corral.size()])
 		_corral.append([s, _corral.size() * 2.7])
 

@@ -20,7 +20,7 @@ const ESPECIES: Dictionary = {
 }
 const MADERA: String = "res://data/items/madera_arcana.tres"
 const TOCON: String = "res://art/sprites/environment/decoration_log_stump.png"
-const ALTO_OBJETIVO: float = 140.0
+const ALTO_OBJETIVO: float = 128.0
 ## El punto de orden Y se empuja al borde delantero del tronco: así los
 ## personajes se ocultan limpio al pasar por detrás. Igual que en NaturalLife.
 const EMPUJE_ORDEN: float = 12.0

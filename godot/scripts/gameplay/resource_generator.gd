@@ -66,7 +66,8 @@ func _ready() -> void:
 
 func _build_ready_marker() -> void:
 	_ready_marker = Sprite2D.new()
-	_ready_marker.texture = item_data.icon if item_data != null else null
+	_ready_marker.texture = item_data.en_mundo() if item_data != null else null
+	_ready_marker.scale = Vector2(2, 2)
 	_ready_marker.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_ready_marker.position.y = -58.0
 	_ready_marker.z_index = 90

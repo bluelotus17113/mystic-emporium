@@ -5,7 +5,7 @@ extends Node
 
 signal album_updated(skin: StringName)
 signal encargo_cerrado(skin: StringName, capitulo: int)
-signal episodio_listo(skin: StringName)
+signal episodio_listo(skin: StringName, otros: int)   ## y cuántos más a la vez
 signal episodio_visto(skin: StringName)   ## solo la primera vez
 signal capitulo_listo(i: int)             ## de la historia de la maga
 signal capitulo_visto(i: int)             ## solo la primera vez
@@ -124,13 +124,14 @@ func pendientes() -> Array:
 
 ## Qué número hace su hoja: la que ya tiene, o la siguiente.
 func hoja_de(skin: StringName) -> int:
-	return int(fichas.get(skin, {}).get("hoja", 1 + Episodios.E.keys().filter(visto).size()))
+	return int(fichas.get(skin, {}).get("hoja", 1 + HistoriaMaga.hojas()))
 
 
 func ver_episodio(skin: StringName, decision: int) -> void:
 	var nuevo: bool = not visto(skin)
 	var f: Dictionary = fichas.get_or_add(skin, {})
-	f["hoja"] = hoja_de(skin)
+	if Episodios.CON_HOJA.has(skin):
+		f["hoja"] = hoja_de(skin)
 	f["episodio"] = decision
 	album_updated.emit(skin)
 	if nuevo:
@@ -138,12 +139,13 @@ func ver_episodio(skin: StringName, decision: int) -> void:
 		episodio_visto.emit(skin)
 
 
-## Avisa una sola vez de cada episodio que ya se puede leer.
+## Avisa una sola vez de cada episodio que ya se puede leer, y de una vez si son varios.
 func mirar_episodios() -> void:
-	for s in pendientes():
-		if not fichas[s].has("avisado"):
-			fichas[s]["avisado"] = true
-			episodio_listo.emit(s)
+	var nuevos: Array = pendientes().filter(func(s): return not fichas[s].has("avisado"))
+	for s in nuevos:
+		fichas[s]["avisado"] = true
+	if not nuevos.is_empty():
+		episodio_listo.emit(nuevos[0], nuevos.size() - 1)
 
 
 ## ── La historia de la maga: seis capítulos, siempre por orden ──────────

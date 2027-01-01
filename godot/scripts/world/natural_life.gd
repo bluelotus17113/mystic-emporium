@@ -13,9 +13,9 @@ const TREES: Array = [
 	"res://art/sprites/environment/tree_pine.png",
 	"res://art/sprites/environment/tree_cherry.png",
 	"res://art/sprites/environment/tree_bush_big.png",
-	"res://art/sprites/minish_objects/flower_bush.png",
-	"res://art/sprites/environment/decoration_apple_tree.png",
-	"res://art/sprites/minish_objects/tree_dead.png",
+	"res://art/sprites/environment/tree_flores.png",
+	"res://art/sprites/environment/tree_manzano.png",
+	"res://art/sprites/environment/tree_seco.png",
 ]
 const TREE_COUNT: int = 40
 ## Qué texturas del scatter son un árbol "de verdad" (talable y comprable) y de
@@ -26,7 +26,7 @@ const ESPECIE_POR_TEXTURA: Dictionary = {
 	"res://art/sprites/environment/tree_pine.png": &"pino",
 	"res://art/sprites/environment/tree_cherry.png": &"cerezo",
 }
-const TREE_TARGET_H: float = 140.0  ## alto objetivo en px → escala grande y uniforme
+const TREE_TARGET_H: float = 128.0  ## dibujos de 64 al doble: el punto de todo el juego
 ## El punto de orden Y se empuja hacia el borde delantero del tronco: así los
 ## personajes se ocultan de forma más limpia al pasar por detrás del árbol.
 const TRUNK_SORT_NUDGE: float = 12.0
@@ -178,6 +178,7 @@ func _vida_del_estanque(rng: RandomNumberGenerator) -> void:
 			continue
 		var s := Sprite2D.new()
 		s.texture = hoja
+		s.scale = Vector2(2, 2)
 		s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		s.flip_h = i % 2 == 0
 		s.z_index = -1   # flota en el agua: nadie pasa por detrás
@@ -279,7 +280,7 @@ func _scatter_grass(rng: RandomNumberGenerator) -> void:
 		var g := GrassTuft.new()
 		g.texture = tex
 		g.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		g.scale = Vector2(1.6, 1.6)
+		g.scale = Vector2(2, 2)
 		g.add_to_group("natural_visual")
 		g.add_to_group("foliage")
 		parent.add_child(g)

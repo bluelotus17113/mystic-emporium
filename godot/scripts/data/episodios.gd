@@ -6,7 +6,7 @@ extends Object
 ## Cada frase: [quién, gesto (Bocadillo), pose, texto, respuestas?]. Quién: M la maga,
 ## C el cliente, N nadie (se cuenta). Cada respuesta: [lo que se pulsa, sus frases].
 ## [SI, [frases, frases]] sigue por lo que se contestó; [PAGINA] es la hoja del libro de
-## la abuela, y [REACCION] lo que dice la maga, que depende de cuántas hojas lleva.
+## la abuela (solo en tres), y [REACCION] lo que dice la maga, que depende de cuántas hojas lleva. [VISTE, skin] cambia el dibujo del cliente; vacío, lo esconde.
 
 const M := &"maga"
 const C := &"cliente"
@@ -14,6 +14,7 @@ const N := &"nadie"
 const SI := &"si"
 const PAGINA := &"pagina"
 const REACCION := &"reaccion"
+const VISTE := &"viste"
 
 const NORMAL := Bocadillo.NORMAL
 const ALEGRE := Bocadillo.ALEGRE
@@ -25,11 +26,12 @@ const DEDO := 0
 const LIBRO := 1
 const POCION := 2
 
-const E: Dictionary = {
+## Los que traen una hoja del libro de la abuela; los demás están en la carpeta episodios.
+const CON_HOJA: Dictionary = {
 	# Tomás: 0 brazos en jarras, 1 con la carta, 2 con el nabo tallado.
 	&"npc_aldeano": {
 		"titulo": "Algo que no sea un nabo", "lugar": "El camino del huerto, al caer la tarde",
-		"fondo": "camino", "musica": &"dusk", "rep": 1000, "recuerdo": &"deco_nabo_tallado",
+		"fondo": "camino", "musica": &"camino", "rep": 1000, "recuerdo": &"deco_nabo_tallado",
 		"queda": ["Le leyó las cuatro hojas. Aún se despiden con un «agítese antes de usar».",
 			"Primero fue el abrazo. Las hojas las leyeron juntos, después de cenar."],
 		"pagina": ["Para recibir a quien vuelve", "Una silla.\nAlgo caliente.\nY no preguntar por qué ha tardado."],
@@ -84,7 +86,7 @@ const E: Dictionary = {
 	# Laúdez: 0 con el laúd, 1 con el laúd y el dedo en alto, 2 sin laúd.
 	&"npc_bardo": {
 		"titulo": "La rima que falta", "lugar": "El emporio, después de cerrar",
-		"fondo": "tienda", "musica": &"lullaby", "rep": 4000, "recuerdo": &"deco_partitura",
+		"fondo": "tienda", "musica": &"consuelo", "rep": 4000, "recuerdo": &"deco_partitura",
 		"queda": ["Ahora entra siempre diciendo «¡por fin!». Y rima «caldero» con «te espero».",
 			"Ahora se va un minuto antes de cerrar. Y rima «caldero» con «te espero»."],
 		"pagina": ["Nana para mi nieta", "Apago la vela, dejo el caldero.\nDuérmete tranquila, que yo te espero.\n\n(Con esta se duerme. Con las otras, no.)"],
@@ -136,7 +138,7 @@ const E: Dictionary = {
 	# Nyx: 0 de brazos cruzados, 1 con la carta, 2 con la mano en la cadera.
 	&"npc_elfo_oscuro": {
 		"titulo": "Sesenta años y una carta", "lugar": "El tejado del emporio, con luna",
-		"fondo": "tejado", "musica": &"twilight", "rep": 8000, "recuerdo": &"deco_farol_tejado",
+		"fondo": "tejado", "musica": &"luna", "rep": 8000, "recuerdo": &"deco_farol_tejado",
 		"queda": ["Fue el domingo, a plena luz y con sombrero. Repitió dos veces.",
 			"Fue el domingo, con sombrero. Su madre ya sabe quién es la maga que se come las cartas."],
 		"pagina": ["Para las cartas difíciles", "Se escribe entera.\nSe deja enfriar una noche.\nY se manda, aunque haya salido torpe.\n\n(Yo nunca paso del segundo punto.)"],
@@ -188,6 +190,9 @@ const E: Dictionary = {
 	},
 }
 
+## Todos, por la reputación a la que se abren.
+static var E: Dictionary = _juntar()
+
 ## Lo que dice al ver la primera hoja, la segunda, la tercera… (la última vale para el resto).
 const HOJAS: Array = [
 	[
@@ -211,6 +216,18 @@ const HOJAS: Array = [
 		[M, ORGULLO, LIBRO, "Pues muy bien, abuela. Voy a encontrarlas todas."],
 	],
 ]
+
+
+static func _juntar() -> Dictionary:
+	var todos: Dictionary = {}
+	for d in [CON_HOJA, EpisodiosVecinos.E, EpisodiosCaminos.E, EpisodiosNoche.E, EpisodiosCorte.E]:
+		todos.merge(d)
+	var orden: Array = todos.keys()
+	orden.sort_custom(func(a, b): return todos[a].rep < todos[b].rep or (todos[a].rep == todos[b].rep and String(a) < String(b)))
+	var out: Dictionary = {}
+	for k in orden:
+		out[k] = todos[k]
+	return out
 
 
 static func hay(skin: StringName) -> bool:

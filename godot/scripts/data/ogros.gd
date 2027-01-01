@@ -56,7 +56,7 @@ const REY: Array = [&"ogro_rey", "El Ogro Rey"]
 const E: Dictionary = {
 	&"huellas": {
 		"titulo": "Las huellas", "de": "Los ogros, capítulo 1", "lugar": "La cordillera, donde empieza la nieve",
-		"fondo": "nieve", "musica": &"dawn", "solo": true, "reta": true,
+		"fondo": "nieve", "musica": &"nieve", "solo": true, "reta": true,
 		"guion": [
 			[N, 0, 0, "En la nieve hay una pisada. Dentro de la pisada cabe una bañera."],
 			[M, SORPRESA, DEDO, "¡Madre mía! ¿Y esto de quién es?"],
@@ -80,7 +80,7 @@ const E: Dictionary = {
 	},
 	&"migas": {
 		"titulo": "Migas", "de": "Los ogros, capítulo 1", "lugar": "El camino del huerto, un rato después",
-		"fondo": "camino", "musica": &"dusk",
+		"fondo": "camino", "musica": &"camino",
 		"guion": [
 			[N, 0, 0, "Dos exploradores ya van monte arriba. El tercero se ha enganchado la bufanda en la valla."],
 			[C, SORPRESA, 0, "¡No me comas!"],
@@ -109,7 +109,7 @@ const E: Dictionary = {
 	},
 	&"tiendas": {
 		"titulo": "El campamento", "de": "Los ogros, capítulo 2", "lugar": "La cordillera, a poniente",
-		"fondo": "campamento", "musica": &"twilight", "solo": true, "reta": true,
+		"fondo": "campamento", "musica": &"ogros", "solo": true, "reta": true,
 		"pagina": ["", "«La tienda. NO ROMPER.»"], "dibujo": true,
 		"guion": [
 			[N, 0, 0, "Cuatro tiendas cosidas con retales y una olla del tamaño de un carro. Nadie a la vista."],
@@ -137,7 +137,7 @@ const E: Dictionary = {
 	},
 	&"encargo": {
 		"titulo": "Lo nuestro", "de": "Los ogros, capítulo 2", "lugar": "El campamento, antes de amanecer",
-		"fondo": "campamento", "musica": &"lullaby",
+		"fondo": "campamento", "musica": &"consuelo",
 		"guion": [
 			[N, 0, 0, "La maga sube con un farol en una mano y una tapa de olla en la otra."],
 			[C, SORPRESA, 0, "¿Vienes a pegarnos?"],
@@ -167,7 +167,7 @@ const E: Dictionary = {
 	},
 	&"tambor": {
 		"titulo": "El tambor", "de": "Los ogros, capítulo 3", "lugar": "La ciénaga, donde más ranas hay",
-		"fondo": "cienaga", "musica": &"twilight", "solo": true, "reta": true,
+		"fondo": "cienaga", "musica": &"ogros", "solo": true, "reta": true,
 		"guion": [
 			[N, 0, 0, "Mucha agua y muchas ranas. Y, en medio del barro, algo redondo del tamaño de una habitación."],
 			[M, SORPRESA, DEDO, "¡El tambor de Migas!"],
@@ -190,7 +190,7 @@ const E: Dictionary = {
 	},
 	&"cena": {
 		"titulo": "Lo que dice el tambor", "de": "Los ogros, capítulo 3", "lugar": "El huerto, cuando levanta la niebla",
-		"fondo": "camino", "musica": &"lullaby", "pagina": ["Medio resguardo", "«Vale por un encargo de los grandes. Pagado. Se entrega cuando esté la otra mit…»"],
+		"fondo": "camino", "musica": &"camino", "pagina": ["Medio resguardo", "«Vale por un encargo de los grandes. Pagado. Se entrega cuando esté la otra mit…»"],
 		"guion": [
 			[N, 0, 0, "Se va la niebla. Hay ogros sentados por todo el camino, sin aliento. Cada uno trae una cuchara."],
 			[M, SORPRESA, DEDO, "¿Por qué lleváis todos cuchara?"],
@@ -219,7 +219,7 @@ const E: Dictionary = {
 	},
 	&"fragua": {
 		"titulo": "La fragua", "de": "Los ogros, capítulo 4", "lugar": "Las tierras de ceniza, al lado del fuego",
-		"fondo": "fragua", "musica": &"twilight", "reta": true, "quien": TIZON,
+		"fondo": "fragua", "musica": &"ogros", "reta": true, "quien": TIZON,
 		"guion": [
 			[N, 0, 0, "El fuego ruge, el yunque suena y un ogro muy viejo canta. Desafina con muchísima seguridad."],
 			[M, NORMAL, DEDO, "¿Hola? Busco al herrero."],
@@ -246,7 +246,7 @@ const E: Dictionary = {
 	},
 	&"resguardo": {
 		"titulo": "La otra mitad", "de": "Los ogros, capítulo 4", "lugar": "La fragua, con los cascos en remojo",
-		"fondo": "fragua", "musica": &"lullaby", "quien": TIZON,
+		"fondo": "fragua", "musica": &"consuelo", "quien": TIZON,
 		"pagina": ["El resguardo, entero", "«Vale por un farol que se vea\ndesde la nieve. Para que los\npequeños encuentren el camino\na casa.»"],
 		"guion": [
 			[N, 0, 0, "La maga sube con los cascos en una carretilla. Y con una col chamuscada, para que conste."],
@@ -275,7 +275,7 @@ const E: Dictionary = {
 	},
 	&"trono": {
 		"titulo": "El último pedido", "de": "Los ogros, capítulo 5", "lugar": "La cordillera, donde acaba el camino",
-		"fondo": "trono", "musica": &"twilight", "reta": true, "quien": REY,
+		"fondo": "trono", "musica": &"ogros", "reta": true, "quien": REY,
 		"guion": [
 			[N, 0, 0, "Un trono de hielo. Dos braseros apagados. Ni una sola luz."],
 			[M, NORMAL, LIBRO, "Buenas noches. Vengo por un pedido."],
@@ -301,7 +301,7 @@ const E: Dictionary = {
 	},
 	&"sopa": {
 		"titulo": "La taza", "de": "Los ogros, capítulo 5", "lugar": "El emporio, muy tarde",
-		"fondo": "tienda", "musica": &"lullaby", "quien": REY,
+		"fondo": "tienda", "musica": &"consuelo", "quien": REY,
 		"guion": [
 			[N, 0, 0, "El Rey se ha quedado sin aire en medio del patio, con la corona torcida. Y está nevando."],
 			[N, 0, 0, "Así no se deja a nadie. Entra de lado. La puerta cruje, pero entra."],
@@ -330,7 +330,7 @@ const E: Dictionary = {
 	},
 	&"cima": {
 		"titulo": "La cima", "de": "Los ogros, capítulo 6", "lugar": "Lo más alto de la cordillera",
-		"fondo": "cima", "musica": &"dawn", "solo": true, "x": 20.0,
+		"fondo": "cima", "musica": &"nieve", "solo": true, "x": 20.0,
 		"guion": [
 			[N, 0, 0, "No hay nada más alto que esto. Salvo el farol."],
 			[M, SORPRESA, DEDO, "Madre mía. Ahí dentro cabe mi cocina."],
@@ -344,7 +344,7 @@ const E: Dictionary = {
 	},
 	&"luz": {
 		"titulo": "La entrega", "de": "Los ogros, capítulo 6", "lugar": "La cima, con todo el mundo",
-		"fondo": "cima_luz", "musica": &"dusk",
+		"fondo": "cima_luz", "musica": &"estrella",
 		"guion": [
 			[N, 0, 0, "Ha subido todo el mundo. Los ogros, en fila. La villa, detrás, con mantas y un gato."],
 			[C, SORPRESA, 0, "¿Es ese? ¡Pero si cabe en una mano!"],

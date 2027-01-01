@@ -5,6 +5,11 @@ extends Node
 const MUSIC_BUS: StringName = &"Music"
 const SFX_BUS: StringName = &"SFX"
 const AMBIENT_BUS: StringName = &"Ambiente"
+## Los tres de arriba pasan por este: una escena de novela visual lo apaga entero, y lo
+## suyo va por otros dos, con los volúmenes que tengan la música y los efectos.
+const JUEGO_BUS: StringName = &"Juego"
+const ESCENA_BUS: StringName = &"Escena"
+const ESCENA_SFX_BUS: StringName = &"EscenaSFX"
 
 var sfx_master_volume_db: float = 0.0
 var music_master_volume_db: float = -10.0
@@ -103,6 +108,7 @@ func _ready() -> void:
 	_ensure_buses()
 	_music_player = _reproductor(MUSIC_BUS)
 	_music_player_b = _reproductor(MUSIC_BUS)
+	_de_escena = _reproductor(ESCENA_BUS)
 	for i in VOCES:
 		_sfx_pool.append(_reproductor(SFX_BUS))
 	_load_sfx_cache()
@@ -118,14 +124,15 @@ func _reproductor(bus: StringName) -> AudioStreamPlayer:
 
 
 func _ensure_buses() -> void:
-	for bus_name in [MUSIC_BUS, SFX_BUS, AMBIENT_BUS]:
+	for bus_name in [JUEGO_BUS, MUSIC_BUS, SFX_BUS, AMBIENT_BUS, ESCENA_BUS, ESCENA_SFX_BUS]:
 		if AudioServer.get_bus_index(bus_name) == -1:
 			AudioServer.add_bus()
 			var idx: int = AudioServer.bus_count - 1
 			AudioServer.set_bus_name(idx, bus_name)
-			AudioServer.set_bus_send(idx, &"Master")
+			AudioServer.set_bus_send(idx, JUEGO_BUS if bus_name in [MUSIC_BUS, SFX_BUS, AMBIENT_BUS] else &"Master")
 	_agachar = AudioEffectAmplify.new()
 	AudioServer.add_bus_effect(AudioServer.get_bus_index(MUSIC_BUS), _agachar)
+	AudioServer.add_bus_effect(AudioServer.get_bus_index(ESCENA_BUS), _agachar)
 	# Si coinciden muchas cosas, que se aprieten en vez de romper.
 	var tope := AudioEffectHardLimiter.new()
 	tope.ceiling_db = -1.0
@@ -228,6 +235,48 @@ func quitar_musica() -> void:
 	_poner_turno()
 
 
+# ── escenas ─────────────────────────────────────────────────────────────
+
+const ESCENAS_DIR: String = "res://audio/escenas/"   ## los temas, de tools/musica_escenas.py
+const CALLAR_JUEGO: float = 0.8
+const VOLVER_JUEGO: float = 2.0
+
+var _de_escena: AudioStreamPlayer
+var _escena: Object = null                 ## la que está puesta, o null
+var _escena_tween: Tween = null
+
+
+## El juego se calla del todo y suena el tema de la escena, hasta que ella misma lo suelte.
+func entra_escena(quien: Object, tema: StringName) -> void:
+	_escena = quien
+	_de_escena.stream = en_bucle(load(ESCENAS_DIR + tema + ".ogg"))
+	_de_escena.volume_linear = 0.0
+	_de_escena.play()
+	_fundir_escena(1.0, CALLAR_JUEGO)
+
+
+func sale_escena(quien: Object) -> void:
+	if _escena != quien:
+		return
+	_escena = null
+	_fundir_escena(0.0, VOLVER_JUEGO)
+	_escena_tween.chain().tween_callback(_de_escena.stop)
+
+
+func _fundir_escena(cuanta: float, tarda: float) -> void:
+	if _escena_tween != null:
+		_escena_tween.kill()
+	_escena_tween = create_tween().set_parallel()
+	_escena_tween.tween_property(_de_escena, "volume_linear", cuanta, tarda)
+	_escena_tween.tween_method(_volumen_juego, AudioServer.get_bus_volume_linear(AudioServer.get_bus_index(JUEGO_BUS)), 1.0 - cuanta, tarda)
+
+
+func _volumen_juego(v: float) -> void:
+	var i: int = AudioServer.get_bus_index(JUEGO_BUS)
+	AudioServer.set_bus_volume_linear(i, v)
+	AudioServer.set_bus_mute(i, v <= 0.001)
+
+
 func _duck_music() -> void:
 	if _duck_tween != null:
 		_duck_tween.kill()
@@ -241,21 +290,33 @@ func _duck_music() -> void:
 
 ## Reproduce un efecto por su nombre: el del fichero en audio/sfx, o su alias.
 func play_named(sfx_name: StringName, pitch_variation: float = 0.06, extra_db: float = 0.0) -> void:
-	play_sfx(_sfx_cache.get(sfx_name), pitch_variation, extra_db)
+	_sonar(_sfx_cache.get(sfx_name), 1.0 + randf_range(-pitch_variation, pitch_variation), extra_db, _bus_de(sfx_name))
+	if sfx_name in DUCK_SFX and _escena == null:
+		_duck_music()
+
+
+## Uno de la propia escena, que se oye aunque el juego esté callado.
+func play_escena(sfx_name: StringName) -> void:
+	_sonar(_sfx_cache.get(sfx_name), 1.0, 0.0, ESCENA_SFX_BUS)
 	if sfx_name in DUCK_SFX:
 		_duck_music()
 
 
+## Con una escena delante no hay más botones que los suyos.
+func _bus_de(sfx_name: StringName) -> StringName:
+	return ESCENA_SFX_BUS if _escena != null and sfx_name.begins_with("ui_") else SFX_BUS
+
+
 ## Lo mismo en un tono exacto: para notas que van en escala.
 func play_tono(sfx_name: StringName, tono: float = 1.0, extra_db: float = 0.0) -> void:
-	_sonar(_sfx_cache.get(sfx_name), tono, extra_db)
+	_sonar(_sfx_cache.get(sfx_name), tono, extra_db, _bus_de(sfx_name))
 
 
 func play_sfx(stream: AudioStream, pitch_variation: float = 0.0, extra_db: float = 0.0) -> void:
 	_sonar(stream, 1.0 + randf_range(-pitch_variation, pitch_variation), extra_db)
 
 
-func _sonar(stream: AudioStream, tono: float, extra_db: float) -> void:
+func _sonar(stream: AudioStream, tono: float, extra_db: float, bus: StringName = SFX_BUS) -> void:
 	if stream == null:
 		return
 	var ahora: int = Time.get_ticks_msec()
@@ -271,6 +332,7 @@ func _sonar(stream: AudioStream, tono: float, extra_db: float) -> void:
 		if p.get_playback_position() > voz.get_playback_position():
 			voz = p
 	voz.stream = stream
+	voz.bus = bus
 	voz.pitch_scale = tono
 	voz.volume_db = extra_db
 	voz.play()
@@ -403,11 +465,13 @@ func _bus_db(bus: StringName, db: float) -> void:
 func set_music_volume_db(db: float) -> void:
 	music_master_volume_db = db
 	_bus_db(MUSIC_BUS, db)
+	_bus_db(ESCENA_BUS, db)
 
 
 func set_sfx_volume_db(db: float) -> void:
 	sfx_master_volume_db = db
 	_bus_db(SFX_BUS, db)
+	_bus_db(ESCENA_SFX_BUS, db)
 
 
 func set_ambient_volume_db(db: float) -> void:

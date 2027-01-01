@@ -35,7 +35,7 @@ const ANSELMO := &"npc_anciano_sabio"   ## 0 brazos cruzados, 1 con la carta, 2 
 const CAPITULOS: Array[Dictionary] = [
 	{
 		"titulo": "La llave", "lugar": "El desván, un domingo de lluvia",
-		"fondo": "desvan", "musica": &"lullaby", "recuerdo": &"deco_sombrero_nina",
+		"fondo": "desvan", "musica": &"abuela", "recuerdo": &"deco_sombrero_nina",
 		"falta": "Cuando la tienda sea un poco más conocida: 600 de reputación.",
 		"queda": ["El sombrero ya le queda pequeño. En la viga hay una raya nueva: la tuya.",
 			"El sombrero era de una niña que se creía muy mayor. En la viga hay una raya nueva: la tuya."],
@@ -83,7 +83,7 @@ const CAPITULOS: Array[Dictionary] = [
 	},
 	{
 		"titulo": "La fuente", "lugar": "La plaza, al anochecer",
-		"fondo": "plaza", "musica": &"dusk", "recuerdo": &"deco_tarro_deseos",
+		"fondo": "plaza", "musica": &"abuela", "recuerdo": &"deco_tarro_deseos",
 		"falta": "Cuando vuelvan la fuente y la casa del tejado morado.",
 		"queda": ["La última moneda la tiró ella. No pidió nada: dio las gracias.",
 			"La última moneda se quedó en el tarro. Ese deseo ya se había cumplido."],
@@ -135,7 +135,7 @@ const CAPITULOS: Array[Dictionary] = [
 	},
 	{
 		"titulo": "El libro", "lugar": "El mostrador, una noche sin sueño",
-		"fondo": "tienda", "musica": &"lullaby", "recuerdo": &"deco_campanilla",
+		"fondo": "tienda", "musica": &"abuela", "recuerdo": &"deco_campanilla",
 		"falta": "Cuando hayas oído a dos clientes que guardaban una hoja del libro.",
 		"queda": ["Te lo contó entero, con los tres calderos. La campanilla suena ronca.",
 			"Te contó lo que quiso, que fue todo. La campanilla suena ronca."],
@@ -191,7 +191,7 @@ const CAPITULOS: Array[Dictionary] = [
 	},
 	{
 		"titulo": "Las páginas", "lugar": "El emporio, un domingo, con las sillas juntas",
-		"fondo": "tienda_antes", "musica": &"day", "recuerdo": &"deco_cuadro_villa",
+		"fondo": "tienda_antes", "musica": &"maga", "recuerdo": &"deco_cuadro_villa",
 		"falta": "Cuando tengáis las tres hojas del libro.",
 		"queda": ["Encajaban por los bordes rotos. Por detrás estaba la villa entera.",
 			"Encajaban a contraluz. Por detrás estaba la villa entera."],
@@ -245,7 +245,7 @@ const CAPITULOS: Array[Dictionary] = [
 	},
 	{
 		"titulo": "La carta", "lugar": "La escalinata de la academia, con todas las luces",
-		"fondo": "academia", "musica": &"dusk", "recuerdo": &"deco_carta",
+		"fondo": "academia", "musica": &"estrella", "recuerdo": &"deco_carta",
 		"falta": "Cuando la villa entera vuelva a tener luz.",
 		"queda": ["Le dijiste que la abriera, y la abrió. Abajo estaban todas las luces.",
 			"Esperasteis lo que hizo falta. Abajo estaban todas las luces."],
@@ -305,7 +305,7 @@ const CAPITULOS: Array[Dictionary] = [
 	},
 	{
 		"titulo": "La Estrella", "lugar": "El emporio, la noche de la Estrella",
-		"fondo": "tienda", "musica": &"dusk", "recuerdo": &"deco_retrato",
+		"fondo": "tienda", "musica": &"estrella", "recuerdo": &"deco_retrato",
 		"falta": "Cuando brille la Estrella del Emporio.",
 		"queda": ["La colgasteis a la vez. Desde entonces, la villa no se apaga.",
 			"Dijo que no era suya, que era vuestra. Desde entonces, la villa no se apaga."],
@@ -384,4 +384,4 @@ static func ya_toca(i: int) -> bool:
 
 
 static func hojas() -> int:
-	return Episodios.E.keys().filter(AlbumManager.visto).size()
+	return Episodios.CON_HOJA.keys().filter(AlbumManager.visto).size()

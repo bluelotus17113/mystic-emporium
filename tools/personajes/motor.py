@@ -564,7 +564,9 @@ CUERPO = {"humanoide": humanoide, "flotante": flotante, "golem": golem}
 
 # ------------------------------------------------------------------ volcado a píxeles
 def pintar(F, anim, f, vista):
+    """`esc`: la misma figura en más o menos puntos, con los pies en su fila; `lienzo`: el lado del dibujo."""
     c, p = Cuerpo(), Pose(anim, f, vista)
+    N, esc = F.get("lienzo", 32), F.get("esc", 1)
     if F.get("faena"):
         p.bob = FAENA[F["faena"]][1][f]
         p.resp, p.y = 0, p.bob
@@ -573,7 +575,7 @@ def pintar(F, anim, f, vista):
     V = rot("x", TILT) @ rot("y", vista)
     n = N * SS
     g = (np.arange(n) + .5) / SS
-    X, Y = np.meshgrid(g - 16, SUELO - g)
+    X, Y = np.meshgrid((g - N / 2) / esc, (SUELO + N - 32 - g) / esc)
     X, Y = X.ravel(), Y.ravel()
     zb = np.full(n * n, -1e9)
     mat, gru = np.full(n * n, -1), np.full(n * n, -1)
