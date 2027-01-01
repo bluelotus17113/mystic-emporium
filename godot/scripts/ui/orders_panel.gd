@@ -283,7 +283,7 @@ func _rebuild_active() -> void:
 	deliver_button.hide()
 	var pos: int = 0
 	for a in active_list:
-		if a == null or a.data == null or a.data.requested_item == null:
+		if a == null or a.data == null or (a.data.requested_item == null and a.data.misterio == &""):
 			continue
 		var crudo_a = _filas_activas.get(a)
 		var fila: Control = crudo_a if is_instance_valid(crudo_a) else null
@@ -318,6 +318,8 @@ func _lista_activos() -> VBoxContainer:
 ## que lo resuelve. Lo que cambia lo pone `_poner_al_dia`.
 func _build_active_row(active_order) -> Control:
 	var o: OrderData = active_order.data
+	if o.misterio != &"":
+		return _fila_misterio(active_order)
 	var row := HBoxContainer.new()
 	row.custom_minimum_size.y = 104
 	row.add_theme_constant_override(&"separation", 12)
@@ -365,7 +367,32 @@ func _build_active_row(active_order) -> Control:
 	return row
 
 
+## Quien no sabe qué pedir: su problema y un botón para elegirle algo.
+func _fila_misterio(a) -> Control:
+	var row := HBoxContainer.new()
+	row.custom_minimum_size.y = 104
+	row.add_theme_constant_override(&"separation", 12)
+	row.add_child(MesaMezcla._icono(PedidoGlobo.DUDA, 64))
+	var t := MesaMezcla._texto("%s no sabe qué pedir. Escúchale y elige tú." % AlbumManager.nombre(a.skin), UIPalette.TEXT)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(t)
+	var b := Button.new()
+	b.text = "Escuchar"
+	b.custom_minimum_size = Vector2(150, 48)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.focus_mode = Control.FOCUS_NONE
+	UIPalette.fuente(b)
+	b.pressed.connect(func():
+		OrderManager.misterio_abierto = a
+		UIManager.open(&"misterio"))
+	row.add_child(b)
+	return row
+
+
 func _poner_al_dia(a, row: Control) -> void:
+	if not row.has_meta(&"partes") or a.data.requested_item == null:
+		return
 	var d: Dictionary = row.get_meta(&"partes")
 	var plan: Dictionary = Guia.plan(a.data.requested_item, a.data.requested_quantity)
 	var veces: int = maxi(1, ceili(float(plan.falta) / d.receta.output_quantity)) if d.receta != null else 1

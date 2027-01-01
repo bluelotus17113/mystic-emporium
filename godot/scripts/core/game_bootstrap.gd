@@ -101,6 +101,9 @@ func _ready() -> void:
 		var vitrina_panel: Control = preload("res://scripts/ui/vitrina_panel.gd").new()
 		vitrina_panel.name = "VitrinaPanel"
 		ui_canvas.add_child(vitrina_panel)
+		var misterio_panel: Control = preload("res://scripts/ui/misterio_panel.gd").new()
+		misterio_panel.name = "MisterioPanel"
+		ui_canvas.add_child(misterio_panel)
 		var mini := MiniMapa.new()
 		mini.name = "MiniMapa"
 		ui_canvas.add_child(mini)

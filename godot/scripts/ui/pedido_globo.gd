@@ -3,6 +3,7 @@ extends PanelContainer
 ## Bocadillo con lo que pide un cliente: dibujo, cantidad y la paciencia que le queda.
 ## El nombre sale al acercar el ratón. La cantidad, en verde si ya lo tienes en la bolsa.
 
+const DUDA: Texture2D = preload("res://art/sprites/ui/glyph/duda.png")
 const CERCA: float = 46.0
 
 var _nombre: Label
@@ -54,6 +55,11 @@ func _draw() -> void:
 
 func pedir(o: OrderData, gesto: String, quien: String) -> void:
 	_pedido = o
+	if o.misterio != &"":
+		_icono.texture = DUDA
+		_cuanto.hide()
+		_nombre.text = (quien + ": " if quien != "" else "") + "no sabe qué pedir"
+		return
 	_icono.texture = o.requested_item.icon
 	_cuanto.text = "×%d" % o.requested_quantity
 	_nombre.text = "%s%s%s" % [gesto + " " if gesto != "" else "", quien + ": " if quien != "" else "", o.requested_item.display_name]
@@ -70,6 +76,8 @@ func paciencia(f: float) -> void:
 
 
 func _hay() -> void:
+	if _pedido.requested_item == null:
+		return
 	var si: bool = InventoryManager.get_item_count(_pedido.requested_item) >= _pedido.requested_quantity
 	_cuanto.add_theme_color_override(&"font_color", UIPalette.OK if si else UIPalette.TEXT)
 

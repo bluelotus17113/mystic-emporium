@@ -7,6 +7,7 @@ const LADO: float = 24.0
 var item: ItemData = null
 var _dentro: Sprite2D
 var _precio: Label
+var _adorno := Node2D.new()
 var _acum: float = 0.0
 
 
@@ -25,8 +26,10 @@ func _ready() -> void:
 	_precio.hide()
 	add_child(_precio)
 	poner(item)
+	add_child(_adorno)
 	if is_in_group("build_ghost"):
 		return
+	_adorno.draw.connect(_adornar)
 	var a := Area2D.new()
 	var f := CollisionShape2D.new()
 	f.shape = RectangleShape2D.new()
@@ -43,6 +46,22 @@ func _process(delta: float) -> void:
 	if _acum >= 0.5 and item != null:
 		_acum = 0.0
 		_dentro.modulate.a = 1.0 if RecepcionManager.disponible(item) > 0 else 0.3
+	if _acum == 0.0:
+		_adorno.queue_redraw()
+
+
+## A juego con el tema del escaparate: una guirnalda y dos destellos que van y vienen.
+func _adornar() -> void:
+	if item == null or not Temas.casa(RecepcionManager.tema, item):
+		return
+	for i in 5:
+		_adorno.draw_rect(Rect2(-24 + i * 10, -28 + 2 * (i % 2), 8, 4), Color("a02b63") if i % 2 == 0 else Color("fbd080"))
+		_adorno.draw_rect(Rect2(-22 + i * 10, -24 + 2 * (i % 2), 4, 2), Color("a02b63") if i % 2 == 0 else Color("fbd080"))
+	var k: int = int(Time.get_ticks_msec() / 500.0) % 4
+	for i in 2:
+		var p: Vector2 = [Vector2(-28, -14), Vector2(26, 4), Vector2(-28, 10), Vector2(26, -18)][(k + i) % 4]
+		_adorno.draw_rect(Rect2(p + Vector2(-2, 0), Vector2(6, 2)), Color("fff0b8"))
+		_adorno.draw_rect(Rect2(p + Vector2(0, -2), Vector2(2, 6)), Color("fff0b8"))
 
 
 func en_la_sala() -> bool:

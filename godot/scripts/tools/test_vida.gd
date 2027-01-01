@@ -26,6 +26,8 @@ func _ready() -> void:
 		await _puerta()
 		await _llegadas()
 		await _recepcion()
+		await _misterios()
+		_escaparate()
 		await _ogros()
 	if toca.call(2):
 		await _pesca()
@@ -921,6 +923,9 @@ func _pesca() -> void:
 		if Estanque.es_agua(o) or not Estanque.es_agua(Estanque.dentro(o)):
 			mal += 1
 	_ok("orilla seca y corcho en el agua", mal == 0, "%d de 72 mal" % mal)
+	for g in get_tree().get_nodes_in_group("pets"):   # que no ande de paseo
+		g.paseo = null
+		g._go_sleep()
 	_ok("empieza a pescar", pesca.tocar() and maga.state == ProtagonistAI.State.PESCANDO)
 	var t: float = 0.0
 	while pesca.fase == Pesca.Fase.YENDO and t < 12.0:
@@ -932,8 +937,37 @@ func _pesca() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_ok("pica", pesca.fase == Pesca.Fase.PICA)
+	# Hasta que pique un pez y no una bota, y luego el tira y afloja como lo haría alguien.
+	AlbumManager.peces.clear()
 	pesca.tocar()
-	_ok("saca algo", InventoryManager.get_total_count() + InventoryManager.arcane_coins > antes)
+	while pesca.fase != Pesca.Fase.TIRA:
+		pesca.fase = Pesca.Fase.PICA
+		pesca.tocar()
+	t = 0.0
+	while pesca.fase == Pesca.Fase.TIRA and t < 25.0:
+		pesca.recoger = not pesca.tirando and pesca.tension < 0.8
+		await get_tree().process_frame
+		t += pesca.get_process_delta_time()
+	pesca.recoger = false
+	_ok("soltando cuando tira, sale", InventoryManager.get_total_count() + InventoryManager.arcane_coins > antes
+			and AlbumManager.peces.size() == 1, "%s en %.1f s" % [AlbumManager.peces, t])
+	var gatos: Array = get_tree().get_nodes_in_group("pets").filter(func(g): return g.state == g.State.PESCA)
+	_ok("alguien se sienta a mirar", gatos.size() == 1 and gatos[0].global_position.distance_to(maga.global_position) < 160.0, gatos.size())
+	# Tirar sin soltar nunca rompe; no hacer nada, se va.
+	for bruto in [true, false]:
+		pesca.pez = &"abuelo"
+		pesca.fase = Pesca.Fase.TIRA
+		pesca.sacado = 0.1
+		pesca.tension = 0.0
+		pesca._quieta = 0.0
+		pesca.recoger = bruto
+		t = 0.0
+		while pesca.fase == Pesca.Fase.TIRA and t < 20.0:
+			await get_tree().process_frame
+			t += pesca.get_process_delta_time()
+		_ok("a lo bruto se escapa" if bruto else "sin tocar la caña se va", AlbumManager.peces.size() == 1 and pesca.fase == Pesca.Fase.ESPERA, "%.1f s" % t)
+	pesca.recoger = false
+	pesca._despistes = 0
 	for i in Pesca.DESPISTES_MAX:
 		pesca._reloj = 0.0
 		await get_tree().process_frame
@@ -943,6 +977,124 @@ func _pesca() -> void:
 		await get_tree().process_frame
 	_ok("tras varios despistes recoge", pesca.fase == Pesca.Fase.NADA
 			and maga.state != ProtagonistAI.State.PESCANDO)
+	_ok("y la mascota vuelve a lo suyo", gatos.all(func(g): return g.state != g.State.PESCA))
+	_ok("cada pez tiene dibujo y deja algo", Peces.P.keys().all(func(id):
+		return Peces.icono(id) != null and ResourceManager.get_item_for_type(Peces.P[id].deja) != null))
+	var tod: float = CalendarManager.time_of_day
+	var est = CalendarManager.current_season
+	var vistos: Dictionary = {}
+	for e in 4:
+		for h in [0.1, 0.3, 0.5, 0.8]:
+			CalendarManager.current_season = e
+			CalendarManager.time_of_day = h
+			for id in Peces.P.keys().filter(Peces.esta):
+				vistos[id] = true
+			if not Peces.esta(Peces.uno()):
+				vistos.clear()
+	CalendarManager.time_of_day = tod
+	CalendarManager.current_season = est
+	_ok("todos salen alguna vez, y solo cuando toca", vistos.size() == Peces.P.size(), vistos.size())
+	var pecera: BuildableData = BuildManager._find_buildable_by_id(Peces.RECOMPENSA)
+	AlbumManager.peces.clear()
+	for id in Peces.P.keys().slice(0, 8):
+		AlbumManager.apuntar_pez(id, 20)
+	_ok("con ocho especies, la pecera", pecera != null and pecera in BuildManager.get_unlocked_buildables())
+	_ok("el récord solo sube", AlbumManager.apuntar_pez(&"mojarra", 30) and not AlbumManager.apuntar_pez(&"mojarra", 12) and int(AlbumManager.peces["mojarra"].cm) == 30)
+	var ida: Dictionary = JSON.parse_string(JSON.stringify(AlbumManager.get_save_state()))
+	AlbumManager.peces.clear()
+	AlbumManager.load_save_state(ida)
+	_ok("el cuaderno de pesca se guarda", AlbumManager.peces.size() == 8 and int(AlbumManager.peces["mojarra"].n) == 3, AlbumManager.peces.get("mojarra"))
+
+
+func _misterios() -> void:
+	OrderManager.reset_for_prestige()
+	var malos: Array = []
+	for m in Misterios.M:
+		for id in Misterios.M[m].vale:
+			if OrderManager._find_item_by_id(id) == null:
+				malos.append([m, id])
+	_ok("todo lo que arregla un problema existe", malos.is_empty(), malos)
+	var d: OrderData = OrderManager.pedido_misterio()
+	_ok("siempre hay un problema que se puede arreglar", d != null and d.requested_item == null)
+	var album: Dictionary = AlbumManager.get_save_state()
+	var monedas: int = InventoryManager.arcane_coins
+	var poner := func() -> OrderManager.ActiveOrder:
+		OrderManager.load_save_state({"active": [{"is_procedural": true, "id": "m", "misterio": "mar", "item_id": "", "skin": "npc_aldeano"}]})
+		return null if OrderManager.get_active_orders().is_empty() else OrderManager.get_active_orders()[0]
+	var a = poner.call()
+	_ok("se guarda y se carga", a != null and a.data.misterio == &"mar" and a.data.requested_item == null
+			and String(OrderManager.get_save_state().active[0].misterio) == "mar")
+	if a == null:
+		return
+	_ok("no se entrega solo ni ocupa a la maga", not OrderManager.try_complete_at(0) and OrderManager.get_current_order() == null
+			and OrderManager.find_deliverable_order_index() < 0)
+	var hierba: ItemData = OrderManager._find_item_by_id(&"hierba_lunar")
+	var hierro: ItemData = OrderManager._find_item_by_id(&"mena_hierro")
+	InventoryManager.add_item(hierba, 3)
+	InventoryManager.add_item(hierro, 3)
+	UIManager.open(&"misterio")
+	await get_tree().process_frame
+	var n: int = AlbumManager.get_count(&"npc_aldeano")
+	var tenia: int = InventoryManager.get_item_count(hierba)
+	var c0: int = InventoryManager.arcane_coins
+	_ok("acertar paga y avanza la amistad el doble", OrderManager.dar(a, hierba) and AlbumManager.get_count(&"npc_aldeano") == n + 2
+			and InventoryManager.arcane_coins > c0 + hierba.base_value and InventoryManager.get_item_count(hierba) == tenia - 1,
+			[AlbumManager.get_count(&"npc_aldeano") - n, InventoryManager.arcane_coins - c0])
+	a = poner.call()
+	c0 = InventoryManager.arcane_coins
+	var rep: int = InventoryManager.reputation
+	_ok("fallar también paga y no castiga", OrderManager.dar(a, hierro) and InventoryManager.arcane_coins > c0 and InventoryManager.reputation >= rep)
+	_ok("y queda apuntado lo probado", AlbumManager.misterios.get("mar", {}).get("hierba_lunar") == true and AlbumManager.misterios["mar"].get("mena_hierro") == false)
+	UIManager.close_active()
+	OrderManager.reset_for_prestige()
+	AlbumManager.load_save_state(JSON.parse_string(JSON.stringify(album)))
+	InventoryManager.arcane_coins = monedas
+
+
+func _escaparate() -> void:
+	var R := RecepcionManager
+	var estado: Dictionary = R.get_save_state()
+	var malos: Array = []
+	for t in Temas.T:
+		for id in Temas.T[t].cosas:
+			var x: ItemData = OrderManager._find_item_by_id(id)
+			if x == null or x.icon == null:
+				malos.append([t, id])
+		for g in Temas.T[t].gente:
+			if not ResourceLoader.exists("res://data/npc_skins/%s.tres" % g) and not (CustomerAI.VIP_POOL + CustomerAI.NPC_POOL).any(func(p): return p.get_file().get_basename() == String(g)):
+				malos.append([t, g])
+	_ok("los temas solo nombran cosas y gente que existe", malos.is_empty(), malos)
+	R.poner_tema(&"")
+	_ok("sin tema no cambia nada", R.tiron() == 0.0 and R.antojo() == null)
+	var lunar: ItemData = OrderManager._find_item_by_id(&"hierba_lunar")
+	InventoryManager.add_item(lunar, 5)
+	OrderManager.reset_for_prestige()
+	var esc: PackedScene = BuildManager._find_buildable_by_id(R.VITRINA).scene
+	var puestas: Array = []
+	BuildManager._current_buildable = BuildManager._find_buildable_by_id(R.VITRINA)
+	var celdas: Array = range(-20, 3).map(func(x): return Vector2i(x, 4)).filter(BuildManager._is_valid_placement)
+	BuildManager._current_buildable = null
+	for i in 2:
+		var v: Vitrina = esc.instantiate()
+		BuildManager._object_parent().add_child(v)
+		v.global_position = GridManager.grid_to_world(celdas[i * 3])
+		BuildManager.register_prebuilt(v, v.global_position, R.VITRINA, 0)
+		v.poner(lunar)
+		puestas.append(v)
+	R.recontar()
+	R.poner_tema(&"luna")
+	_ok("dos vitrinas a juego llaman", is_equal_approx(R.tiron(), 0.5), R.tiron())
+	var suyos: int = 0
+	var antojos: int = 0
+	for i in 400:
+		suyos += int(OrderManager._alguien(1) in Temas.T[&"luna"].gente)
+		antojos += int(R.antojo() != null)
+	_ok("viene su gente y pide lo suyo", suyos > 160 and antojos > 150 and antojos < 250, [suyos, antojos])
+	_ok("el tema se guarda", String(R.get_save_state().tema) == "luna")
+	for v in puestas:
+		v.free()
+	R.load_save_state(estado)
+	R.recontar()
 
 
 ## La villa se mueve: la gente anda por las calles, se para, charla y de noche se recoge.

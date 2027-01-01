@@ -35,6 +35,9 @@ const VISITAS_POR_REGALO: int = 10
 var served: Dictionary = {}
 ## skin -> {favorito: id del item, caracter: id de personalidad, regalos: int, ultima: unix}
 var fichas: Dictionary = {}
+var peces: Dictionary = {}     ## pez -> {n: veces, cm: el mayor} (ver Peces)
+## misterio -> {id del item: si era eso}: lo que ya se ha probado (ver Misterios).
+var misterios: Dictionary = {}
 var charlas: Dictionary = {}   ## "npc_a|npc_b", por orden -> veces que han hablado en la cola
 
 
@@ -168,7 +171,28 @@ func get_save_state() -> Dictionary:
 	var fs: Dictionary = {}
 	for k in fichas:
 		fs[String(k)] = fichas[k].duplicate()
-	return {"served": out, "fichas": fs, "charlas": charlas.duplicate()}
+	return {"served": out, "fichas": fs, "charlas": charlas.duplicate(), "misterios": misterios.duplicate(true),
+		"peces": peces.duplicate(true)}
+
+
+## True si es el mayor de los suyos hasta hoy. A las ocho especies, la pecera.
+func apuntar_pez(id: StringName, cm: int) -> bool:
+	var f: Dictionary = peces.get_or_add(String(id), {"n": 0, "cm": 0})
+	f.n = int(f.n) + 1
+	var mayor: bool = cm > int(f.cm)
+	f.cm = maxi(cm, int(f.cm))
+	if f.n == 1:
+		NotificationManager.post("Al álbum: %s (%d de %d peces)" % [Peces.P[id].nombre, peces.size(), Peces.P.size()], NotificationManager.Kind.REWARD)
+		if peces.size() == Peces.PARA_RECOMPENSA:
+			BuildManager.unlock_buildable(BuildManager._find_buildable_by_id(Peces.RECOMPENSA), true)
+		elif peces.size() == Peces.P.size():
+			InventoryManager.add_reputation(50)
+			NotificationManager.post("Conoces a todo el estanque. +50 de reputación", NotificationManager.Kind.REWARD)
+	return mayor
+
+
+func apuntar_misterio(m: StringName, item: StringName, era: bool) -> void:
+	misterios.get_or_add(String(m), {})[String(item)] = era
 
 
 static func _par(a: StringName, b: StringName) -> String:
@@ -193,3 +217,5 @@ func load_save_state(state: Dictionary) -> void:
 	for k in fs:
 		fichas[StringName(k)] = fs[k].duplicate()
 	charlas = state.get("charlas", {}).duplicate()
+	misterios = state.get("misterios", {}).duplicate(true)
+	peces = state.get("peces", {}).duplicate(true)

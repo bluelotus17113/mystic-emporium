@@ -1323,6 +1323,16 @@ def nabo_tallado():
 
 
 @deco
+def pecera():
+    """La que regala el estanque a quien ya conoce a medio vecindario."""
+    o = Obj()
+    o.C(0, 0, 0, 9, 2.4, "madera", red=.8).E(0, 11, 0, 11.4, 10, 9, "agua").C(0, 18, 0, 8, 2.4, "blanco", red=.6)
+    o.E(0, 4.4, 1, 8, 2.2, 6.6, "paja").L((-5, 4, 6), (-6, 13, 6), 1, "hoja").L((-3.4, 4, 7), (-3, 10, 7), .9, "verde")
+    o.E(-6.4, 15, 6, 1.3, 2.4, .8, "blanco")
+    return o.D(2.4, 11, 9.4, ["o..ooo.", "oooookw", "oooooko", "o..ooo."], o="ee8434", k="2b1b35", w="ffffff")
+
+
+@deco
 def partitura():
     """La canción del emporio, en su atril."""
     o = Obj()

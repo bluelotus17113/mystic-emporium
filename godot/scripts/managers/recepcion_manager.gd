@@ -18,12 +18,15 @@ const ASPECTOS: Array = [
 	{"nombre": "Gran emporio", "reputacion": 3000},
 ]
 const PARTE_PROPINA: float = 0.2      ## de lo cobrado
+## Con una, dos o tres vitrinas a juego con el tema (ver Temas): a cuántos atrae.
+const TIRON: Array[float] = [0.0, 0.35, 0.5, 0.65]
 const VITRINA: StringName = &"deco_display_case"
 
 var encanto: int = 0
 var mejor_reputacion: int = 0         ## la sala no encoge aunque baje la reputación
 var mejor_grado: int = 0              ## para felicitar una sola vez
 var vitrina: Vitrina = null           ## la que tiene abierta el panel
+var tema: StringName = &""            ## el del escaparate
 var _nivel: int = 1
 var _grado: int = 0
 var _acum: float = 0.0
@@ -115,6 +118,26 @@ func recontar() -> void:
 ## Las vitrinas puestas de verdad en la recepción (ni fantasmas de obra ni las del taller).
 func vitrinas() -> Array:
 	return get_tree().get_nodes_in_group("vitrinas").filter(func(v): return v.en_la_sala())
+
+
+## 0..1: con qué fuerza llama el escaparate. Solo cuenta lo que se enseña y hay.
+func tiron() -> float:
+	if tema == &"":
+		return 0.0
+	return TIRON[mini(TIRON.size() - 1, vitrinas().filter(func(v): return Temas.casa(tema, v.item) and disponible(v.item) > 0).size())]
+
+
+func poner_tema(t: StringName) -> void:
+	tema = t
+	cambio.emit()
+
+
+## Lo que pediría alguien que se ha parado en el escaparate, o null.
+func antojo() -> ItemData:
+	if randf() >= tiron():
+		return null
+	var l: Array = Temas.T[tema].cosas.map(OrderManager._find_item_by_id).filter(OrderManager._is_orderable)
+	return null if l.is_empty() else l.pick_random()
 
 
 ## Unidades que se pueden vender sin quitárselas a quien ya las ha pedido.
@@ -210,13 +233,16 @@ func get_save_state() -> Dictionary:
 		if n.item != null and not n.is_in_group("build_ghost"):
 			var c: Vector2i = GridManager.world_to_grid(n.global_position)
 			v.append({"x": c.x, "y": c.y, "item": String(n.item.id)})
-	return {"reputacion": mejor_reputacion, "grado": mejor_grado, "vitrinas": v}
+	return {"reputacion": mejor_reputacion, "grado": mejor_grado, "vitrinas": v, "tema": String(tema)}
 
 
 ## Después de BuildManager, que es quien vuelve a poner las vitrinas.
 func load_save_state(data: Dictionary) -> void:
 	mejor_reputacion = maxi(int(data.get("reputacion", 0)), InventoryManager.reputation)
 	mejor_grado = int(data.get("grado", 0))
+	tema = StringName(data.get("tema", ""))
+	if not Temas.T.has(tema):
+		tema = &""
 	for e in data.get("vitrinas", []):
 		var n = GridManager._occupied.get(Vector2i(int(e.x), int(e.y)))
 		if is_instance_valid(n) and n is Vitrina:

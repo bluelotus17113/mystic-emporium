@@ -77,7 +77,10 @@ func _connect_signals() -> void:
 
 
 func _on_order_generated(order: OrderData) -> void:
-	if order == null or order.requested_item == null:
+	if order == null:
+		return
+	if order.misterio != &"":
+		post("Viene alguien que no sabe qué pedir", Kind.INFO)
 		return
 	post("Nuevo pedido: %d × %s" % [order.requested_quantity, order.requested_item.display_name], Kind.INFO)
 

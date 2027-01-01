@@ -1,22 +1,1028 @@
 #!/usr/bin/env python3
 """Los fondos de los episodios: 640×360 puntos, pintados por código.
 
-    python3 tools/personajes/fondos_vn.py
+    python3 tools/personajes/fondos_vn.py [escena…]
 
-Sin contorno de tinta y con poco contraste: lo que manda delante son los personajes.
+El motor de luz está en luz_vn.py y las cosas que se repiten en cosas_vn.py. Aquí sólo la
+composición. Los lados los tapan los personajes y los 72 puntos de abajo la caja de texto:
+lo que cuenta la escena va en el centro y arriba.
 """
 import pathlib
+import sys
 from math import cos, pi, sin
+from multiprocessing import Pool
 
 import cairo
 import numpy as np
 from PIL import Image
 
 import maga_anime as A
+from cosas_vn import *
+from luz_vn import Escena
 
-W, H = 640, 360
+TODO = np.ones((H, W), bool)
+COLORES = ("c8743c", "b8406a", "6b9a3c", "3c93ac", "7a56c0", "d0a03c", "a84848")
 
 
+# --- Tomás: el cruce del camino, con el huerto al lado -------------------------
+def camino():
+    sol = (338, 166)
+    f = Escena("e9a58c")
+    c = cielo(f, ("4c3f78", "7a5490", "b5658c", "e58a7a", "f8b27a", "ffd795"), 200, sol, "fff0c0", 250, .5)
+    nubes(f, 58, 62, ("6d4a80", "a5608a", "e58f84", "ffc79a", "fff0cc"), sol, 4, .12, 190, 30, .95, 150)
+    nubes(f, 124, 20, ("a5608a", "dc8680", "ffbd8e", "fff0cc"), sol, 9, .22, 210, 12, .8, 165)
+    f.propia[elipse(*sol, 20, 20)] = rgb("fff6d8")
+    f.niebla = borroso(c, 12) * .55 + rgb("e89a88") * .45
+    montes(f, [(120, 210, 66), (560, 220, 74)], 212, ("5c4a78", "7d6690"), ("5c4a78", "7d6690"), 3, .5, 0)
+    loma(f, 204, 34, ("6c6a72", "8c8474"), 5, .46)
+    loma(f, 222, 30, ("5f7556", "869462"), 8, .3)
+    casas = ((30, 232, 34, 20, "e6c4a0", "8a5a92"), (74, 228, 27, 17, "d8b498", "4f7f86"), (112, 229, 22, 14, "e6c4a0", "a2605c"),
+             (446, 227, 23, 14, "d8b498", "4f7f86"), (478, 230, 34, 22, "ecd0ac", "8a5a92"), (526, 227, 25, 16, "e0bc9c", "a2605c"), (566, 231, 32, 20, "ecd0ac", "4f7f86"))
+    for i, (x, y, an, al, mu, te) in enumerate(casas):
+        casa(f, x, y, an, al, mu, te, "ffdf8c", i, .2, .95)
+        if i % 3 == 0:
+            humo(f, x + an * .78, y - al - an * .7, 52, 9, "e8b0a0", i, .45)
+    V = ("2f4a3c", "4f7440", "82994a", "c4b85c")
+    T = ("4a3038", "805a50")
+    for x, k, s in ((8, .62, 1), (146, .42, 2), (172, .34, 3), (436, .38, 4), (612, .6, 5)):
+        arbol(f, x, 236, k, V, T, s, .18)
+    loma(f, 240, 9, ("4d6a3c", "7f9448"), 12, .05, 200, .6)
+    suelo = Y > 238
+    # El camino baja del horizonte y se abre.
+    u = np.clip((Y - 232) / (H - 232), 0, 1)
+    eje = 336 + 22 * np.sin(u * 4.2) * (1 - u) - 30 * u
+    an = 6 + 150 * u ** 1.25
+    borde = np.abs(X - eje) / an + ruido(20, 6, 21, 4) * .1
+    cam = (borde < 1) & (Y > 234)
+    rod = np.exp(-((np.abs(X - eje) / an - .48) / .13) ** 2)
+    tie = mezcla("96664e", "e0b07a", np.clip(.62 + .3 * ruido(40, 8, 22, 5) - .42 * rod, 0, 1))
+    f.pon(cam, tie, n=(0, -.8, .6), alto=ruido(10, 4, 23, 4) * 1.1 - rod * 2.2)
+    f.rincon((borde > .9) & (borde < 1.1) & suelo, 2, .45)
+    g = np.random.default_rng(3)
+    for _ in range(60):
+        v = g.random()
+        y = 246 + 110 * v
+        x = 336 + 22 * sin((y - 232) / 128 * 4.2) * (1 - (y - 232) / 128) - 30 * (y - 232) / 128 + g.normal() * (10 + 70 * v)
+        r = 1 + 2.6 * v * g.random()
+        p = elipse(x, y, r * 1.5, r)
+        f.sombra(p, 1, r * .8, 1, .5, cam)
+        f.pon(p & cam, "b99a84", 1)
+    # Huerto.
+    hu = poli((-10, 254), (232, 246), (214, 262), (120, 370), (-10, 370))
+    q = (Y - 246 + X * .035) / (1 + (Y - 246) * .012)
+    sur = np.sin(q * .42 * pi * 2 / 6.2 * 1.05)
+    f.pon(hu, mezcla("4c3036", "93604c", np.clip(.5 + .36 * sur + .25 * ruido(12, 5, 31, 4), 0, 1)), n=(0, -.8, .6), alto=sur * 2.6 + ruido(6, 4, 33, 3) * .9)
+    cop, nabos = Copas(), []
+    for i in range(7):
+        y = 259 + i * i * 1.35 + i * 7.5
+        k = .5 + i * .15
+        for j in range(20):
+            x = 4 + j * 15.5 * (k + .35) + (i % 2) * 6 + g.normal() * 1.4
+            if x < 222 - (y - 250) * .95:
+                nabos.append((x, y - x * .03, k))
+    for x, y, k in nabos:
+        m = elipse(x, y, 5 * k, 4 * k)
+        f.sombra(m, -2, 2 * k, 1.5, .5)
+        col = np.where((Y < y - .5 * k)[..., None], rgb("b0527e"), rgb("f2e4d4"))
+        f.pon(m, col, 1.5 * k)
+        for a in (-1, -.55, -.1, .35, .8):
+            L_ = 11 * k * (.85 + .3 * g.random())
+            cop.hoja(x + a * L_ * .5, y - 3 * k - L_ * .5, L_ * .55, 1.9 * k, rampa(V[1:], np.array([g.random()]))[0], (a, -.6, .6), pi / 2 + a * .8)
+    cop.pon(f)
+    campo = suelo & ~cam & ~hu
+    f.sombra(caja(0, 0, 1, 1))
+    hierba(f, campo, 5200, ("2f4f38", "54783e", "8ea04a", "d8c468"), 5, 238, ("ffe6b0", "f4a08c", "e8f0e0", "c890d8"), (2, 13))
+    # Valla y letrero del cruce.
+    for i in range(7):
+        x, y, k = 452 + i * 33 + i * i * 2.2, 256 + i * 7 + i * i * 1.1, .72 + i * .12
+        if i < 6:
+            x2, y2, k2 = 452 + (i + 1) * 33 + (i + 1) ** 2 * 2.2, 256 + (i + 1) * 7 + (i + 1) ** 2 * 1.1, .72 + (i + 1) * .12
+            for d in (23, 11):
+                t = poli((x, y - d * k - 3 * k), (x2, y2 - d * k2 - 3 * k2), (x2, y2 - d * k2 + 2 * k2), (x, y - d * k + 2 * k))
+                f.sombra(t, -5, 10 * k, 2, .3)
+                madera(f, t, "6a4440", "b98562", i, rel=1)
+        p = caja(x - 3.4 * k, y - 31 * k, 6.8 * k, 34 * k)
+        f.proyecta(p, y + 2, .9, .8, 2, .4)
+        madera(f, p, "5f3d3c", "b27e5e", i + 9, True)
+        f.pon(elipse(x, y - 31 * k, 3.6 * k, 1.5 * k), "d8a478")
+    p = caja(417, 188, 7, 72)
+    f.proyecta(p, 259, .6, .7, 2, .45)
+    madera(f, p, "5f3d3c", "b27e5e", 41, True, 2)
+    for y, lado, s in ((196, 1, 5), (213, -1, 6)):
+        t = poli(*[(420 + lado * a, y + b) for a, b in ((-10, 0), (30, 1), (38, 6), (30, 12), (-10, 12))])
+        f.sombra(t, 2, 3, 1, .5)
+        madera(f, t, "7c5344", "cf9a6c", s)
+        for a in range(0, 24, 4):
+            f.col[y + 5:y + 7, 420 + (a if lado > 0 else a - 26) + lado * 2] *= .45
+    rama(f, -1, 3, ("1f2c34", "2f4438", "4a5c3c"), "2a2030", n=210, largo=150, caida=30)
+    rama(f, 1, 8, ("1f2c34", "2f4438", "4a5c3c"), "2a2030", n=170, largo=120, caida=26)
+    f.halo(*sol, 300, "ff9a5c", .34)
+    f.halo(*sol, 70, "ffd890", .4)
+    for a, k in ((-2.9, .05), (-2.55, .07), (-2.1, .05), (-1.1, .05), (-.7, .07), (-.3, .05)):
+        ry = poli(sol, (sol[0] + 420 * cos(a), sol[1] + 420 * sin(a)), (sol[0] + 420 * cos(a + .1), sol[1] + 420 * sin(a + .1)))
+        rayos(f, ry, "ffd08c", k, 6)
+    return f.revela("6a5a8c", "ffb878", (0, -.55, .5), vin=.5, abajo="3a2430")
+
+
+# --- Laúdez: el mostrador, con la tienda a media luz ----------------------------
+def tienda():
+    f = Escena("2a2050")
+    g = np.random.default_rng(4)
+    # Pared de tablas con papel por encima.
+    pap = mezcla("4e2f52", "6b4068", np.clip(.5 + .5 * ruido(60, 50, 2, 4), 0, 1))
+    a, b = (X % 32) - 16, ((Y + 20 * ((X // 32) % 2)) % 40) - 20
+    flo = np.abs(a) * 1.5 + np.abs(b) < 11 + 2 * np.cos(np.arctan2(b, a) * 4)
+    pap = np.where(flo[..., None], pap * 1.32, pap) * np.where(np.abs(a) > 15, .8, 1)[..., None]
+    f.pon(TODO, pap)
+    # Ventana.
+    vx, vy, van, val = 258, 22, 124, 138
+    cri = caja(vx, vy, van, val)
+    c = rampa(("141a46", "263068", "44508e", "7a72a4"), (Y - vy) / val)
+    f.pon(cri, (0, 0, 0))
+    f.propia[cri] = c[cri]
+    lu = (344, 52)
+    for i in range(34):
+        x, y = int(g.integers(vx + 3, vx + van - 3)), int(g.integers(vy + 3, vy + 88))
+        f.propia[y, x] += rgb("aab4ea") * (.3 + .7 * g.random())
+    d = np.sqrt((X - lu[0]) ** 2 + (Y - lu[1]) ** 2)
+    f.propia[cri] += (rgb("8fa0e8") * (np.clip(1 - d / 62, 0, 1) ** 2 * .5)[..., None])[cri]
+    me = (d < 13) & (np.hypot(X - lu[0] + 7, Y - lu[1] + 3) > 11)
+    f.propia[me] = rgb("fff2cf")
+    for i, (x, an, al) in enumerate(((262, 24, 22), (284, 21, 30), (306, 26, 20), (332, 22, 28), (354, 26, 21))):
+        casa(f, x, 166, an, al, "4a4a86", ("3a3470", "2f4674")[i % 2], "ffc860", i, .25, .9, puerta=False)
+    f.pon(~cri & caja(vx - 8, vy + val - 2, van + 16, 30), pap)
+    mar = caja(vx - 9, vy - 9, van + 18, val + 18) & ~cri
+    f.sombra(mar | cri, 0, 5, 4, .5)
+    madera(f, mar & (np.abs(X - 320) > 55), "54302c", "9a6244", 3, True, 3)
+    madera(f, mar & (np.abs(X - 320) <= 62) | caja(vx - 9, vy - 9, van + 18, 9), "54302c", "9a6244", 4, rel=3)
+    for q, dp in ((caja(317, vy, 6, val), True), (caja(vx, 78, van, 5), False)):
+        f.sombra(q, 2, 2, 1, .3)
+        madera(f, q, "54302c", "9a6244", 6, dp, 2)
+    al = caja(vx - 18, vy + val + 7, van + 36, 9)
+    f.sombra(al, 0, 7, 3, .6)
+    madera(f, al, "60382f", "b0744e", 8)
+    # Tiestos en el alféizar.
+    for x, k, s in ((270, .9, 1), (372, .8, 2)):
+        m = poli((x - 9 * k, 153), (x + 9 * k, 153), (x + 6.5 * k, 168), (x - 6.5 * k, 168))
+        f.pon(m, "b4624a", 3)
+        f.pon(caja(x - 10 * k, 151, 20 * k, 4), "cf7a58", 1)
+        co = Copas()
+        for _ in range(46):
+            an_ = -pi * g.random()
+            r = 15 * k * g.random() ** .6
+            co.hoja(x + cos(an_) * r, 151 + sin(an_) * r * 1.15, 3.2, 1.7, rampa(("26443c", "4a7a4a", "8fb45c"), np.array([g.random()]))[0], (cos(an_), sin(an_), .5), an_)
+        co.pon(f)
+    # Cortinas recogidas.
+    for s in (-1, 1):
+        x = 320 + s * 76
+        m = Trazo().curva([(x - 20, 8, 1), (x + 20, 8, 1), (x + 20 - (s > 0) * 6, 70), (x + 12 + (s < 0) * 4, 118), (x + 18, 176, 1), (x - 18, 176, 1), (x - 12 - (s > 0) * 4, 118), (x - 20 + (s < 0) * 6, 70)]).m
+        f.sombra(m, 4 * -s, 5, 4, .55)
+        tela(f, m, "a02e5c", 9, 5 + s)
+        f.rincon(caja(x - 18, 112, 36, 8), 3, .6, m)
+        f.pon(elipse(x, 117, 15, 4), "e0b050", 2, pulido=.6)
+        for i in range(-3, 4):
+            f.pon(caja(x + i * 4, 120, 2, 8), "e0b050", 1, pulido=.4)
+    bar = caja(218, 4, 204, 5)
+    f.sombra(bar, 0, 4, 2, .5)
+    metal(f, bar, "c89448", 2)
+    for x in (217, 423):
+        metal(f, elipse(x, 6, 6, 6), "c89448", 3)
+    # Estanterías llenas.
+    for x0, s in ((14, 1), (448, 2)):
+        an = 178
+        cue = caja(x0, 14, an, 206)
+        f.sombra(cue, 4 if x0 < 300 else -4, 6, 6, .6)
+        madera(f, cue, "4a2a2c", "8a543e", s, de_pie=True, rel=4)
+        cor = caja(x0 - 5, 8, an + 10, 10)
+        f.sombra(cor, 0, 4, 2, .6)
+        madera(f, cor, "60382f", "ae724c", s + 2, rel=3)
+        for i in range(3):
+            y = 84 + i * 62
+            hue = caja(x0 + 9, y - 52, an - 18, 52)
+            madera(f, hue, "2c1a2a", "4e3038", s + i, True, 0)
+            f.rincon(caja(x0 + 4, y - 58, an - 8, 15), 7, .95, hue)
+            f.rincon((caja(x0 + 2, y - 52, 12, 52) | caja(x0 + an - 14, y - 52, 12, 52)), 5, .7, hue)
+            x = x0 + 15
+            while x < x0 + an - 20:
+                w = g.random()
+                col = COLORES[int(g.integers(7))]
+                if w < .36:
+                    for _ in range(int(g.integers(2, 6))):
+                        a_, h_ = int(g.integers(5, 9)), int(g.integers(24, 38))
+                        if x + a_ > x0 + an - 12:
+                            break
+                        cc = COLORES[int(g.integers(7))]
+                        f.sombra(caja(x, y - h_, a_, h_), 2, 2, 2, .5, hue)
+                        libro(f, x, y, a_, h_, rgb(cc) * .72, int(x))
+                        x += a_
+                    x += 5
+                else:
+                    k = .95 + .45 * g.random()
+                    tp = int(g.integers(3))
+                    f.sombra(elipse(x + 8 * k, y - 9 * k, 8 * k, 10 * k), 3, 2, 3, .6, hue)
+                    frasco(f, x + 8 * k, y, k, col, tp, .4 + .5 * g.random(), .28)
+                    f.halo(x + 8 * k, y - 7 * k, 15, col, .10)
+                    x += 17 * k + 2
+            bal = caja(x0 + 5, y, an - 10, 7)
+            f.sombra(bal, 0, 5, 3, .7)
+            madera(f, bal, "60382f", "b0744e", s + i + 5, rel=2)
+    # Manojos colgando de la viga.
+    for x, s, cc in ((212, 1, ("3c4a34", "6a7a40", "a8a858")), (428, 2, ("4a3a5c", "8a62a4", "c4a0d4"))):
+        co = Copas()
+        f.pon(caja(x, 0, 1, 20), "c8a878")
+        for _ in range(60):
+            v = g.random()
+            co.hoja(x + g.normal() * (2 + 6 * v), 18 + 34 * v, 1.6, 4.4, rampa(cc, np.array([g.random()]))[0], (g.normal() * .6, -.1, .8), g.normal() * .25)
+        co.pon(f)
+        f.pon(caja(x - 3, 17, 7, 4), "c8a878", 1)
+    vig = caja(0, 0, W, 5)
+    f.sombra(vig, 0, 6, 4, .7)
+    madera(f, vig, "3c2428", "6e4438", 12, rel=3)
+    # Apliques con vela.
+    for x in (236 - 23, 404 + 23):
+        f.pon(elipse(x, 100, 7, 10), "b07c3c", 3, pulido=.8)
+        m = Trazo().linea([(x, 104), (x, 114), (x, 110)], 3).m
+        metal(f, m | caja(x - 8, 99, 16, 3), "c89448", 1)
+        vela(f, x, 99, .95, 15, 1, 105)
+    # Mostrador.
+    zoc = caja(0, 212, W, 30)
+    f.rincon(caja(0, 222, W, 20), 9, .85)
+    fre = caja(0, 262, W, 98)
+    madera(f, fre, "4c2b2c", "84503c", 21, rel=0)
+    f.rincon(caja(0, 256, W, 18), 8, .95, fre)
+    for i in range(6):
+        x = 12 + i * 106
+        q = caja(x, 282, 88, 70)
+        f.pon(caja(x - 4, 278, 96, 78), "6c4034", 2)
+        madera(f, q, "3e242a", "74463a", 30 + i, True, 3, bulto=-1)
+        madera(f, caja(x + 9, 291, 70, 52), "50302e", "8e5842", 40 + i, True, 4)
+    tap = poli((0, 228), (W, 228), (W, 258), (0, 258))
+    madera(f, tap, "75442f", "c08352", 24, rel=0, n=(0, -.85, .55), pulido=.5)
+    madera(f, caja(0, 258, W, 8), "60362c", "a86c48", 25, rel=3)
+    f.pon(caja(0, 257, W, 1), "e0a670")
+    f.propia += rgb("3a4a90") * (borroso(caja(vx + 4, 232, van - 8, 20).astype(np.float32), 9) * tap * .2)[..., None]
+    # Lo que hay encima: dos frascos que brillan, libro abierto, balanza y vela.
+    def puesto(m, k=.6):
+        f.sombra(m, 0, 2, 2, k, tap)
+    for x, col, tp, k in ((304, "46d0d8", 0, 1.65), (344, "f0609c", 1, 1.55)):
+        f.sombra(elipse(x, 249, 15, 4), 0, 1, 2, .7, tap)
+        frasco(f, x, 249, k, col, tp, .8, .4)
+        f.halo(x, 238, 46, col, .34)
+        f.foco(x, 236, 16, 34, col, .7)
+        re = elipse(x, 254, 9, 3) & tap
+        f.propia[re] += rgb(col) * .22
+    li = elipse(238, 250, 32, 5)
+    f.sombra(li, 0, 2, 2, .7, tap)
+    f.pon(poli((206, 250), (238, 253), (270, 250), (266, 237), (238, 240), (210, 237)), "7a3050", 1)
+    for s in (-1, 1):
+        q = Trazo().curva([(238, 251, 1), (238 + s * 16, 246), (238 + s * 29, 248, 1), (238 + s * 25, 235, 1), (238 + s * 13, 234), (238, 239, 1)]).m
+        f.pon(q, "f0dcb4", 0, n=(s * .25, -.75, .6))
+        for i in range(4):
+            f.col[240 + i * 2, 238 + (6 if s > 0 else -20) + i:238 + (20 if s > 0 else -6) - i] *= .62
+    m = Trazo().linea([(400, 252), (400, 214)], 3).linea([(380, 219), (400, 214), (420, 217)], 2).m | elipse(400, 252, 11, 3)
+    f.sombra(elipse(400, 252, 14, 4), 0, 1, 2, .6, tap)
+    metal(f, m, "d0a050", 1)
+    for x, y in ((380, 236), (420, 234)):
+        f.pon(Trazo().linea([(x, y - 17), (x - 8, y)], 1).linea([(x, y - 17), (x + 8, y)], 1).m, "d8b468")
+        metal(f, elipse(x, y + 1, 10, 3.4) & (Y > y - 1), "d0a050", 1)
+    f.sombra(elipse(456, 252, 10, 3), 0, 1, 2, .6, tap)
+    metal(f, elipse(456, 251, 12, 3.4), "b88844", 1)
+    vela(f, 456, 250, 1.25, 17, 1.1, 120)
+    # Luna entrando por la ventana.
+    for a, k in ((0, .10), (62, .08)):
+        rayos(f, poli((vx + 4 + a, vy), (vx + 56 + a, vy), (vx + 6 + a * .8, 258), (vx - 70 + a * .8, 258)), "7088e0", k, 5)
+    f.foco(330, 70, 60, 120, "6c84e0", .55)
+    for _ in range(44):
+        x, y = int(g.integers(190, 440)), int(g.integers(40, 226))
+        f.suma[y, x] += rgb("c8c0ff") * .16
+    return f.revela("4c4072", vin=.5, abajo="301c20")
+
+# --- Nilo: los tejados, de noche ---------------------------------------------------
+def tejado():
+    lu = (322, 74)
+    f = Escena("3a4484")
+    c = cielo(f, ("0f1236", "1b2154", "2c3572", "465092", "6a6aa8"), 232, lu, "7f92e0", 230, .5)
+    estrellas(f, 190, 190, 3)
+    nubes(f, 92, 46, ("20265a", "3a437e", "6a76b4", "b4bce4", "eef0ff"), lu, 6, .16, 170, 26, .9, 190)
+    nubes(f, 178, 26, ("232a60", "39427e", "5f69a8", "8f98cc"), lu, 12, .1, 240, 16, .85, 226)
+    d = np.sqrt((X - lu[0]) ** 2 + (Y - lu[1]) ** 2)
+    me = d < 37
+    cr = ruido(17, 15, 8, 4)
+    f.propia[me] = (rampa(("b8b4cc", "e6dfd6", "fff8e2"), .72 - .3 * (cr > .25) + .2 * cr + (lu[0] - X + lu[1] - Y) / 130) * .84)[me]
+    f.halo(*lu, 118, "8a9cec", .2)
+    f.niebla = borroso(c, 14)
+    montes(f, [(90, 190, 60), (560, 220, 74), (330, 200, 40)], 236, ("2c3470", "3a4484"), ("2c3470", "3a4484"), 5, .5, 0, 1)
+    loma(f, 226, 24, ("20285a", "303a72"), 4, .3)
+    g = np.random.default_rng(6)
+    M = ("6a6490", "78648c", "606a90")
+    T = ("3c3a80", "4f3478", "2d5272", "5c3a70")
+    for fila, (y0, n, a0, fg) in enumerate(((236, 15, 30, .34), (254, 12, 42, .18), (280, 9, 60, .04))):
+        x = -14 - fila * 9
+        i = 0
+        while x < W + 10:
+            an = a0 * (.85 + .4 * g.random())
+            if not (fila == 2 and 268 < x + an * .5 < 372):
+                y = y0 + g.integers(-3, 4)
+                if g.random() < .3 and fila:
+                    arbol(f, x + an + 4, y + 2, .5 + fila * .16, ("16283c", "254458", "3a6068", "5c8078"), ("2c2440", "4a3c58"), int(x) % 50, fg)
+                casa(f, x, y, an, an * .62, M[int(g.integers(3))], T[int(g.integers(4))], "ffc65c", int(x * 3) % 97, fg, .95 if g.random() < .7 else 0, puerta=False)
+                if g.random() < .6:
+                    f.halo(x + an * .28, y - an * .36, an * .6, "ffa850", .22)
+                if g.random() < .4:
+                    humo(f, x + an * .78, y - an * 1.25, 46, 8, "7c84bc", i, .5)
+            x += an + 3 + g.integers(0, 9)
+            i += 1
+    f.velo(.34 * np.exp(-((Y - 244) / 13) ** 2) * (.6 + .6 * ruido(120, 12, 31, 3)))
+    # El tejado propio: hiladas de tejas redondas, brillando con la luna.
+    cum = Y > 274
+    f.rincon(caja(0, 262, W, 16), 6, .8)
+    f.pon(cum, "2a1c4c", n=(0, -.6, .8))
+    t, nn = Trazo(), Trazo()
+    for i in reversed(range(-1, 10)):      # de abajo arriba: cada hilada pisa a la siguiente
+        al = 9 + i * 2.1
+        y = 270 + i * 8 + i * abs(i) * .72
+        an = 17 + i * 2.6
+        for j in range(-1, int(W / an) + 2):
+            x = j * an + (i % 2) * an / 2 + (320 % an)
+            v = .8 + .4 * g.random()
+            c0 = rgb(("7a4cb8", "6c42a8", "8856c0", "5f3c98")[int(g.integers(4))]) * v
+            t.elipse(x, y + al * .2, an * .53, al * 1.18, rgb("20143c"))
+            nn.elipse(x, y + al * .2, an * .53, al * 1.18, (.5, .5, 1))
+            for q in range(6):
+                u = (q - 2.5) / 3
+                t.elipse(x + u * an * .34, y - al * .05, an * .13, al * (1.05 - .5 * u * u), c0 * (1 - .05 * q))
+                nn.elipse(x + u * an * .34, y - al * .05, an * .13, al * (1.05 - .5 * u * u), (.5 + u * .42, .22, .8))
+    cc, m = t.leer()
+    f.pon(m & (Y > 272), cc * (1 + .14 * ruido(8, 8, 5, 3))[..., None], n=nn.leer()[0] * 2 - 1, pulido=.45)
+    musgo = m & (Y > 280) & (ruido(50, 26, 44, 4) > .52)
+    f.col[musgo] = f.col[musgo] * .4 + rgb("3f6a58") * .6
+    cab = caja(0, 268, W, 9)
+    f.sombra(cab, 0, 5, 3, .6)
+    f.pon(cab, rgb("8a5cc4") * (.9 + .2 * ruido(20, 5, 2, 3))[..., None], 4, pulido=.5)
+    for x in range(6, W, 27):
+        f.pon(caja(x, 267, 3, 11), "5f3c98", 1)
+        f.sombra(caja(x, 268, 3, 9), 2, 1, 1, .4, cab)
+    # Farolillo, manta y tazón: aquí se viene a mirar.
+    f.sombra(elipse(320, 270, 17, 4), 0, 2, 2, .6)
+    m = caja(306, 222, 28, 46)
+    metal(f, caja(303, 264, 34, 6) | poli((302, 226), (338, 226), (328, 214), (312, 214)) | caja(316, 207, 8, 8), "8a6a58", 2)
+    f.pon(caja(308, 226, 24, 38), rampa(("ff9a3c", "ffd070", "fff0b8", "ffc458"), (Y - 226) / 38), luz=1.)
+    metal(f, Trazo().linea([(320, 207), (311, 200), (320, 194), (329, 200), (320, 207)], 2).m, "b88a64", 1)
+    metal(f, caja(305, 226, 3, 38) | caja(332, 226, 3, 38) | caja(319, 226, 2, 38) | caja(305, 243, 30, 2), "6a4c50", 1)
+    llama(f, 320, 259, 1.1)
+    f.foco(320, 244, 34, 92, "ffa450", 1.6)
+    f.halo(320, 244, 92, "ff9a48", .34)
+    f.halo(320, 244, 34, "ffd080", .4)
+    # Chimenea grande a un lado y banderines al otro.
+    sillares(f, 566, 176, 54, 104, "5a4c74", "8a7a9c", 4, 18, 10, "342a50")
+    cb = caja(560, 166, 66, 12)
+    f.sombra(cb, 0, 5, 3, .6)
+    piedra(f, cb, "6a5a84", "9a8aac", 3)
+    for x in (576, 600):
+        f.pon(caja(x - 7, 148, 14, 19), "9c5a5c", 4)
+        f.pon(caja(x - 9, 146, 18, 5), "b87068", 2)
+        humo(f, x, 147, 120, 19, "9aa2d4", x, .42)
+    hilo = [(0, 196), (70, 222), (150, 236), (232, 226), (304, 212)]
+    f.pon(Trazo().linea(hilo, 1).m, "c8b890")
+    for i in range(13):
+        x = 14 + i * 22
+        y = np.interp(x, [p[0] for p in hilo], [p[1] for p in hilo]) + 2
+        q = poli((x - 6, y), (x + 6, y), (x, y + 13))
+        f.pon(q, ("c84a6a", "d8a040", "4a9a9c", "8a5cc4")[i % 4], 1, n=(sin(i), -.2, .8))
+    f.halo(322, 300, 420, "4a5cc0", .10, 130)
+    return f.revela("3c437e", "8494d8", (0, -.75, .5), vin=.45)
+
+
+def _pinar(f, lista, claro, fog0=0.):
+    for i, (x, y, k) in enumerate(lista):
+        fg = max(0, fog0 + (1.2 - k) * .3)
+        f.sombra(elipse(x + 12 * k, y + 1, 27 * k, 5 * k), 0, 0, 2, .45)
+        pino(f, x, y, k, ("1f4048", "35686a", "5f948a"), ("4a3440", "7a5a5c"), claro, i + 3, fg)
+
+
+# --- Los ogros: las primeras huellas en la nieve -----------------------------------
+def nieve():
+    sol = (120, 40)
+    f = Escena("c4dcf0")
+    c = cielo(f, ("4f86c4", "78aade", "a8cdee", "d4e8f6", "f6f0e4"), 220, sol, "fff6dc", 260, .3)
+    N = ("93aed2", "bcd2ea", "e8f0f8", "ffffff")
+    for x, y, k, s in ((150, 66, 1.05, 2), (520, 52, 1.35, 5), (404, 92, .62, 7), (30, 104, .7, 9)):
+        cumulo(f, x, y, k, N, (-.5, -.8), s, .1)
+    f.niebla = borroso(c, 16)
+    R, V = ("56709c", "7f9ac0"), ("d4e4f4", "ffffff")
+    montes(f, [(330, 190, 88), (180, 160, 76), (480, 170, 82)], 226, R, V, 2, .36, .62)
+    montes(f, [(56, 200, 128), (590, 210, 142)], 236, R, V, 7, .12, .6)
+    loma(f, 226, 22, ("7c9c94", "a4bca4"), 5, .3)
+    loma(f, 240, 18, ("5f8a72", "94b07c"), 9, .1)
+    for i, (x, y) in enumerate(((214, 232), (238, 235), (262, 231), (394, 232), (420, 235), (444, 231), (190, 236), (470, 236))):
+        arbol(f, x + 15, y + 1, .2, ("2f5a4c", "4c7c5c", "7ca06c", "b0c48c"), ("4a3440", "7a5a5c"), i, .15)
+        casa(f, x, y, 15, 9, "ecdcc4", ("9a6a94", "6a8a9c")[i % 2], "ffe0a0", i, .12, .6, nieve="f4f8ff")
+    f.sombra(elipse(340, 238, 34, 5), 0, 0, 3, .4)
+    casa(f, 302, 237, 48, 27, "f6e2c0", "8a5cc4", "ffdc8c", 5, 0, .9, nieve="f8fbff")
+    humo(f, 337, 176, 70, 11, "e4ecf6", 4, .6)
+    m = nevada(f, 262, 16, ("b4cce6", "fbfdff"), 4, 0, 260, 120)
+    _pinar(f, ((92, 262, .78), (140, 256, .5), (556, 258, .7), (516, 254, .46), (28, 284, 1.25), (614, 288, 1.35)), "f8fbff")
+    for x, y, k in ((262, 268, .36), (322, 276, .5), (270, 292, .68), (344, 306, .85), (262, 326, 1.05), (356, 344, 1.2)):
+        huella(f, x, y, k, "7f9cc8", "ffffff", m)
+    for x, y, k in ((392, 284, .2), (398, 293, .22), (392, 303, .25), (402, 313, .27), (396, 325, .3), (408, 337, .33)):   # alguien pequeño detrás
+        huella(f, x, y, k, "7f9cc8", "ffffff", m)
+    # El bulto: nieve con cuernos.
+    b = Trazo().curva([(432, 300, 1), (446, 272), (480, 254), (520, 262), (544, 284), (552, 300, 1), (492, 306)]).m
+    f.proyecta(b, 300, .9, .5, 4, .5)
+    for s, x in ((-1, 476), (1, 502)):
+        q = Trazo().curva([(x - s * 7, 268, 1), (x + s * 5, 250), (x + s * 4, 232, 1), (x + s * 16, 248), (x + s * 9, 270, 1)]).m
+        f.pon(q, mezcla("a88a6c", "f4e4c4", np.clip((262 - Y) / 24, 0, 1)), 2, pulido=.3)
+    f.pon(b, mezcla("c0d4ec", "ffffff", np.clip(.6 + .4 * ruido(24, 14, 3, 3), 0, 1)), 15, alto=ruido(14, 9, 4, 3) * 1.4)
+    g = np.random.default_rng(8)
+    for _ in range(150):
+        x, y = int(g.integers(W - 2)), int(g.integers(H - 2))
+        r = 1 + (g.random() < .25)
+        f.suma[y:y + r, x:x + r] += .22
+    f.halo(*sol, 330, "fff0d0", .12)
+    return f.revela("7a92c8", "dccaac", (-.6, -.55, .5), vin=.16, abajo="2a3c5c")
+
+
+def _tipi(f, x, y, k, s, fg, dentro=.5):
+    an, al = 62 * k, 96 * k
+    fx = 322
+    for a in (-1, 1, .25):   # palos
+        madera(f, Trazo().linea([(x + a * an * .5, y - al * .4), (x - a * 13 * k, y - al * 1.26)], max(1.4, 3.6 * k)).m, "4a3038", "96685a", s, True, 1, fog=fg)
+    m = Trazo().curva([(x - an, y, 1), (x - 5 * k, y - al, 1), (x + 5 * k, y - al, 1), (x + an, y, 1), (x + an * .4, y + 6 * k), (x - an * .4, y + 6 * k)]).m
+    f.sombra(elipse(x + (14 if x > fx else -14), y + 4 * k, an * 1.15, 8 * k), 0, 0, 4, .55)
+    u = (X - x) / np.clip((Y - (y - al)) / al * an, 3, None)
+    pl = np.sin(u * 9) * .35
+    v = ruido(20 * k + 4, 30 * k + 4, s, 4)
+    c = mezcla("7a5448", "c49a74", np.clip(.5 + .5 * v, 0, 1))
+    f.pon(m, c, 2, n=np.stack([u * 1.1 + pl, np.full_like(X, -.2), np.full_like(X, .75)], 2), alto=v * 1.5, fog=fg)
+    for b in (.42, .78):   # cenefa
+        q = m & (np.abs(Y - (y - al + al * b) - 3 * np.abs(u)) < 2.3 * k)
+        f.col[q] = rgb(("b8485c", "d8a04c")[b > .5]) * .9
+    g = np.random.default_rng(s)
+    for a, b, col in ((-.55, .62, "a83f68"), (.5, .5, "c8913c"), (.3, .78, "4a8a84"), (-.3, .36, "c8913c")):
+        px, py = x + a * an * b, y - al + al * b
+        r = (7 + 3 * g.random()) * k
+        q = poli((px - r, py - r * .9), (px + r, py - r), (px + r * .9, py + r), (px - r * .9, py + r * .9)) & m
+        f.sombra(q, 1, 1, 1, .4, m)
+        f.pon(q, rgb(col) * (1 + .15 * ruido(3, 3, s, 1))[..., None], 1, n=(a, -.2, .8), fog=fg)
+        for d in np.arange(-r, r, max(3, 4 * k)):
+            f.pon(caja(px + d, py - r - 1, 1, 3) | caja(px + d, py + r - 2, 1, 3), "f0dcb8", fog=fg)
+    pu = Trazo().curva([(x - 15 * k, y + 5 * k, 1), (x - 2 * k, y - 48 * k, 1), (x + 3 * k, y - 48 * k, 1), (x + 17 * k, y + 5 * k, 1)]).m
+    f.pon(pu, rampa(("1c1430", "3a2038", "8a4838"), (Y - (y - 48 * k)) / (60 * k)), luz=dentro, fog=fg * .6)
+    so = Trazo().curva([(x + 3 * k, y - 50 * k, 1), (x + 19 * k, y + 5 * k, 1), (x + 31 * k, y + 1, 1), (x + 20 * k, y - 22 * k)]).m
+    f.pon(so, "a87c5e", 2, n=(.6, -.2, .7), fog=fg)
+
+
+# --- Los ogros: el campamento, con el caldero en medio -----------------------------
+def campamento():
+    f = Escena("4a5290")
+    c = cielo(f, ("10143a", "1e2556", "36407e", "5c5a96", "9a7098"), 226, (322, 214), "ff9a6c", 260, .2)
+    estrellas(f, 220, 190, 4)
+    nubes(f, 70, 34, ("1c2252", "2f3870", "4c5794", "6e79b4"), (322, 230), 8, .2, 230, 22, .7, 170)
+    f.niebla = borroso(c, 12)
+    R, V = ("343c70", "4c5890"), ("7c8ac4", "b4c0ec")
+    montes(f, [(322, 190, 92)], 226, R, V, 3, .36, .6)
+    montes(f, [(104, 210, 148), (546, 220, 164)], 238, R, V, 6, .14, .58)
+    loma(f, 234, 16, ("4a5692", "6a78b4"), 7, .22)
+    nevada(f, 244, 12, ("6c7cba", "b0bce8"), 3, .08, 240)
+    _pinar(f, ((24, 250, .82), (160, 242, .44), (186, 244, .36), (466, 243, .42), (616, 250, .86), (494, 244, .34)), "b8c6ee", .1)
+    _tipi(f, 232, 252, .56, 3, .1)
+    _tipi(f, 414, 252, .58, 4, .1)
+    m = nevada(f, 264, 7, ("6878b8", "b4c0ea"), 5, 0, 260, 50)
+    _tipi(f, 118, 284, 1.02, 5, 0, .7)
+    _tipi(f, 532, 286, 1.08, 6, 0, .7)
+    m2 = nevada(f, 296, 5, ("6070b0", "aebbe8"), 11, 0, 200, 60) | m
+    # Nieve pisada y derretida alrededor del fuego.
+    r = np.sqrt(((X - 322) / 132) ** 2 + ((Y - 310) / 27) ** 2) + ruido(24, 8, 6, 4) * .16
+    f.pon((r < 1) & m2, mezcla("4a3440", "7c5c58", np.clip(.5 + .5 * ruido(22, 7, 7, 4), 0, 1)), n=(0, -.85, .5), alto=ruido(10, 4, 8, 3) * 1.2)
+    for x, y, k in ((206, 334, .55), (246, 346, .6), (440, 338, .6), (408, 350, .55), (468, 318, .4)):
+        huella(f, x, y, k, "5866a4", "c0caf0", m2 & (r > 1))
+    # Troncos para sentarse.
+    for x, y, an, s in ((208, 300, 62, 1), (436, 302, 66, -1)):
+        q = caja(x - an / 2, y - 9, an, 17)
+        f.sombra(q, -6 * s, 8, 4, .7)
+        madera(f, q, "3c2830", "805848", int(x), rel=6)
+        f.pon(caja(x - an / 2 + 3, y - 11, an - 8, 4) & (ruido(9, 4, 5, 2) > -.5), "c4d0f4", 2)
+        ex = x + s * an / 2
+        f.pon(elipse(ex, y, 5, 8.6), "c89870", 1)
+        for rr in (.7, .4):
+            f.col[elipse(ex, y, 5 * rr, 8.6 * rr) & ~elipse(ex, y, 5 * rr - 1, 8.6 * rr - 1)] *= .7
+    # Piedras, leña y fuego.
+    f.pon(elipse(322, 312, 62, 10), "241824")
+    for i in range(6):
+        a = i * 1.1
+        madera(f, Trazo().linea([(322 + 46 * cos(a), 312 + 6 * sin(a)), (322 - 30 * cos(a), 300)], 7).m, "2c1a20", "6a4038", i, rel=2)
+    hoguera(f, 322, 314, 104, 40, 5, 8)
+    for i in range(13):
+        a = pi * i / 12
+        piedra(f, elipse(322 + 62 * cos(a), 311 + 11 * sin(a), 9, 6.5), "3a3450", "74688a", i, 4)
+    # El caldero.
+    cu = Trazo().curva([(262, 232, 1), (254, 262), (274, 296), (322, 306), (370, 296), (390, 262), (382, 232, 1)]).m
+    for s in (-1, 1):
+        metal(f, Trazo().linea([(322 + s * 42, 292), (322 + s * 50, 312)], 8).m, "40384e", 3)
+    metal(f, cu, "4c4660", 17, alto=ruido(5, 5, 9, 2) * .5)
+    for s in (-1, 1):
+        metal(f, Trazo().linea([(322 + s * 64, 244), (322 + s * 76, 252), (322 + s * 66, 264)], 4).m, "8a7890", 1)
+    bo = elipse(322, 232, 66, 13)
+    f.sombra(bo, 0, 6, 3, .6, cu)
+    metal(f, bo, "686080", 3)
+    so = elipse(322, 231, 58, 9.6)
+    f.pon(so, mezcla("b85c2c", "f0a04c", np.clip(.5 + .5 * ruido(16, 5, 4, 3), 0, 1)), 2, pulido=.5, luz=.2)
+    f.rincon(so & ~mueve(so, 0, 4), 2, .8, so)
+    for x, y, rr, col in ((296, 231, 6, "f0e4d0"), (312, 235, 5, "e87850"), (340, 229, 6, "8cb85c"), (354, 234, 5, "f0e4d0"), (326, 228, 4, "e87850"), (282, 234, 4, "8cb85c")):
+        f.pon(elipse(x, y, rr, rr * .5), col, 1.4, pulido=.6, luz=.15)
+    cz = Trazo().linea([(350, 231), (392, 176)], 6).m
+    f.sombra(cz & so, -3, 2, 1, .4, so)
+    madera(f, cz, "5c3a38", "b0805c", 3, True, 2)
+    humo(f, 318, 226, 170, 34, "b8a4b8", 3, .5)
+    brasas(f, 322, 300, 46, 120, 190, 3)
+    f.foco(322, 296, 70, 150, "ff8c3c", 2.1)
+    f.foco(322, 200, 90, 190, "ff9a58", .35)
+    f.halo(322, 300, 190, "ff7c34", .34, 110)
+    f.halo(322, 300, 80, "ffb45c", .2, 44)
+    return f.revela("4a5498", "8c9ce0", (-.3, -.7, .6), vin=.5)
+
+# --- Los ogros: la ciénaga del tambor ----------------------------------------------
+def cienaga():
+    f = Escena("a4c0a8")
+    lz = (330, 128)
+    c = cielo(f, ("3c5f68", "5c8480", "86a894", "b4ccaa", "dce6bc"), 216, lz, "f4f8cc", 260, .34)
+    f.niebla = borroso(c, 20) * .9
+    g = np.random.default_rng(5)
+    def pelado(x, y, k, fg, s):
+        t = Trazo()
+        h = np.random.default_rng(s)
+        pts = [(x + h.normal() * 5 * k * i / 4, y - i * 44 * k) for i in range(6)]
+        for i in range(5):
+            t.linea(pts[i:i + 2], (17 - i * 3) * k)
+        for d in (-1, 1, -.5):
+            t.linea([(x, y - 14 * k), (x + d * 24 * k, y + 3 * k)], 7 * k)
+        col = Trazo()
+        for i in range(9):
+            z = 1 + i * .42
+            px, py = np.interp(z, range(6), [p[0] for p in pts]), y - z * 44 * k
+            d = -1 if i % 2 else 1
+            la = (62 - i * 4) * k * (.7 + .5 * h.random())
+            q = [(px, py), (px + d * la * .5, py - 13 * k), (px + d * la, py - (8 + 12 * h.random()) * k)]
+            t.linea(q, max(1, (5.5 - i * .4) * k))
+            for w in (.55, .8, 1.):
+                hx, hy = px + d * la * w, py - 11 * k
+                for _ in range(3):
+                    hx2 = hx + h.normal() * 4 * k
+                    col.linea([(hx2, hy), (hx2 + h.normal(), hy + (14 + 24 * h.random()) * k)], max(1, 1.5 * k))
+        madera(f, t.m, "2c3436", "66685c", s, True, 3 * k + 1, fog=fg)
+        f.pon(t.m & (ruido(9, 14, s + 2, 3) > .3) & (X < x + 2), "5c7c48", 1, fog=fg)
+        f.pon(col.m, mezcla("3c5a44", "7c9860", np.clip(.5 + .5 * ruido(5, 20, s, 2), 0, 1)), 1, fog=fg)
+    for i, x in enumerate((20, 82, 138, 196, 262, 398, 452, 506, 570, 630)):
+        pelado(x, 214, .52 + .16 * g.random(), .8, i + 30)
+    loma(f, 214, 10, ("5c7c68", "8ca480"), 3, .66, 90)
+    for i, x in enumerate((48, 236, 440, 600)):
+        pelado(x + 6, 222, .86, .55, i + 50)
+    f.velo(.5 * np.exp(-((Y - 206) / 20) ** 2) * (.75 + .5 * ruido(140, 16, 6, 3)))
+    ag = agua(f, 218, "5c8474", .55, 4)
+    f.velo(.55 * np.exp(-((Y - 222) / 11) ** 2) * ag)
+    pelado(102, 262, 1.24, .22, 71)
+    pelado(548, 268, 1.34, .18, 74)
+    for x, y in ((102, 264), (548, 270)):   # su reflejo y sus ondas
+        f.sombra(Trazo().curva([(x - 15, y), (x + 15, y), (x + 9, H), (x - 7, H)]).m, 0, 0, 3, .5)
+        for r in (30, 42):
+            q = elipse(x, y, r, r * .15) & ~elipse(x, y + 1, r - 1, r * .15 - 1)
+            f.propia[q & ag] += .12
+    # El tambor, hundido y torcido.
+    cu = Trazo().curva([(202, 206, 1), (210, 286), (256, 318), (330, 326), (402, 312), (438, 272), (452, 188, 1)]).m
+    f.sombra(elipse(330, 322, 158, 20), 0, 0, 8, .75, ag.astype(np.float32))
+    u = (X - 327) / 125
+    dv = np.floor((u + .03 * np.sin(Y * .05)) * 7)
+    v = ruido(8, 70, 9, 4)
+    tab = np.random.default_rng(4).random(40)[(dv.astype(int) + 20) % 40]
+    hue = np.abs(u * 7 - np.round(u * 7)) < .05
+    f.pon(cu, mezcla("6a3c34", "b87c58", np.clip(.3 + .45 * tab + .25 * v, 0, 1)) * np.where(hue, .5, 1)[..., None], 3,
+          n=np.stack([u * 1.15, np.full_like(X, .05), np.sqrt(np.clip(1.15 - u * u, .08, 1))], 2), alto=v, pulido=.2)
+    hum = cu & (Y > 292 + 6 * ruido(24, 1, 6, 3))
+    f.col[hum] = f.col[hum] * .45 + rgb("3c5c40") * .35
+    aro = Trazo().linea([(208, 268), (256, 300), (330, 308), (400, 296), (442, 258)], 7).m & cu
+    f.sombra(aro, 0, 4, 2, .5, cu)
+    metal(f, aro, "b08a50", 2)
+    yb = lambda x: 232 + 27 * sin((x - 200) / 250 * pi) - (x - 200) * .09
+    ba = 300
+    for i in range(10):
+        x = 218 + i * 23
+        cr = Trazo().linea([(x, yb(x)), (x + 11, yb(x) + 50), (x + 23, yb(x + 23))], 3).m & cu
+        f.sombra(cr, 2, 3, 1, .5, cu)
+        f.pon(cr, "e8d4a8", 1)
+    rb = Trazo().linea([(203, 212), (222, 238), (272, 256), (336, 257), (396, 241), (436, 213), (452, 188)], 15).m
+    f.sombra(rb, 0, 7, 4, .65, cu)
+    tela(f, rb, "c04858", 30, 3, .3)
+    for i in range(12):
+        x = 212 + i * 21
+        metal(f, elipse(x, np.interp(x, (203, 222, 272, 336, 396, 436, 452), (212, 238, 256, 257, 241, 213, 188)), 3, 3), "e0b45c", 2)
+    pa = Trazo().curva([(203, 206), (240, 180), (316, 166), (396, 164), (446, 178), (440, 208), (392, 232), (330, 246), (262, 246), (216, 230)]).m
+    d = np.sqrt(((X - 325) / 122) ** 2 + ((Y - 206) / 40) ** 2)
+    f.pon(pa, rampa(("fbf0cc", "ecd8ac", "c8a878", "9a7a58"), .1 + d * .62 + ruido(30, 14, 7, 5) * .26), 4, n=(-.08, -.75, .62))
+    an = pa & (np.abs(d - .62) < .016)
+    f.col[an] = f.col[an] * .5 + rgb("a84a5c") * .5
+    ro = Trazo().poli([(362, 207), (372, 198), (380, 192), (386, 200), (398, 203), (390, 212), (386, 221), (377, 216), (366, 221), (369, 212)]).m
+    f.pon(mueve(ro, -1, -1) | mueve(ro, 1, 1), "fff6dc", 1)
+    f.pon(ro, "1c1830")
+    for a in ((362, 207, 350, 211), (398, 203, 410, 200), (386, 221, 390, 230), (380, 192, 379, 184)):
+        f.pon(Trazo().linea([a[:2], a[2:]], 1).m, "8a6a50")
+    for x, y, k in ((302, 184, .6), (350, 181, .66), (268, 202, .8), (414, 194, .8), (238, 222, .72), (322, 222, 1.55)):
+        f.sombra(elipse(x, y, 17 * k, 4 * k), 1, 2, 2, .5, pa)
+        rana(f, x, y, k)
+    # Nenúfares.
+    for x, y, r, rn in ((166, 322, 36, .95), (494, 330, 42, 1.05), (222, 346, 24, 0), (430, 348, 27, 0), (136, 290, 16, 0), (520, 296, 18, 0), (270, 342, 12, 0)):
+        q = elipse(x, y, r, r * .24) & ~poli((x, y), (x + r * 1.1, y + r * .1), (x + r * .9, y + r * .32))
+        f.sombra(elipse(x, y + 3, r, r * .24), 0, 1, 2, .6)
+        f.pon(elipse(x, y + 1.5, r, r * .24), "2f5c3c")
+        ve = np.abs(np.sin(np.arctan2((Y - y) * 4, X - x) * 6)) < .16
+        f.pon(q, mezcla("4f8a4c", "98bc64", np.clip(.5 + .5 * ruido(14, 5, int(x), 3) + .25 * ve, 0, 1)), 1, n=(0, -.9, .5), pulido=.4)
+        if rn:
+            rana(f, x, y - 1, rn)
+        elif r > 20:
+            for a in (-1, 1, -.5, .5, 0):
+                f.pon(elipse(x - 6 + a * 6, y - 5 - 3 * (1 - abs(a)), 3, 5.4, a * .7), ("f0a8c4", "ffd8e4")[abs(a) < .8], 1, n=(a, -.5, .7))
+    for i, (x, y, h, k) in enumerate(((20, 356, 138, 1.5), (52, 362, 104, 1.3), (82, 360, 78, 1.1), (560, 362, 84, 1.1), (590, 360, 112, 1.3), (622, 356, 146, 1.5))):
+        junco(f, x, y, h, k, i + 3)
+    # Luciérnagas.
+    for i, (x, y) in enumerate(((120, 150), (184, 236), (500, 140), (512, 226), (420, 110), (250, 126), (372, 138), (296, 96), (456, 250), (150, 204))):
+        f.suma[y:y + 2, x:x + 2] += rgb("fbffd0")
+        f.halo(x + 1, y + 1, 15, "d8f08c", .6)
+        f.foco(x, y, 16, 20, "d8f08c", .35)
+    for a, k in ((-60, .07), (0, .09), (70, .07)):
+        rayos(f, poli((lz[0] + a * .5 - 8, 0), (lz[0] + a * .5 + 14, 0), (lz[0] + a * 2.4 + 44, 250), (lz[0] + a * 2.4 - 30, 250)), "f0f8c8", k, 9)
+    f.velo(.24 * np.exp(-((Y - 300) / 24) ** 2) * np.clip(.3 + ruido(170, 14, 16, 3), 0, 1))
+    return f.revela("6c9488", "f4f0c0", (0, -.8, .5), vin=.5, abajo="1c3830")
+
+
+# --- Los ogros: la fragua que no se apaga, por dentro ------------------------------
+def fragua():
+    f = Escena("3a2038")
+    g = np.random.default_rng(3)
+    sillares(f, 0, 0, W, 262, "4c3c54", "86708a", 3, 58, 21, "1c1424")
+    f.rincon(caja(0, 0, W, 10), 16, .8)
+    # Suelo de losas.
+    su = Y > 252
+    f.pon(su, "1e1626", n=(0, -.9, .4))
+    for i in range(7):
+        y0, y1 = 253 + i * i * 1.5 + i * 5, 253 + (i + 1) ** 2 * 1.5 + (i + 1) * 5
+        for j in range(-9, 10):
+            a = lambda y, q: 322 + (q + (i % 2) * .5) * (38 + (y - 253) * .62)
+            q = poli((a(y0, j) + 1, y0 + 1), (a(y0, j + 1) - 1, y0 + 1), (a(y1, j + 1) - 1, y1), (a(y1, j) + 1, y1))
+            v = .8 + .4 * g.random()
+            f.col[q] = rgb("6a5668") * v
+    lo = f.col.copy()
+    f.pon(su, lo * (1 + .25 * ruido(24, 8, 6, 4))[..., None], n=(0, -.9, .45), alto=ruido(18, 6, 8, 4) * 1.6, pulido=.25)
+    f.rincon(caja(0, 244, W, 12), 7, .7)
+    # Vigas y cadenas.
+    for y in (0,):
+        v = caja(0, y, W, 15)
+        f.sombra(v, 0, 10, 6, .7)
+        madera(f, v, "2c1c24", "6a4440", 5, rel=5)
+    for x in (222, 424):
+        v = caja(x - 8, 0, 16, 26)
+        f.sombra(v, 0, 5, 3, .6)
+        madera(f, v, "2c1c24", "6a4440", x, True, 4)
+    # El horno: dovelas alrededor de la boca.
+    cx, cy, R = 322, 176, 92
+    d = np.hypot(X - cx, np.minimum(Y - cy, 0))
+    boca = (d < R) & (Y < 250)
+    marco = (d < R + 31) & (Y < 254)
+    f.sombra(marco, 0, 6, 10, .7)
+    f.pon(marco, "17101c")
+    t = Trazo()
+    n = 13
+    for i in range(n):
+        a0, a1 = pi + pi * i / n + .018, pi + pi * (i + 1) / n - .018
+        r1 = R + (31 if i != n // 2 else 40)
+        t.poli([(cx + R * cos(a0), cy + R * sin(a0)), (cx + r1 * cos(a0), cy + r1 * sin(a0)), (cx + r1 * cos(a1), cy + r1 * sin(a1)), (cx + R * cos(a1), cy + R * sin(a1))], rgb("ffffff") * (.72 + .28 * g.random()))
+    for s in (-1, 1):
+        for j in range(3):
+            x = cx - R - 32 if s < 0 else cx + R
+            t.caja(x, cy + 1 + j * 25, 32, 23, rgb("ffffff") * (.72 + .28 * g.random()))
+    cc, m = t.leer()
+    v = ruido(18, 14, 12, 5)
+    f.pon(m, mezcla("5c4a60", "a48c9a", np.clip(.5 + .5 * v, 0, 1)) * cc, 4, alto=v * 2)
+    f.pon(boca, rampa(("3c1420", "7c241c", "d0501c", "ff9a30"), (Y - 90) / 160 + .1 * ruido(30, 20, 5, 3)), luz=.9)
+    bi = boca & ~((np.hypot(X - cx, np.minimum(Y - cy - 5, 0)) < R - 9))
+    f.pon(bi, "6a2c24", 2, luz=.5)
+    hoguera(f, cx, 251, 172, 128, 4, 11)
+    hoguera(f, cx - 46, 252, 74, 74, 9, 5)
+    hoguera(f, cx + 48, 252, 78, 82, 13, 5)
+    for i in range(26):
+        x = cx - 84 + i * 6.8
+        f.pon(elipse(x, 250 - 4 * abs(sin(i * 2.1)), 6, 5), ("401820", "8a2c1c", "e0601c", "5c2020")[i % 4], 2, luz=.7)
+    al = caja(cx - 128, 248, 256, 12)
+    f.sombra(al, 0, 7, 4, .5)
+    piedra(f, al, "54445a", "9a828e", 15, 4)
+    # Campana del horno con su emblema.
+    em = elipse(cx, 46, 17, 17)
+    f.sombra(em, 0, 4, 3, .6)
+    metal(f, em, "b07c44", 4)
+    f.pon(elipse(cx, 46, 12, 12), "5c3830", 2)
+    llama(f, cx, 54, 1.)
+    # Herramientas colgadas.
+    for x0, s in ((24, 1), (470, 2)):
+        b = caja(x0, 62, 148, 7)
+        f.sombra(b, 0, 8, 4, .6)
+        madera(f, b, "4c3030", "9a6850", s, rel=3)
+        for i in range(4):
+            x, la = x0 + 18 + i * 37, 66 + 20 * ((i + s) % 2)
+            t = Trazo()
+            if (i + s) % 2:
+                t.linea([(x - 3, 68), (x + 3, 68 + la * .6), (x - 9, 68 + la * .86), (x - 2, 72 + la)], 3)
+                t.linea([(x + 3, 68), (x - 3, 68 + la * .6), (x + 9, 68 + la * .86), (x + 2, 72 + la)], 3)
+                f.sombra(t.m, -5 * (1 if x0 < 300 else -1), 5, 3, .6)
+                metal(f, t.m, "7c86a8", 1)
+            else:
+                mg = caja(x - 2.5, 66, 5, la)
+                cb = caja(x - 15, 60 + la, 30, 18) | poli((x + 15, 60 + la), (x + 22, 65 + la), (x + 22, 72 + la), (x + 15, 78 + la))
+                f.sombra(mg | cb, -5 * (1 if x0 < 300 else -1), 5, 3, .6)
+                madera(f, mg, "5a3a34", "b07c58", i, True, 2)
+                metal(f, cb, "7480a4", 3)
+                f.pon(caja(x - 15, 62 + la, 30, 1), "c0cce4", pulido=1.)
+    # Lanzas y escudos a medio hacer, apoyados.
+    for x, s in ((206, -1), (438, 1)):
+        q = elipse(x, 232, 19, 25)
+        f.sombra(q, 6 * s, 6, 5, .7)
+        metal(f, q, "6c7498", 6)
+        f.pon(elipse(x, 232, 14, 19), "8a3c48", 4, pulido=.3)
+        metal(f, elipse(x, 232, 5, 6), "d0a050", 3)
+    # Yunque sobre su tocón, con el hierro al rojo.
+    to = caja(118, 304, 84, 60)
+    f.proyecta(to, 340, -.8, .3, 5, .5)
+    f.sombra(elipse(160, 342, 62, 10), -10, 6, 6, .7)
+    madera(f, to, "3c2428", "7c5040", 7, True, 7)
+    metal(f, caja(118, 318, 84, 6), "6a6078", 2)
+    yu = Trazo().curva([(74, 272, 1), (96, 270), (110, 266, 1), (238, 266, 1), (238, 280, 1), (206, 284), (190, 294), (194, 306, 1), (126, 306, 1), (130, 294), (118, 286), (92, 282)]).m
+    f.sombra(yu, 0, 7, 3, .6, to)
+    metal(f, yu, "6a7498", 5, pulido=1.)
+    f.pon(poli((84, 269), (110, 264), (238, 264), (238, 269)), "a8b4d4", n=(0, -.9, .4), pulido=1.)
+    li = caja(186, 256, 34, 9)
+    f.pon(li, rampa(("fff0b0", "ffb040", "f0601c"), (X - 186) / 34), 2, luz=.95)
+    f.halo(202, 260, 46, "ff8a30", .5)
+    f.foco(202, 252, 16, 34, "ff9a40", 1.2)
+    ma = Trazo().linea([(128, 262), (176, 250)], 5).m
+    f.sombra(ma, 0, 4, 2, .5, yu)
+    madera(f, ma, "5a3a34", "b07c58", 9, rel=2)
+    metal(f, poli((108, 250), (126, 246), (131, 265), (113, 268)), "7c88ac", 3)
+    # Barril de agua.
+    bx = 530
+    ba = Trazo().curva([(bx - 52, 272, 1), (bx - 62, 312), (bx - 52, 366, 1), (bx + 52, 366, 1), (bx + 62, 312), (bx + 52, 272, 1)]).m
+    f.sombra(elipse(bx + 14, 350, 76, 16), 6, 0, 8, .7)
+    u = (X - bx) / 62
+    v = ruido(7, 60, 14, 4)
+    hue = np.abs(u * 4.5 - np.round(u * 4.5)) < .05
+    f.pon(ba, mezcla("5a3630", "aa7450", np.clip(.5 + .45 * v, 0, 1)) * np.where(hue, .5, 1)[..., None], 2, n=np.stack([u * 1.2, np.zeros_like(X), np.sqrt(np.clip(1.1 - u * u, .08, 1))], 2), alto=v, pulido=.2)
+    for y in (286, 340):
+        q = ba & (np.abs(Y - y - 8 * (1 - u * u)) < 4)
+        f.sombra(q, 0, 4, 2, .5, ba)
+        f.pon(q, "7c86a8", 1, n=np.stack([u * 1.2, np.zeros_like(X), np.sqrt(np.clip(1.1 - u * u, .08, 1))], 2), pulido=1.)
+    bo = elipse(bx, 272, 53, 11)
+    madera(f, bo, "5c3a34", "b07c58", 15, rel=2)
+    ag = elipse(bx, 273, 46, 8.4)
+    f.pon(ag, mezcla("1c4a64", "4fa4b8", np.clip(.5 + .5 * ruido(22, 5, 9, 3), 0, 1)), n=(0, -.9, .5), pulido=1., luz=.2)
+    f.rincon(ag & ~mueve(ag, 0, 3), 2, .7, ag)
+    q = ag & (ruido(20, 3, 19, 2) > .35) & (X < bx)
+    f.propia[q] += rgb("ff9a50") * .4
+    humo(f, bx, 268, 90, 26, "a89ab0", 6, .28)
+    # Carbón en un rincón.
+    for _ in range(70):
+        x = 420 + g.normal() * 20
+        y = 300 - abs(g.normal()) * 11 * np.exp(-((x - 420) / 22) ** 2)
+        f.pon(elipse(x, y, 5, 4), ("2c2434", "3c3244", "241c2c")[int(g.integers(3))], 2, pulido=.4)
+    brasas(f, cx, 236, 70, 250, 210, 4)
+    f.foco(cx, 214, 58, 190, "ff7c30", 3.1)
+    f.foco(cx, 268, 30, 150, "ff9040", 1.1)
+    f.halo(cx, 190, 300, "ff5c20", .26, 220)
+    f.halo(cx, 210, 120, "ff9a40", .22, 100)
+    for a in (-1, 1):
+        rayos(f, poli((cx - 60, 250), (cx + 60, 250), (cx + a * 60 + 170, H), (cx + a * 60 - 170, H)), "ff7c30", .07, 12)
+    return f.revela("463a62", vin=.5, abajo="301420")
+
+
+# --- Los ogros: el trono de nieve, de noche ----------------------------------------
+def trono():
+    f = Escena("46549a")
+    c = cielo(f, ("0c1034", "161d50", "28346f", "465594", "7480b4"), 230)
+    estrellas(f, 260, 190, 8)
+    for k, (y, col, al) in enumerate(((72, "3cd8a0", 62), (48, "46a8e0", 50), (96, "9c6ce0", 40))):   # aurora: cortinas
+        ej = y + 26 * np.sin(X * .0095 + k * 1.7) + 12 * curva(X[0], 90, 40 + k, 3)[None]
+        u = (ej - Y) / al
+        r = .55 + .45 * curva(X[0], 6, 50 + k, 2)[None] + .25 * curva(X[0], 40, 60 + k, 2)[None]
+        a = np.where(u > 0, np.exp(-u * 2.3), np.exp(u * 14)) * np.clip(r, 0, 1.2) * (.6 + .4 * curva(X[0], 150, 70 + k, 2)[None])
+        f.propia += rgb(col) * np.clip(a * .8, 0, 1)[..., None]
+    f.niebla = borroso(c, 12) + rgb("143c48") * .25
+    R, V = ("343e78", "4c5a98"), ("8c9cd8", "c4d4f8")
+    montes(f, [(210, 150, 104), (440, 160, 114)], 234, R, V, 4, .34, .62)
+    montes(f, [(70, 200, 168), (576, 210, 178)], 244, R, V, 9, .12, .6)
+    loma(f, 246, 12, ("5c6cae", "8c9cd4"), 4, .2)
+    m = nevada(f, 256, 8, ("7484c4", "c8d6f8"), 6, 0, 300, 90)
+    I = ("2f5aa4", "74b0e8", "dcf4ff")
+    for x, y, h, k, s in ((136, 268, 150, .8, 1), (504, 268, 150, .8, 2), (52, 300, 214, 1.3, 3), (588, 300, 214, 1.3, 4)):
+        f.sombra(elipse(x, y, 36 * k, 7 * k), 4, 2, 5, .6)
+        for dx, hh, w in ((-17, .46, 11), (18, .58, 12), (0, 1., 17)):
+            hielo(f, [(x + dx * k - w * k, y + 2), (x + dx * k - w * .72 * k, y - h * hh), (x + dx * k - 2 * k, y - h * hh - 22 * k), (x + dx * k + w * .74 * k, y - h * hh + 7 * k), (x + dx * k + w * k, y + 2)], I, s * 5 + dx, x + dx * k + 2 * k)
+        for i in range(8):
+            f.pon(elipse(x - 26 * k + i * 7.5 * k, y + 2, 7 * k, 4 * k), "d4e0fa", 2)
+    # Gradas.
+    for i, (an, y) in enumerate(((300, 296), (250, 284), (206, 272))):
+        q = poli((322 - an / 2 - 8, y + 14), (322 - an / 2, y), (322 + an / 2, y), (322 + an / 2 + 8, y + 14))
+        f.sombra(q, 0, 7, 5, .55)
+        hielo(f, [(322 - an / 2 - 8, y + 15), (322 - an / 2, y + 3), (322 + an / 2, y + 3), (322 + an / 2 + 8, y + 15)], ("3c64aa", "6c9cd8", "c4e0fa"), 60 + i, 900, 2, .04)
+        f.pon(poli((322 - an / 2, y + 4), (322 - an / 2 + 12, y - 5), (322 + an / 2 - 12, y - 5), (322 + an / 2, y + 4)), mezcla("a8c0ec", "f0f8ff", np.clip(.6 + .4 * ruido(30, 6, i, 3), 0, 1)), 1, n=(0, -.9, .5))
+    # Respaldo: un abanico de agujas y dentro el acolchado.
+    f.sombra(poli((220, 276), (216, 120), (322, 40), (428, 120), (424, 276)), 7, 6, 9, .6)
+    for a, h, w, s in ((-.62, 150, 17, 1), (.62, 150, 17, 2), (-.42, 182, 18, 3), (.42, 182, 18, 4), (-.21, 206, 19, 5), (.21, 206, 19, 6), (0, 232, 22, 7)):
+        bx, by = 322 + a * 130, 262
+        ux, uy = sin(a * .62), -cos(a * .62)
+        px, py = -uy, ux
+        pu = [(bx - px * w, by - py * w), (bx - px * w * 1.1 + ux * h * .78, by - py * w * 1.1 + uy * h * .78), (bx + ux * h, by + uy * h), (bx + px * w * 1.1 + ux * h * .8, by + py * w * 1.1 + uy * h * .8), (bx + px * w, by + py * w)]
+        hielo(f, pu, I, 80 + s, bx + ux * h * .55 + 3)
+    ho = Trazo().curva([(252, 264, 1), (252, 142, 1), (284, 112), (322, 96, 1), (360, 112), (392, 142, 1), (392, 264, 1)]).m
+    f.pon(ho, "1f2c5c", 4, bulto=-1)
+    ac = Trazo().curva([(261, 262, 1), (261, 148, 1), (290, 120), (322, 106, 1), (354, 120), (383, 148, 1), (383, 262, 1)]).m
+    a, b = (X - 322) / 27, (Y - 108) / 30
+    p, q = (a + b) % 1 - .5, (a - b) % 1 - .5
+    f.pon(ac, mezcla("9a1c44", "f0486c", np.clip(.5 + .3 * ruido(20, 20, 5, 3) + .3 - np.maximum(np.abs(p), np.abs(q)) * .9, 0, 1)), 3, n=np.stack([(p + q) * 1.3, (p - q) * 1.3, np.ones_like(X)], 2), pulido=.35)
+    for i in range(-4, 5):
+        for j in range(0, 12):
+            if (i + j) % 2 == 0:
+                x, y = 322 + i * 13.5, 108 + 15 + j * 15
+                if 0 < y < 250 and ac[int(y), int(x)] and ac[int(y) - 7, int(x)]:
+                    metal(f, elipse(x, y, 2.6, 2.6), "f0c060", 1.5)
+    f.rincon(ho & ~mueve(ho, 4, 8), 5, .6, ac)
+    metal(f, Trazo().curva([(300, 92, 1), (304, 76, 1), (313, 86, 1), (322, 68, 1), (331, 86, 1), (340, 76, 1), (344, 92, 1)]).m, "f0c060", 2)
+    f.pon(elipse(322, 86, 3, 3), "ff5c8c", 1, luz=.5)
+    # Asiento y brazos con nieve encima.
+    hielo(f, [(232, 276), (232, 240), (412, 240), (412, 276)], I, 95, 356)
+    f.rincon(caja(240, 232, 164, 10), 5, .7)
+    co = Trazo().curva([(250, 242, 1), (256, 230), (322, 224), (388, 230), (394, 242, 1), (322, 247)]).m
+    f.sombra(co, 0, 4, 3, .5)
+    pelaje(f, co, "e4e8f8", 4, 5)
+    for s in (-1, 1):
+        x = 322 + s * 96
+        q = [(x - 18, 278), (x - 16, 206), (x + 16, 206), (x + 18, 278)]
+        f.sombra(poli(*q), 5, 4, 5, .5)
+        hielo(f, q, I, 97 + s, x + 5)
+        f.pon(Trazo().curva([(x - 21, 211), (x - 12, 198), (x + 8, 196), (x + 21, 206), (x + 15, 214), (x + 4, 212), (x - 8, 217)]).m, mezcla("c0d0f4", "ffffff", np.clip(.6 + .5 * ruido(14, 8, 3, 3), 0, 1)), 5)
+    # Braseros apagados, con su copete de nieve.
+    for x in (178, 466):
+        f.sombra(elipse(x, 322, 20, 5), 5, 1, 4, .6)
+        t = Trazo().linea([(x, 290), (x - 12, 322)], 4).linea([(x, 290), (x + 12, 322)], 4).linea([(x, 288), (x, 318)], 4)
+        metal(f, t.m, "4c5080", 2)
+        metal(f, Trazo().curva([(x - 22, 276, 1), (x - 12, 292), (x + 12, 292), (x + 22, 276, 1)]).m, "545a8c", 4)
+        f.pon(elipse(x, 276, 22, 5), "343864", 1)
+        f.pon(elipse(x, 274, 17, 6), "dce6fc", 4)
+    for x, y, k in ((250, 322, .62), (350, 318, .58), (288, 340, .8), (392, 346, .9), (212, 350, .9)):
+        huella(f, x, y, k, "5c6cb0", "dce6fc", m)
+    f.halo(322, 190, 190, "5cc8d8", .13, 150)
+    f.foco(322, 40, 110, 170, "5ce0c0", .7)
+    g = np.random.default_rng(9)
+    for _ in range(90):
+        x, y = int(g.integers(W - 1)), int(g.integers(H - 1))
+        f.suma[y, x] += .3
+    return f.revela("48549c", "a8b8f4", (-.5, -.6, .6), vin=.5, abajo="1c2c5c")
+
+
+# --- Los ogros: la cima, con el farol vacío y con el farol encendido ---------------
+def _ogro(f, x, y, k, s):
+    """De espaldas, mirando la luz."""
+    f.sombra(elipse(x, y + 1, 26 * k, 6 * k), (x - 322) * .1, 5, 5, .6)
+    cu = Trazo().curva([(x - 23 * k, y, 1), (x - 25 * k, y - 20 * k), (x - 12 * k, y - 38 * k), (x + 12 * k, y - 38 * k), (x + 25 * k, y - 20 * k), (x + 23 * k, y, 1)]).m
+    pelaje(f, cu, ("54405c", "4a4468", "5c4450")[s % 3], s, 9 * k)
+    q = Trazo().curva([(x - 24 * k, y - 22 * k), (x - 8 * k, y - 14 * k), (x + 10 * k, y - 15 * k), (x + 24 * k, y - 24 * k), (x + 14 * k, y - 39 * k), (x - 14 * k, y - 39 * k)]).m
+    tela(f, q, ("8a3c58", "3f6a78", "9a6a38")[s % 3], 7 * k, s, .6)
+    for d in (-1, 1):
+        f.pon(elipse(x + d * 15 * k, y - 50 * k, 5 * k, 4 * k), "6a7c5c", 2 * k)
+    f.pon(elipse(x, y - 50 * k, 14.5 * k, 13 * k), "6f8460", 6 * k)
+    pelaje(f, Trazo().curva([(x - 14 * k, y - 46 * k), (x - 10 * k, y - 62 * k), (x + 10 * k, y - 62 * k), (x + 14 * k, y - 46 * k), (x, y - 41 * k)]).m, "3c3048", s + 4, 4 * k)
+    for d in (-1, 1):
+        f.pon(Trazo().curva([(x + d * 6 * k, y - 59 * k, 1), (x + d * 13 * k, y - 66 * k), (x + d * 13 * k, y - 76 * k, 1), (x + d * 18 * k, y - 65 * k), (x + d * 12 * k, y - 55 * k, 1)]).m, "e0ccA4".lower(), 2 * k, pulido=.3)
+
+
+def _cima(luz):
+    f = Escena("a8688c" if luz else "b4c4dc")
+    hor = (322, 232)
+    if luz:
+        c = cielo(f, ("141842", "2a2c66", "56468c", "9a5c90", "e08a80", "ffc48c"), 238, hor, "ffb070", 300, .3)
+        estrellas(f, 200, 150, 6)
+        nubes(f, 120, 50, ("3c2f6c", "7c4c84", "d47c80", "ffbc84"), hor, 5, .16, 210, 26, .85, 210)
+    else:
+        c = cielo(f, ("5c7cb0", "86a2cc", "b0c6e0", "d4deea", "f0ece4"), 238, (520, 60), "ffffff", 260, .25)
+        nubes(f, 84, 64, ("7c92bc", "a4b6d4", "d4dfee", "ffffff"), (560, 10), 5, .02, 190, 32, .85, 200)
+    f.niebla = borroso(c, 14)
+    R, V = (("4c4478", "6a5a90"), ("a890c0", "f0c0b8")) if luz else (("62789e", "8499bc"), ("d8e4f2", "ffffff"))
+    sol = (0, -.5, .6) if luz else (.5, -.65, .55)
+    montes(f, [(180, 130, 58), (470, 130, 62), (322, 150, 44)], 234, R, V, 3, .46, .6)
+    montes(f, [(56, 170, 96), (590, 180, 108)], 240, R, V, 8, .24, .6)
+    G = ("3c4c6c", "6a7084") if luz else ("6c8c80", "a0b494")
+    loma(f, 244, 20, G, 4, .36)
+    loma(f, 262, 18, G, 11, .16)
+    g = np.random.default_rng(3)
+    for i in range(26):   # bosquecillos del valle
+        x = g.integers(120, 530)
+        if abs(x - 322) > 30:
+            arbol(f, int(x), 252 + 5 * g.random(), .16, ("26384c", "3c5660", "5c7c6c", "8c9c7c") if luz else ("3c6454", "5c8868", "84a87c", "b0c49c"), ("3c2c40", "5c4450"), i, .3)
+    for i, (x, an) in enumerate(((206, 14), (226, 11), (244, 15), (262, 11), (382, 13), (402, 15), (424, 12), (184, 11), (444, 14), (464, 10))):
+        casa(f, x, 252 + 3 * (i % 2), an, 8, "b898a0" if luz else "ecdcc8", ("7c5c94", "5c6c94")[i % 2], "ffd070", i, .16, 1. if luz else .4, puerta=False, chimenea=False, nieve=None if luz else "f4f8ff")
+        if luz:
+            f.halo(x + an / 2, 249, 13, "ffb050", .35)
+    casa(f, 307, 255, 30, 17, "f0d8b4", "8a5cc4", "ffdc80", 5, .05, 1. if luz else .7, nieve=None if luz else "f8fbff")
+    if luz:
+        f.halo(322, 246, 34, "ffb868", .4)
+    f.velo(.35 * np.exp(-((Y - 262) / 9) ** 2) * (.6 + .6 * ruido(110, 10, 9, 3)))
+    N_ = ("7c74b0", "e4cce0") if luz else ("b0c4e0", "fbfdff")
+    m = nevada(f, 292, 22, N_, 8, 0, 300, 90)
+    cl = "e8d4ec" if luz else "f8fbff"
+    _pinar(f, ((98, 288, .74), (140, 282, .46), (552, 288, .78), (512, 283, .5), (30, 306, 1.3), (612, 310, 1.4)), cl)
+    # El farol: cuatro patas de hierro y una jaula donde cabría una casa.
+    H_, D_ = "5c6690", "3c4468"
+    f.sombra(elipse(322, 306, 70, 10), 0, 2, 6, .5)
+    if not luz:
+        f.sombra(poli((262, 306), (372, 306), (270, 340), (120, 340)), 0, 0, 7, .3, m)
+    t = Trazo()
+    for s in (-1, 1):   # patas de atrás
+        t.linea([(322 + s * 14, 198), (322 + s * 20, 246), (322 + s * 34, 292)], 7)
+    metal(f, t.m, D_, 3)
+    t = Trazo()
+    for s in (-1, 1):
+        t.linea([(322 + s * 24, 256), (322 - s * 20, 222)], 4)
+        t.linea([(322 + s * 32, 276), (322 - s * 32, 276)], 3)
+    metal(f, t.m, D_, 2)
+    for s in (-1, 1):
+        q = Trazo().linea([(322 + s * 22, 196), (322 + s * 31, 250), (322 + s * 58, 304)], 12).m
+        metal(f, q, H_, 5)
+        for y, x in ((222, 26), (254, 34), (280, 46)):
+            metal(f, elipse(322 + s * x, y, 2.4, 2.4), "98a4c8", 1)
+        metal(f, elipse(322 + s * 59, 304, 13, 5), H_, 3)
+        f.pon(elipse(322 + s * 60, 307, 17, 5), cl, 3)
+    ja = poli((264, 78), (380, 78), (366, 188), (278, 188))
+    if luz:
+        d = np.hypot((X - 322) / 1.0, (Y - 138) / 1.15)
+        f.pon(ja, rampa(("fffbe4", "ffeca8", "ffc85c", "f89a3c"), d / 66), luz=1.)
+        for i in range(3):
+            llama(f, 322 + (i - 1) * 17, 178 - (i == 1) * 2, 1.7 + 1.9 * (i == 1))
+        for x in (296, 322, 348):
+            f.pon(caja(x - 7, 176, 14, 12), "b06a38", 3, luz=.4)
+    else:
+        v = ruido(60, 40, 7, 4)
+        f.pon(ja, rampa(("8ca4c8", "b0c4de", "dce8f4"), .4 + .35 * v + (200 - Y) / 500), luz=.3, pulido=.5)
+        f.sombra(caja(264, 78, 116, 10), 0, 2, 5, .6, ja)
+        for a in (0, 62):   # reflejos del cristal
+            q = poli((284 + a, 96), (298 + a, 96), (286 + a * .9, 150), (276 + a * .9, 150)) & ja
+            f.suma[q] += .12
+        for x in (296, 322, 348):
+            f.pon(caja(x - 6, 174, 12, 14), "8a7c84", 3)
+            f.pon(caja(x - 7, 172, 14, 4), "f4f8ff", 2)
+        f.pon(Trazo().curva([(278, 188, 1), (284, 180), (310, 184), (340, 179), (364, 183), (366, 188, 1)]).m, "eef4fc", 3)
+    t = Trazo()
+    for x0, x1 in ((264, 278), (322, 322), (380, 366)):
+        t.linea([(x0, 78), (x1, 188)], 7)
+    t.linea([(270, 130), (374, 130)], 5)
+    metal(f, t.m, H_ if not luz else "4c4464", 3)
+    for x in (270, 322, 374):
+        metal(f, elipse(x, 130, 5, 5), "c0a060", 3)
+    ba = caja(284, 186, 76, 15)
+    f.sombra(ba, 0, 5, 3, .5)
+    metal(f, ba | caja(276, 184, 92, 6), H_, 4)
+    te = Trazo().curva([(250, 84, 1), (290, 50), (312, 36, 1), (332, 36, 1), (354, 50), (394, 84, 1), (322, 90)]).m
+    f.sombra(te, 0, 5, 4, .4)
+    u = (X - 322) / 72
+    metal(f, te, H_, 4, n=np.stack([u * 1.3 + .3 * np.sin(u * 22), np.full_like(X, -.5), np.full_like(X, .7)], 2))
+    metal(f, caja(254, 82, 136, 5), H_, 2)
+    f.pon(Trazo().curva([(246, 78), (284, 50), (308, 36), (336, 36), (360, 50), (398, 78), (384, 82), (366, 70), (348, 76), (328, 66), (306, 74), (286, 68), (264, 82)]).m,
+          "fff0e0" if luz else "ffffff", 6)
+    metal(f, elipse(322, 26, 10, 10) & ~elipse(322, 26, 5, 5) | caja(318, 32, 8, 7), "98a4c8", 2)
+    for x, l in ((268, 12), (300, 8), (346, 10), (376, 13), (388, 7)):   # carámbanos
+        f.pon(poli((x - 2, 84), (x + 2, 84), (x, 84 + l)), "dcecfc", 1, pulido=1., luz=.15)
+    if luz:
+        f.oc[t.m | te | ba] *= .3      # lo de delante queda a contraluz
+        f.foco(322, 138, 60, 190, "ffb458", 1.5)
+        f.foco(322, 230, 40, 130, "ffb060", .6)
+        f.halo(322, 138, 250, "ff9c50", .26)
+        f.halo(322, 138, 120, "ffc070", .16)
+        for a in (-2.84, -2.5, -.64, -.3, .2, 2.94):
+            rayos(f, poli((322, 138), (322 + 420 * cos(a - .07), 138 + 420 * sin(a - .07)), (322 + 420 * cos(a + .07), 138 + 420 * sin(a + .07))), "ffc878", .08, 7)
+        for i, (x, k, y) in enumerate(((228, .62, 306), (420, .6, 306), (182, .86, 320), (462, .9, 320), (252, .44, 312), (398, .42, 313), (132, 1.12, 336), (512, 1.14, 338))):
+            _ogro(f, x, y, k, i)
+        brasas(f, 322, 170, 40, 190, 150, 7)
+        return f.revela("54508c", "ff9c88", (0, -.5, .55), vin=.5, abajo="2c2448")
+    for i in range(6):
+        huella(f, 200 + i * 31, 350 - i * 8 - 7 * (i % 2), .84 - i * .09, "8ca4cc", "ffffff", m)
+    for _ in range(110):
+        x, y = int(g.integers(W - 2)), int(g.integers(H - 2))
+        f.suma[y:y + 1 + (x % 5 == 0), x:x + 1 + (x % 5 == 0)] += .2
+    return f.revela("768ec0", "dccdb8", sol, vin=.18, abajo="243450")
+
+
+def cima():
+    return _cima(False)
+
+
+def cima_luz():
+    return _cima(True)
+
+
+# --- El dibujo de Migas: sin luces, que son ceras -------------------------------
 class Fondo(A.Capa):
     def __init__(self, base):
         self.s = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
@@ -44,603 +1050,6 @@ class Fondo(A.Capa):
         self.s.flush()
         a = np.frombuffer(self.s.get_data(), np.uint8).reshape(H, W, 4)
         return a[..., [2, 1, 0]].copy()
-
-
-def cielo(f, franjas, hasta):
-    """Franjas de color con el borde deshilachado, como en los atardeceres de pixel art."""
-    n = len(franjas)
-    y = np.linspace(0, hasta, n + 1)
-    for i, col in enumerate(franjas):
-        f.caja(0, y[i], W, hasta - y[i] + 1, col)
-        if i:
-            for x in range(0, W, 4):
-                h = 3 + 3 * sin(x * .051 + i * 2) + 3 * sin(x * .13 + i)
-                if (x // 4 + i) % 3:
-                    f.caja(x, y[i] - h, 4, h + 1, col)
-
-
-def nube(f, x, y, k, luz, base, sombra):
-    for dx, dy, r in ((-34, 4, 9), (-18, -3, 14), (2, -8, 18), (22, -2, 14), (38, 4, 8)):
-        f.elipse(x + dx * k, y + dy * k, r * k, r * .72 * k, base)
-    for dx, dy, r in ((-20, -7, 9), (0, -13, 12), (20, -6, 8)):
-        f.elipse(x + dx * k, y + dy * k, r * k, r * .55 * k, luz)
-    f.caja(x - 44 * k, y + 5 * k, 90 * k, 9 * k, sombra)
-
-
-def loma(f, y, alto, fase, col, luz=None):
-    p = [(x, y - alto * (.5 + .32 * sin(x * .011 + fase) + .18 * sin(x * .027 + fase * 2))) for x in range(-10, W + 20, 6)]
-    f.poli(p + [(W + 20, H), (-10, H)], col)
-    if luz:
-        for a, b in zip(p, p[1:]):
-            f.linea([a, b], luz, 2)
-
-
-def casa(f, x, y, an, al, muro, tejado, luz, chimenea=True):
-    """Silueta de casita con el tejado a dos aguas; `y` = el suelo."""
-    f.caja(x, y - al, an, al, muro[0])
-    f.caja(x + an * .62, y - al, an * .38, al, muro[1])
-    if chimenea:
-        f.caja(x + an * .7, y - al - an * .55, an * .12, an * .4, muro[1])
-    f.poli([(x - an * .14, y - al + 2), (x + an * .5, y - al - an * .62), (x + an * 1.14, y - al + 2)], tejado[0])
-    f.poli([(x + an * .5, y - al - an * .62), (x + an * 1.14, y - al + 2), (x + an * .66, y - al + 2)], tejado[1])
-    v = an * .17
-    for dx in (.18, .62):
-        f.caja(x + an * dx - 1, y - al * .72 - 1, v + 2, v * 1.3 + 2, muro[2])
-        f.caja(x + an * dx, y - al * .72, v, v * 1.3, luz)
-        f.caja(x + an * dx + v / 2 - .5, y - al * .72, 1, v * 1.3, muro[2])
-
-
-def arbol(f, x, y, k, tonos, tronco):
-    f.caja(x - 3 * k, y - 22 * k, 6 * k, 22 * k, tronco)
-    for dx, dy, r in ((-13, -28, 13), (12, -29, 13), (0, -40, 16)):
-        f.elipse(x + dx * k, y + dy * k, r * k, r * .9 * k, tonos[0])
-    for dx, dy, r in ((-15, -32, 9), (-2, -45, 11), (9, -33, 8)):
-        f.elipse(x + dx * k, y + dy * k, r * k, r * .75 * k, tonos[1])
-    f.elipse(x - 5 * k, y - 49 * k, 5 * k, 3 * k, tonos[2])
-
-
-# --- Tomás: el cruce del camino, con el huerto al lado -------------------------
-def camino():
-    f = Fondo("ffd196")
-    cielo(f, ("8e6d9c", "bd7f96", "e8967f", "f8b07a", "ffcb8c", "ffe2ad"), 190)
-    f.elipse(330, 158, 25, 25, "fff1c9")
-    f.elipse(330, 158, 19, 19, "fffae6")
-    nube(f, 118, 62, 1.1, "ffd9b8", "f3a98f", "d98c8c")
-    nube(f, 505, 40, 1.4, "ffd9b8", "eda08c", "cf8590")
-    nube(f, 400, 98, .6, "ffe9c9", "ffc79a", "f0a88c")
-    loma(f, 200, 52, .4, "a98a94")
-    loma(f, 212, 44, 2.3, "8f8a80", "c9a98a")
-    M, T, Z = ("e3bd98", "c0917f", "7d5a63"), ("7a5a86", "63476f"), ("5d7f86", "4b6a75")
-    for x, an, al, t in ((40, 34, 22, T), (86, 26, 18, Z), (458, 30, 20, Z), (500, 40, 26, T), (560, 28, 18, T), (596, 34, 22, Z)):
-        casa(f, x, 212 + 6 * sin(x), an, al, M, t, "ffe9a8")
-    loma(f, 236, 34, 4.4, "7d9160", "b3b26c")
-    V = ("55794f", "7fa05a", "c3c06e")
-    for x, k in ((22, 1.5), (150, .9), (432, .8), (612, 1.7)):
-        arbol(f, x, 238, k, V, "6b4a4d")
-    f.poli([(0, 236), (W, 230), (W, H), (0, H)], "6d8a55")
-    # El camino, que viene del horizonte.
-    f.forma([(330, 226, 1), (300, 246), (296, 262), (250, 290), (170, 362, 1), (470, 362, 1), (420, 300), (368, 262), (352, 246), (344, 226, 1)], "dcb184",
-            [([(352, 230), (380, 266), (440, 310), (490, 362), (430, 362), (384, 300), (346, 262)], "c39572")])
-    for x, y, r in ((318, 262, 4), (340, 282, 6), (288, 306, 7), (372, 324, 8), (262, 338, 8), (330, 345, 6)):
-        f.elipse(x, y, r, r * .4, "eccaa0")
-    # Surcos de nabos a la izquierda y valla a la derecha.
-    for i in range(5):
-        y0 = 258 + i * 23
-        f.forma([(-10, y0 + 8), (90 - i * 6, y0 - 2), (232 - i * 27, y0 - 8 + i), (226 - i * 27, y0 + 2 + i), (90 - i * 6, y0 + 9), (-10, y0 + 19)], "8d6455", [([(-10, y0 + 14), (240, y0 - 3), (240, y0 + 24), (-10, y0 + 26)], "75504b")])
-        for j in range(7 - i // 2):
-            x, y, k = 6 + j * (31 + i * 1.5) + (i % 2) * 14, y0 + 6 - j * 1.6, .7 + i * .14
-            if x > 214 - i * 26:
-                continue
-            f.elipse(x, y, 6 * k, 5 * k, "f0e3d2")
-            f.elipse(x, y - 1.6 * k, 6 * k, 3 * k, "a8547c")
-            for a in (-6, 0, 6):
-                f.linea([(x, y - 3 * k), (x + a * k, y - 13 * k)], "8bb35c" if a < 1 else "5f8a4e", 2.4 * k)
-    for i in range(6):
-        x = 458 + i * 38
-        y = 262 + i * 9
-        f.caja(x, y - 26, 8, 36, "a87a62")
-        f.caja(x + 5, y - 26, 3, 36, "85594f")
-        if i < 5:
-            for d in (-20, -8):
-                f.poli([(x + 8, y + d), (x + 38, y + 9 + d), (x + 38, y + 14 + d), (x + 8, y + 5 + d)], "bd8d6c")
-    for x, y in ((478, 318), (520, 338), (560, 326), (606, 346), (440, 348), (500, 352), (584, 350)):
-        f.linea([(x, y), (x - 3, y - 9)], "a5b863", 2)
-        f.linea([(x, y), (x + 4, y - 8)], "55794f", 2)
-        f.elipse(x + 4, y - 11, 2.4, 2.4, ("ffe2ad", "f3a98f", "f5ffe8")[x % 3])
-    return f.imagen()
-
-
-# --- Laúdez: el mostrador, con la tienda a media luz ----------------------------
-def tienda():
-    f = Fondo("5d3b52")
-    for x in range(0, W, 40):   # papel adamascado
-        f.caja(x, 0, 20, 196, "56364e")
-        for y in range(14, 190, 34):
-            f.elipse(x + 10, y, 4, 6, "654160")
-            f.elipse(x + 30, y + 17, 4, 6, "4f3149")
-    # Ventana con la villa de noche.
-    f.caja(258, 20, 124, 142, "6e4238")
-    f.caja(264, 26, 112, 130, "3c3f6b")
-    f.caja(264, 96, 112, 60, "4d5080")
-    for x, y in ((276, 40), (300, 62), (328, 36), (352, 54), (366, 78), (288, 84), (340, 74)):
-        f.caja(x, y, 2, 2, "dfe0e8")
-    f.elipse(350, 48, 10, 10, "f8e6b8")
-    f.elipse(355, 45, 9, 9, "3c3f6b")
-    for x, an, al in ((266, 24, 24), (296, 30, 32), (334, 22, 20), (354, 24, 28)):
-        f.caja(x, 156 - al, an, al, "2f2c52")
-        f.poli([(x - 3, 157 - al), (x + an / 2, 142 - al), (x + an + 3, 157 - al)], "28254a")
-        f.caja(x + an * .4, 162 - al, 5, 7, "f0c060")
-    f.caja(317, 26, 6, 130, "7f4f3f")
-    f.caja(264, 88, 112, 5, "7f4f3f")
-    f.caja(252, 156, 136, 9, "8f5c45")
-    for s in (-1, 1):   # cortinas
-        x = 320 + s * 78
-        f.forma([(x - 17, 10, 1), (x + 17, 10, 1), (x + 15 - s * 5, 90), (x + 18, 172, 1), (x - 18, 172, 1), (x - 15 - s * 5, 90)], "8a3358", [([(x + 4, 10), (x + 20, 10), (x + 20, 174), (x + 6, 174)], "6f2a50"), ([(x - 12, 10), (x - 7, 10), (x - 9, 174), (x - 13, 174)], "a3446a")])
-    # Dos estanterías con frascos y libros.
-    rng = np.random.default_rng(4)
-    for x0 in (24, 454):
-        f.caja(x0 - 6, 20, 174, 188, "4a2c33")
-        for k in range(3):
-            y = 72 + k * 56
-            f.caja(x0, y - 44, 162, 44, "3a2230")
-            x = x0 + 8
-            while x < x0 + 148:
-                t = rng.integers(0, 5)
-                c = [("4f8f9e", "8fd0cf"), ("a04a6a", "e08a90"), ("6d8f4a", "b8c870"), ("7a58a8", "b69ae0"), ("c08040", "f0c078")][rng.integers(0, 5)]
-                if t < 2:
-                    f.elipse(x + 7, y - 9, 8, 9, c[0])
-                    f.elipse(x + 4, y - 12, 3, 4, c[1])
-                    f.caja(x + 4, y - 24, 6, 8, c[0])
-                    f.caja(x + 3, y - 27, 8, 4, "9a6a48")
-                    x += 22
-                elif t < 4:
-                    al = 24 + rng.integers(0, 10)
-                    f.caja(x, y - al, 8, al, c[0])
-                    f.caja(x, y - al + 5, 8, 2, c[1])
-                    f.caja(x, y - 7, 8, 2, c[1])
-                    x += 9
-                else:
-                    f.caja(x, y - 18, 10, 18, c[0])
-                    f.caja(x - 1, y - 21, 12, 4, "c9a06a")
-                    f.caja(x + 2, y - 14, 3, 9, c[1])
-                    x += 17
-            f.caja(x0 - 3, y, 168, 7, "80503c")
-            f.caja(x0 - 3, y + 5, 168, 3, "5f3a35")
-    for x in (222, 418):   # apliques encendidos
-        for r, col in ((46, "6d4454"), (32, "80504f"), (20, "a06a50")):
-            f.elipse(x, 66, r * .62, r * .8, col)
-        f.caja(x - 2, 72, 4, 16, "b07a48")
-        f.elipse(x, 72, 9, 4, "d09a58")
-        f.elipse(x, 62, 5, 9, "ffcf70")
-        f.elipse(x, 64, 3, 5, "fff4cc")
-    # Zócalo y mostrador.
-    f.caja(0, 208, W, 30, "6b4036")
-    for x in range(-20, W, 64):
-        f.caja(x + 6, 214, 52, 20, "7c4c3d")
-    f.caja(0, 234, W, 18, "b57a50")
-    f.caja(0, 234, W, 4, "d59a66")
-    f.caja(0, 250, W, 5, "7f4f3f")
-    f.caja(0, 255, W, H, "8f5a42")
-    for x in range(-34, W, 106):
-        f.caja(x + 8, 268, 90, 84, "9d6648")
-        f.caja(x + 14, 274, 78, 72, "865240")
-    for x, col in ((300, ("5fa8b0", "a5e0d8")), (334, ("b0506f", "ec9aa0"))):
-        f.elipse(x, 224, 11, 11, col[0])
-        f.elipse(x - 4, 220, 4, 5, col[1])
-        f.caja(x - 4, 202, 8, 12, col[0])
-        f.caja(x - 5, 198, 10, 5, "9a6a48")
-    return f.imagen()
-
-
-# --- Nyx: el tejado del emporio, de noche ---------------------------------------
-def tejado():
-    f = Fondo("242445")
-    cielo(f, ("1d1d3d", "242750", "2f3566", "41477d", "5a5c93", "7a74a3"), 236)
-    rng = np.random.default_rng(9)
-    for i in range(130):
-        x, y = rng.integers(0, W), int(rng.random() ** 1.5 * 190)
-        f.caja(x, y, 2 if i % 9 == 0 else 1, 2 if i % 9 == 0 else 1, ("dfe0e8", "a3a7c2", "f8e6b8")[i % 3])
-    for r, col in ((62, "31386b"), (50, "3d4579")):
-        f.elipse(322, 74, r, r, col)
-    f.elipse(322, 74, 36, 36, "f3ecd2")
-    for x, y, r in ((312, 62, 7), (334, 80, 9), (316, 90, 5), (338, 58, 4)):
-        f.elipse(x, y, r, r * .85, "dcd3bf")
-    for x, y, k in ((92, 116, 1.1), (560, 92, 1.3), (430, 142, .7)):
-        nube(f, x, y, k, "6f73a8", "50558c", "454a80")
-    loma(f, 226, 46, 1.2, "383d6c")
-    loma(f, 240, 32, 3.4, "2d3059")
-    M = ("4a4a78", "3b3b66", "2a2a4d")
-    x = -10
-    i = 0
-    while x < W:
-        an = 34 + (i * 17) % 26
-        casa(f, x, 262 + (i * 13) % 16, an, 26 + (i * 7) % 18, M, (("4f3a72", "40305f"), ("35567a", "2b4566"))[i % 2], "ffd37a" if i % 4 != 2 else "565a86")
-        x += an + 12
-        i += 1
-    for x, k in ((74, .9), (236, .8), (396, .9), (548, 1.)):
-        arbol(f, x, 278, k, ("263f55", "34566a", "4a7480"), "2a2a4d")
-    # El tejado morado, en primer término.
-    f.poli([(0, 282), (W, 282), (W, H), (0, H)], "5a3f86")
-    for j in range(8):
-        y = 282 + j * 11
-        for x in range(-20 + (j % 2) * 11, W + 20, 22):
-            t = (x * 7 + j * 31) % 5
-            f.elipse(x + 11, y + 2, 11, 9, ("4b3473", "543a7e", "5f4390", "543a7e", "694c9c")[t])
-            f.linea([(x + 3, y + 8), (x + 11, y + 11), (x + 19, y + 8)], "38275c", 1.2)
-    f.caja(0, 274, W, 9, "7d5fae")
-    f.caja(0, 274, W, 3, "a284cf")
-    for x in range(20, W, 62):
-        f.elipse(x, 271, 4, 5, "e0b060")
-        f.elipse(x - 1, 269, 2, 2, "ffe9b0")
-    # Farolillo encendido entre los dos.
-    for r, col in ((40, "5c4585"), (28, "7a5a86"), (17, "a87a80")):
-        f.elipse(320, 262, r, r * .8, col)
-    f.caja(311, 246, 18, 28, "4a3040")
-    f.caja(314, 250, 12, 20, "ffcf70")
-    f.elipse(320, 262, 4, 6, "fff6d6")
-    f.poli([(308, 247), (320, 236), (332, 247)], "5f3a45")
-    f.caja(308, 273, 24, 4, "5f3a45")
-    return f.imagen()
-
-
-# --- Los ogros: la cordillera de las huellas -------------------------------------
-def pico(f, x, y, an, al, roca, nieve):
-    """Un monte con la nieve cayéndole en lenguas; `y` = el pie."""
-    f.poli([(x - an, y), (x - an * .1, y - al), (x + an, y)], roca[0])
-    f.poli([(x - an * .1, y - al), (x + an, y), (x + an * .22, y)], roca[1])
-    c = [(x - an * .1, y - al)]
-    for k, h in ((.42, .5), (.3, .4), (.2, .58), (.08, .42), (-.04, .6), (-.16, .44), (-.26, .54), (-.4, .47)):
-        c.append((x - an * .1 + k * an, y - al * h))
-    f.poli(c, nieve[0])
-    f.poli([c[0], *c[1:5]], nieve[1])
-
-
-def pisada(f, x, y, k, hueco, borde, luz):
-    f.elipse(x, y + 2 * k, 25 * k, 11 * k, luz)
-    f.elipse(x, y, 24 * k, 10 * k, borde)
-    f.elipse(x + k, y + 2 * k, 21 * k, 7.6 * k, hueco)
-    for i, (dx, dy) in enumerate(((-21, -9), (-8, -13), (7, -13), (20, -9))):
-        f.elipse(x + dx * k, y + dy * k + k, 6 * k, 3.8 * k, luz)
-        f.elipse(x + dx * k, y + dy * k, 5.6 * k, 3.4 * k, borde)
-        f.elipse(x + dx * k, y + dy * k + k, 4.4 * k, 2.2 * k, hueco)
-
-
-def pino(f, x, y, k, tonos, nieve):
-    f.caja(x - 3 * k, y - 8 * k, 6 * k, 9 * k, "6a5668")
-    for i in range(4):
-        w, b = (26 - i * 5.4) * k, y - (6 + i * 13) * k
-        f.poli([(x - w, b), (x, b - 24 * k), (x + w, b)], tonos[0])
-        f.poli([(x, b - 24 * k), (x + w, b), (x + w * .25, b)], tonos[1])
-        f.poli([(x - w * .62, b - 9 * k), (x, b - 24 * k), (x + w * .42, b - 14 * k), (x + w * .1, b - 12 * k), (x - w * .16, b - 7 * k)], nieve)
-
-
-def nieve():
-    f = Fondo("cfe2f0")
-    cielo(f, ("86a6cf", "9db9da", "b4cde4", "cbdeed", "dfeaf2", "f1efec"), 190)
-    nube(f, 520, 54, 1.2, "f8f6f2", "dfe8f1", "c3d3e6")
-    nube(f, 150, 36, .9, "f8f6f2", "dfe8f1", "c3d3e6")
-    for x, an, al in ((70, 150, 130), (590, 170, 150), (420, 120, 84), (250, 140, 100)):
-        pico(f, x, 210, an, al, ("93a3c4", "7f8fb4"), ("eef3f6", "d3dfeb"))
-    loma(f, 214, 40, 1.4, "b9cbe0", "e6eef4")
-    # Abajo, la villa y el tejado morado del emporio.
-    loma(f, 226, 26, 3.6, "8aa58e", "a9bf9c")
-    for x, an, al in ((250, 20, 13), (277, 18, 11), (372, 20, 12), (398, 17, 11)):
-        casa(f, x, 226, an, al, ("e0cdbb", "b9a3a3", "7d6a7a"), ("9a7f9a", "836a8a"), "ffe9a8")
-    casa(f, 306, 228, 44, 26, ("e8cfb0", "c4a08e", "6a4a5a"), ("8a63bd", "6f4fa0"), "ffd98a")
-    f.forma([(-10, 250), (120, 236), (300, 246), (470, 234), (650, 248), (650, 370, 1), (-10, 370, 1)], "e9f0f5", [([(-10, 330), (180, 300), (420, 322), (660, 290), (660, 380), (-10, 380)], "d8e4ee")])
-    for x, y, k in ((34, 262, 1.3), (96, 250, .9), (560, 252, 1.), (616, 266, 1.4)):
-        pino(f, x, y, k, ("6f95a0", "587c8d"), "f1f5f7")
-    # La roca que estornuda: dos cuernos asoman.
-    for s in (-1, 1):
-        f.forma([(498 + s * 12, 262, 1), (498 + s * 18, 240, 1), (498 + s * 4, 260, 1)], "f6e4c0", (), "a99a8e")
-    f.forma([(452, 290), (458, 266), (484, 252), (514, 254), (538, 270), (544, 290)], "9aa5bd", [([(508, 250), (548, 262), (548, 296), (500, 296), (520, 276)], "8390ad"), ([(462, 268), (484, 254), (512, 254), (520, 262), (492, 264), (474, 274)], "f3f6f8")])
-    A_, B_, C_ = "9fb7d3", "b7cbe0", "f8fafb"
-    for x, y, k in ((196, 338, 1.5), (296, 312, 1.15), (216, 284, .82), (322, 270, .6), (262, 257, .44)):
-        pisada(f, x, y, k, A_, B_, C_)
-    for i in range(7):   # las pequeñas, a saltitos
-        pisada(f, 372 + 14 * sin(i * 2.2) - i * 9, 344 - i * 15, .5 - i * .05, A_, B_, C_)
-    return f.imagen()
-
-
-# --- Los ogros: el campamento, al caer la noche -----------------------------------
-def tienda_ogro(f, x, y, k, piel, retal):
-    for s in (-1, 1):
-        f.linea([(x - s * 14 * k, y - 112 * k), (x + s * 62 * k, y)], "8c6a5c", 5 * k)
-    f.poli([(x - 64 * k, y), (x, y - 96 * k), (x + 64 * k, y)], piel[0])
-    f.poli([(x, y - 96 * k), (x + 64 * k, y), (x + 20 * k, y)], piel[1])
-    f.poli([(x - 18 * k, y), (x - 2 * k, y - 56 * k), (x + 16 * k, y)], "2c2440")
-    for dx, dy, a in ((-38, -26, 0), (34, -30, 1), (-12, -72, 2)):
-        f.poli([(x + dx * k - 9 * k, y + dy * k - 7 * k), (x + dx * k + 8 * k, y + dy * k - 9 * k), (x + dx * k + 10 * k, y + dy * k + 8 * k), (x + dx * k - 8 * k, y + dy * k + 9 * k)], retal[a])
-        for j in (-6, 0, 6):
-            f.linea([(x + (dx + j) * k, y + dy * k - 11 * k), (x + (dx + j) * k, y + dy * k - 6 * k)], "e8d6b4", 1.2)
-
-
-def campamento():
-    f = Fondo("2c3560")
-    cielo(f, ("232a55", "2f3868", "42487d", "625b8f", "8d6f98", "c08a94"), 214)
-    rng = np.random.default_rng(5)
-    for i in range(70):
-        f.caja(rng.integers(0, W), int(rng.random() ** 1.6 * 130), 2, 2, ("dfe0e8", "a3a7c2", "f8e6b8")[i % 3])
-    for x, an, al in ((110, 190, 150), (560, 190, 166), (350, 150, 96)):
-        pico(f, x, 226, an, al, ("4d548a", "3f4678"), ("a9b2d6", "868fbd"))
-    loma(f, 232, 30, 2.2, "7780b0", "98a1cb")
-    f.forma([(-10, 240), (200, 230), (440, 236), (650, 228), (650, 370, 1), (-10, 370, 1)], "9aa3cc", [([(-10, 318), (200, 336), (420, 330), (660, 310), (660, 380), (-10, 380)], "7f88b7")])
-    for x, y, k in ((24, 250, 1.2), (606, 250, 1.3), (330, 238, .7)):
-        pino(f, x, y, k, ("3f5277", "354467"), "a9b2d6")
-    R = ("a8547c", "5f8f8a", "c08a50")
-    tienda_ogro(f, 118, 276, 1.05, ("9a7a78", "7a5d68"), R)
-    tienda_ogro(f, 520, 278, 1.15, ("a08070", "7f6262"), R[::-1])
-    tienda_ogro(f, 238, 254, .72, ("8f7480", "735a6e"), R)
-    tienda_ogro(f, 412, 254, .7, ("8f7480", "735a6e"), R[1:] + R[:1])
-    # La lumbre y la olla, del tamaño de un carro.
-    for rx, ry, col in ((150, 40, "a79fc0"), (112, 29, "c3a3ae"), (74, 19, "e0b08c")):
-        f.elipse(322, 312, rx, ry, col)
-    for i, a in enumerate((-46, -24, 0, 24, 46)):
-        f.elipse(322 + a, 318 + 4 * (i % 2), 11, 7, "5d5877")
-    for x, h, col in ((292, 26, "ff8933"), (312, 36, "ff8933"), (334, 34, "ff8933"), (354, 24, "ff8933"), (302, 18, "ffcf70"), (324, 24, "ffcf70"), (344, 18, "ffcf70")):
-        f.forma([(x - 10, 316), (x - 7, 316 - h * .6), (x, 316 - h, 1), (x + 8, 316 - h * .5), (x + 10, 316)], col)
-    f.forma([(270, 246, 1), (374, 246, 1), (384, 270), (366, 298), (322, 306), (278, 298), (260, 270)], "453f5e", [([(340, 242), (390, 242), (390, 306), (336, 310), (360, 280)], "37314e"), ([(272, 262), (284, 256), (284, 288), (276, 284)], "6a6488")])
-    f.elipse(322, 246, 55, 9, "625c80")
-    f.elipse(322, 246, 48, 6.4, "c9803f")
-    for x in (296, 318, 340):
-        f.elipse(x, 245, 6, 2.6, ("f0e3d2", "8bb35c", "ffb060")[x % 3])
-    for i in range(9):   # el vaho
-        f.elipse(318 + 16 * sin(i * .8), 232 - i * 13, 9 + i * 1.4, 6 + i * .7, ("8a84ab", "7c79a5", "6a6c9c")[i // 3])
-    f.linea([(352, 246), (384, 196)], "8c6a5c", 5)
-    for x, y, a in ((60, 332, 20), (560, 336, -16)):   # troncos para sentarse
-        f.caja(x - 40, y - 10, 80, 18, "6f5160")
-        f.caja(x - 40, y - 12, 80, 5, "a9b2d6")
-        f.elipse(x + 40, y - 1, 6, 9, "b48a78")
-    return f.imagen()
-
-
-# --- Los ogros: el tambor hundido, con la niebla subiendo -------------------------
-def junco(f, x, y, h, tallo, puro):
-    f.linea([(x, y), (x + h * .06, y - h)], tallo, 2)
-    f.linea([(x + 3, y), (x + 3 + h * .3, y - h * .62)], tallo, 2)
-    f.linea([(x + h * .05, y - h * .98), (x + h * .06, y - h * .78)], puro, 6)
-
-
-def rana(f, x, y, k, ojo="f6f0d8"):
-    f.elipse(x, y - 7 * k, 13 * k, 9 * k, "6fa860")
-    for s in (-1, 1):
-        f.elipse(x + s * 12 * k, y - 3 * k, 5 * k, 4 * k, "568c55")
-        f.elipse(x + s * 6 * k, y - 15 * k, 4.4 * k, 4.4 * k, "6fa860")
-        f.elipse(x + s * 6 * k, y - 15.6 * k, 2.4 * k, 2.6 * k, ojo)
-        f.caja(x + s * 6 * k - 1, y - 16 * k, 2, 3, "2c2440")
-    f.elipse(x, y - 4 * k, 9 * k, 4.6 * k, "b6d08a")
-
-
-def cienaga():
-    f = Fondo("9fb8ae")
-    cielo(f, ("5f7f8c", "739498", "88a8a2", "9fbbab", "b9ccb4", "d2dabd"), 216)
-    # Árboles pelados, cada vez más cerca.
-    for x, y, k, col in ((60, 226, .8, "86a39c"), (214, 220, .6, "93aea3"), (452, 222, .7, "8ca89f"), (590, 230, .95, "7c9a95")):
-        f.linea([(x, y), (x - 4 * k, y - 60 * k), (x + 6 * k, y - 150 * k)], col, 13 * k)
-        for s, h, l in ((-1, 70, 48), (1, 92, 56), (-1, 116, 34), (1, 134, 26)):
-            f.linea([(x, y - h * k), (x + s * l * .6 * k, y - (h + 18) * k), (x + s * l * k, y - (h + 16) * k)], col, 5 * k)
-            f.linea([(x + s * l * .8 * k, y - (h + 16) * k), (x + s * l * .82 * k, y - (h - 14) * k)], col, 2)
-    f.caja(0, 214, W, 150, "7fa093")
-    for i in range(36):   # el agua, a rayitas
-        y = 222 + i * 3.9
-        f.caja((i * 173) % 620, y, 26 + i * 1.6, 2, "a5c0ad" if i % 3 else "6a8c84")
-    for y, a, col in ((226, 210, "b7cbb8"), (246, 150, "aec5b3")):   # jirones
-        for x in (90, 330, 560):
-            f.elipse(x + y % 40, y, a * .5, 7, col)
-    f.elipse(322, 304, 226, 40, "5d7467")
-    f.elipse(322, 308, 196, 32, "4e6259")
-    # El tambor: una habitación, torcida.
-    f.forma([(204, 214, 1), (212, 292), (260, 322), (330, 328), (398, 314), (436, 276), (450, 194, 1)], "9a6c54", [([(360, 190), (460, 190), (460, 330), (344, 336), (376, 280)], "7a5349")])
-    for i, x in enumerate(range(226, 410, 26)):
-        f.linea([(x, 226 + 28 * sin((x - 200) / 250 * pi)), (x + 12, 262 + 40 * sin((x - 200) / 250 * pi)), (x + 24, 224 + 28 * sin((x - 174) / 250 * pi))], "ecd9b4", 3)
-    f.linea([(203, 214), (222, 240), (272, 258), (336, 258), (396, 242), (436, 214), (451, 190)], "b5484f", 15)
-    f.linea([(203, 209), (222, 235), (272, 253), (336, 253), (396, 237), (436, 209), (451, 185)], "d0655f", 5)
-    f.forma([(203, 206), (240, 180), (316, 166), (396, 164), (446, 178), (440, 208), (392, 232), (330, 246), (262, 246), (216, 230)], "eadcbc", [([(200, 214), (300, 250), (440, 210), (440, 250), (200, 250)], "d3c1a4")])
-    f.poli([(364, 206), (380, 196), (392, 204), (384, 218), (370, 220)], "3a2f48")   # el roto
-    for x, y, k in ((268, 200, .8), (322, 214, 1.5), (300, 182, .6), (356, 184, .7), (412, 190, .8), (240, 222, .7)):
-        rana(f, x, y, k)
-    f.elipse(322, 336, 140, 12, "4e6259")
-    f.elipse(170, 322, 34, 8, "79a06a")
-    rana(f, 170, 320, .9)
-    f.elipse(486, 330, 40, 9, "79a06a")
-    rana(f, 492, 328, 1.)
-    for x, y, h in ((22, 350, 120), (48, 356, 92), (74, 352, 134), (556, 356, 96), (586, 350, 140), (612, 356, 110)):
-        junco(f, x, y, h, "4f7a5e", "6b4a48")
-    for x, y in ((120, 150), (176, 236), (500, 140), (548, 206), (420, 110), (250, 126)):   # luces
-        f.elipse(x, y, 7, 7, "cfe6c4")
-        f.elipse(x, y, 3, 3, "fbffe6")
-    return f.imagen()
-
-
-# --- Los ogros: la fragua que no se apaga, por dentro ------------------------------
-def fragua():
-    f = Fondo("3a2b45")
-    rng = np.random.default_rng(3)
-    for j in range(13):   # roca a sillares grandes
-        for i in range(-1, 11):
-            x, y = i * 64 + (j % 2) * 32, j * 20
-            f.caja(x + 1, y + 1, 62, 18, ("42304c", "3f2e49", "46334f", "3c2c46")[(i * 3 + j * 5) % 4])
-            f.caja(x + 1, y + 1, 62, 2, "4d3a57")
-    # La boca del fuego y su resplandor, en anillos.
-    for r, col in ((210, "4a3350"), (176, "5a3a52"), (146, "704452"), (120, "8c5250")):
-        f.elipse(322, 190, r, r * .78, col)
-    f.forma([(214, 236, 1), (208, 150), (246, 92), (322, 74), (398, 92), (436, 150), (430, 236, 1)], "2c2238")
-    for a in range(11):
-        t = pi * (1.04 - a * .108)
-        x, y = 322 + 122 * cos(t), 186 - 116 * sin(t)
-        f.forma([(x - 15, y - 13, 1), (x + 15, y - 13, 1), (x + 15, y + 13, 1), (x - 15, y + 13, 1)], ("7d6a84", "6e5c78")[a % 2], [([(x - 16, y + 5), (x + 16, y + 5), (x + 16, y + 15), (x - 16, y + 15)], "574863")])
-    f.forma([(232, 236, 1), (230, 158), (262, 112), (322, 96), (382, 112), (414, 158), (412, 236, 1)], "b8402f")
-    for x, h, an, col in ((258, 74, 20, "e2614f"), (300, 112, 26, "e2614f"), (344, 104, 26, "e2614f"), (388, 78, 20, "e2614f"), (276, 62, 16, "ff8933"), (322, 90, 24, "ff8933"), (368, 64, 16, "ff8933"), (300, 48, 13, "ffcf70"), (328, 62, 15, "ffcf70"), (354, 42, 11, "ffcf70"), (326, 32, 8, "fff6d6")):
-        f.forma([(x - an, 236), (x - an * .7, 236 - h * .55), (x + an * .1, 236 - h, 1), (x + an * .75, 236 - h * .5), (x + an, 236)], col)
-    f.caja(206, 230, 232, 18, "7d6a84")
-    f.caja(206, 230, 232, 4, "a08aa0")
-    for i in range(12):
-        f.elipse(224 + i * 18, 230, 9, 6, ("3a2b45", "52384a")[i % 2])
-        f.elipse(226 + i * 18, 227, 3, 2, ("ff8933", "ffcf70")[i % 2])
-    # Herramientas colgadas, del tamaño de remos.
-    for x0 in (20, 470):
-        f.caja(x0, 66, 150, 8, "7a4f42")
-        f.caja(x0, 66, 150, 3, "9c6a52")
-        for i in range(4):
-            x, l = x0 + 20 + i * 36, (88, 108, 74, 96)[i]
-            f.caja(x - 3, 74, 6, l, "8c5f4c")
-            f.caja(x + 1, 74, 2, l, "6a4540")
-            if i % 2:
-                f.caja(x - 15, 74 + l - 6, 30, 18, "6b75a0")
-                f.caja(x - 15, 74 + l - 6, 30, 5, "a9b0d0")
-            else:
-                for d in (-1, 1):
-                    f.linea([(x, 74 + l - 4), (x + d * 9, 74 + l + 8), (x + d * 3, 74 + l + 22)], "6b75a0", 4)
-    f.poli([(0, 262), (W, 262), (W, H), (0, H)], "4d3a50")
-    for rx, ry, col in ((250, 62, "5e4354"), (180, 44, "754f54"), (110, 26, "966250")):
-        f.elipse(322, 276, rx, ry, col)
-    for i in range(30):
-        x, y = rng.integers(0, W), 270 + rng.integers(0, 86)
-        f.caja(x, y, 18, 2, "3f2f45")
-    # El yunque grande y el barril de templar.
-    f.poli([(116, 352), (132, 314), (206, 314), (222, 352)], "454e74")
-    f.forma([(70, 270, 1), (92, 262), (236, 262, 1), (244, 286), (214, 296), (206, 316, 1), (132, 316, 1), (124, 298), (96, 290)], "6b75a0", [([(60, 280), (250, 282), (250, 320), (60, 320)], "545d88")])
-    f.linea([(92, 264), (236, 264)], "a9b0d0", 4)
-    f.caja(196, 250, 30, 12, "ff8933")
-    f.caja(196, 250, 30, 4, "ffe07a")
-    f.forma([(486, 268, 1), (594, 268, 1), (602, 310), (590, 360, 1), (490, 360, 1), (478, 310)], "8c5f4c", [([(556, 262), (610, 262), (610, 364), (560, 364)], "6a4540")])
-    for y in (284, 334):
-        f.linea([(481, y), (540, y + 6), (599, y)], "454e74", 7)
-    f.elipse(540, 268, 54, 10, "6a4540")
-    f.elipse(540, 268, 47, 7.5, "4fa4b8")
-    f.elipse(526, 266, 15, 2, "92e8c0")
-    for i in range(26):   # chispas
-        a = rng.random() * pi
-        r = 80 + rng.random() * 190
-        f.caja(322 + r * cos(a), 210 - r * .8 * sin(a), 2, 2, ("ffcf70", "ff8933", "fff6d6")[i % 3])
-    return f.imagen()
-
-
-# --- Los ogros: el trono de nieve, de noche ----------------------------------------
-def trono():
-    f = Fondo("242a55")
-    cielo(f, ("1c2149", "232a58", "2d3669", "3b467c", "4d5a8f", "6470a2"), 226)
-    rng = np.random.default_rng(8)
-    for i in range(120):
-        f.caja(rng.integers(0, W), int(rng.random() ** 1.5 * 170), 1 + (i % 8 == 0), 1 + (i % 8 == 0), ("dfe0e8", "a3a7c2", "f8e6b8")[i % 3])
-    for k, col in ((0, "3f6f8c"), (1, "4f8f9a")):   # aurora
-        p = [(x, 62 + k * 15 + 20 * sin(x * .012 + k) + 7 * sin(x * .037)) for x in range(-10, W + 20, 8)]
-        for (x, y), h in zip(p, [16 + 10 * sin(i * .9 + k) for i in range(len(p))]):
-            f.caja(x, y, 8, h, col)
-    for x, an, al in ((80, 190, 168), (566, 200, 176), (210, 120, 104), (440, 130, 112)):
-        pico(f, x, 236, an, al, ("454f88", "383f72"), ("a3aedb", "7f8ac2"))
-    loma(f, 246, 24, 1.1, "6671a8", "8f9bd0")
-    f.forma([(-10, 252), (200, 244), (440, 248), (650, 242), (650, 370, 1), (-10, 370, 1)], "8c97cc", [([(-10, 330), (220, 312), (430, 318), (660, 322), (660, 380), (-10, 380)], "727db5")])
-    # Columnas de hielo a los lados.
-    for x, h, k in ((34, 190, 1.2), (116, 150, .9), (524, 150, .9), (606, 190, 1.2)):
-        y = 284 + 20 * k
-        f.poli([(x - 20 * k, y), (x - 13 * k, y - h), (x, y - h - 20 * k), (x + 14 * k, y - h + 6), (x + 21 * k, y)], "8fb4dc")
-        f.poli([(x + 4 * k, y), (x, y - h - 20 * k), (x + 14 * k, y - h + 6), (x + 21 * k, y)], "6487bf")
-        f.linea([(x - 10 * k, y - 10), (x - 7 * k, y - h + 12)], "d6ecfa", 3)
-    # El trono: un sillón para alguien enorme.
-    f.elipse(320, 296, 128, 20, "626ca5")
-    f.poli([(232, 292), (222, 120), (252, 74), (278, 96), (320, 44), (362, 96), (388, 74), (418, 120), (408, 292)], "9cc0e6")
-    f.poli([(362, 96), (388, 74), (418, 120), (408, 292), (352, 292)], "7398cf")
-    f.poli([(258, 270), (254, 132), (320, 92), (386, 132), (382, 270)], "52618f")
-    f.poli([(270, 270), (267, 140), (320, 108), (373, 140), (370, 270)], "a02b63")
-    f.poli([(336, 270), (336, 118), (373, 140), (370, 270)], "7c2257")
-    for x, y in ((296, 158), (344, 158), (320, 186), (296, 214), (344, 214)):
-        f.elipse(x, y, 4, 4, "f0c060")
-    f.caja(228, 232, 184, 50, "9cc0e6")
-    f.caja(228, 232, 184, 8, "e6f2fa")
-    f.caja(344, 240, 68, 42, "7398cf")
-    for s in (-1, 1):
-        f.caja(320 + s * 96 - 17, 200, 34, 92, "9cc0e6" if s < 0 else "7398cf")
-        f.elipse(320 + s * 96, 200, 21, 9, "e6f2fa")
-    f.forma([(266, 226), (320, 216), (374, 226), (370, 238), (320, 242), (270, 238)], "dfe0e8", [([(330, 214), (380, 222), (376, 244), (330, 246)], "b3b8da")])
-    for x in (196, 444):   # braseros apagados
-        f.caja(x - 3, 288, 6, 34, "39406f")
-        f.elipse(x, 288, 17, 7, "39406f")
-        f.elipse(x, 286, 12, 4, "2a3058")
-    for x, y, k in ((196, 344, 1.3), (448, 350, 1.4), (322, 340, 1.1)):
-        pisada(f, x, y, k, "626ca5", "7d88c0", "a8b3e0")
-    return f.imagen()
-
-
-# --- Los ogros: la cima, con el farol vacío y con el farol encendido ---------------
-def _cima(luz):
-    f = Fondo("2c3560")
-    if luz:
-        cielo(f, ("28305f", "3a3f74", "584f88", "82648f", "b3808e", "e0a48a"), 240)
-    else:
-        cielo(f, ("5f6f9e", "7483b0", "8b99bf", "a3afcc", "bcc4d6", "d3d3da"), 240)
-    rng = np.random.default_rng(6)
-    if luz:
-        for i in range(80):
-            f.caja(rng.integers(0, W), int(rng.random() ** 1.6 * 140), 2, 2, ("dfe0e8", "a3a7c2", "f8e6b8")[i % 3])
-    R, V = ((("5a5f92", "494e80"), ("b9b6d8", "9492c0")) if luz else (("8792b8", "7480a8"), ("e6ebf2", "c6d0e2")))
-    for x, an, al in ((60, 150, 76), (586, 160, 88), (180, 120, 48), (470, 120, 52)):
-        pico(f, x, 236, an, al, R, V)
-    f.caja(0, 226, W, 60, "6a6a9a" if luz else "a9b6c4")
-    loma(f, 250, 22, 3.1, "4f6178" if luz else "90a79c", "6f7f92" if luz else "a9bda9")
-    # Muy abajo, la villa, y el emporio en medio.
-    M = ("a58a94", "866f84", "5a4a66") if luz else ("dccbbd", "b7a5a5", "7d6a7a")
-    for i, (x, an) in enumerate(((206, 11), (222, 9), (238, 12), (392, 10), (408, 12), (426, 9), (184, 9), (446, 11))):
-        casa(f, x, 250 + 3 * (i % 2), an, 7, M, ("7a6292", "665282"), "ffe07a" if luz else "efe0b8", False)
-    for x, r, col in (((313, 30, "7d6f8c"), (313, 20, "a98a88")) if luz else ()):
-        f.elipse(x, 246, r, r * .6, col)
-    casa(f, 300, 253, 24, 14, ("e8cfb0", "c4a08e", "6a4a5a"), ("8a63bd", "6f4fa0"), "ffe07a")
-    N_, S_ = ("b9b0d4", "948cbc") if luz else ("eef2f6", "d3deea")
-    f.forma([(-10, 296), (90, 280), (220, 290), (320, 276), (440, 290), (560, 278), (650, 294), (650, 370, 1), (-10, 370, 1)], N_, [([(-10, 340), (200, 326), (440, 336), (660, 320), (660, 380), (-10, 380)], S_)])
-    if luz:
-        for r, col in ((124, "a8848c"), (92, "dfb088")):
-            for a in np.linspace(0, 2 * pi, 90):   # resplandor a puntitos, para no tapar el cielo
-                for q in (0, 6, 12):
-                    x, y = 320 + (r - q) * cos(a + q), 118 + (r - q) * .9 * sin(a + q)
-                    f.caja(int(x / 2) * 2, int(y / 2) * 2, 3, 3, col)
-    # El farol: cuatro patas de hierro y una jaula donde cabría una casa.
-    H_, D_, L_ = "454e74", "2f354f", "6b75a0"
-    f.elipse(320, 306, 74, 11, S_)
-    for s in (-1, 1):
-        f.linea([(320 + s * 20, 196), (320 + s * 30, 250), (320 + s * 56, 304)], D_ if s > 0 else H_, 12)
-        f.linea([(320 + s * 20, 196), (320 + s * 28, 250), (320 + s * 52, 302)], H_ if s > 0 else L_, 4)
-        f.linea([(320 + s * 30, 258), (320 - s * 12, 226)], D_, 5)
-    f.caja(290, 186, 60, 14, H_)
-    f.caja(290, 186, 60, 4, L_)
-    f.forma([(262, 78, 1), (378, 78, 1), (364, 186, 1), (276, 186, 1)], "ffcf70" if luz else "7f8db0", [([(330, 74), (384, 74), (370, 190), (330, 190)], "ffb050" if luz else "6f7da2")])
-    if luz:
-        f.elipse(320, 136, 38, 44, "ffe9a0")
-        f.elipse(320, 138, 24, 30, "fffbe0")
-    else:   # por los cristales se ve el cielo
-        f.forma([(278, 86, 1), (316, 86, 1), (314, 180, 1), (286, 180, 1)], "9aa8c6")
-        f.forma([(325, 86, 1), (364, 86, 1), (354, 180, 1), (326, 180, 1)], "93a1c0")
-        f.linea([(286, 100), (298, 90)], "dfe6ef", 3)
-    for x0, x1 in ((262, 276), (320, 320), (378, 364)):
-        f.linea([(x0, 78), (x1, 188)], D_, 7)
-        f.linea([(x0 - 2, 78), (x1 - 2, 188)], L_, 2)
-    f.caja(266, 128, 108, 5, D_)
-    f.forma([(250, 82, 1), (390, 82, 1), (352, 46), (330, 34, 1), (310, 34, 1), (288, 46)], H_, [([(334, 30), (396, 30), (396, 90), (346, 90)], D_), ([(262, 78), (292, 50), (304, 44), (284, 78)], L_)])
-    f.elipse(320, 78, 72, 7, D_)
-    f.elipse(320, 30, 8, 8, L_)
-    f.elipse(320, 30, 4, 4, H_)
-    f.forma([(244, 72), (300, 44), (344, 44), (396, 72), (372, 70), (346, 58), (318, 62), (290, 58), (268, 70)], "f8fafb" if not luz else "ffe9c9")
-    for x, y, k in ((30, 306, 1.4), (92, 296, .9), (560, 298, 1.), (614, 310, 1.5)):
-        pino(f, x, y, k, ("4c5f82", "3d4d70") if luz else ("6f95a0", "587c8d"), N_)
-    if luz:
-        for i, (x, k) in enumerate(((150, 1.), (196, .7), (236, .5), (404, .5), (448, .8), (498, 1.))):   # los ogros, sentados de espaldas
-            y = 338 + 8 * (i % 2)
-            f.elipse(x, y - 14 * k, 22 * k, 20 * k, "4b4468")
-            f.elipse(x, y - 40 * k, 15 * k, 13 * k, "4b4468")
-            for s in (-1, 1):
-                f.forma([(x + s * 8 * k, y - 48 * k, 1), (x + s * 14 * k, y - 62 * k, 1), (x + s * 14 * k, y - 46 * k, 1)], "c9b69a")
-            f.linea([(x - 12 * k, y - 50 * k), (x, y - 54 * k), (x + 12 * k, y - 50 * k)], "ffcf8a", 2)
-    else:
-        for i in range(8):
-            pisada(f, 214 + i * 17, 352 - i * 7, .8 - i * .06, "b7c7da", "c9d6e4", "f8fafb")
-    return f.imagen()
-
-
-def cima():
-    return _cima(False)
-
-
-def cima_luz():
-    return _cima(True)
 
 
 def dibujo():
@@ -677,11 +1086,20 @@ def dibujo():
     return f.imagen()[:104, :176]
 
 
+ESCENAS = (camino, tienda, tejado, nieve, campamento, cienaga, fragua, trono, cima, cima_luz, dibujo)
+
+
+def _hacer(escena):
+    return escena()
+
+
 def main():
     sale = pathlib.Path(__file__).resolve().parents[2] / "godot/art/sprites/ui/episodios"
     sale.mkdir(exist_ok=True)
-    for hace in (camino, tienda, tejado, nieve, campamento, cienaga, fragua, trono, cima, cima_luz, dibujo):
-        Image.fromarray(hace()).save(sale / f"{hace.__name__}.png", optimize=True)
+    quiero = [h for h in ESCENAS if len(sys.argv) < 2 or h.__name__ in sys.argv[1:]]
+    with Pool(min(5, len(quiero))) as p:
+        for hace, im in zip(quiero, p.imap(_hacer, quiero)):
+            Image.fromarray(im).save(sale / f"{hace.__name__}.png", optimize=True)
 
 
 if __name__ == "__main__":

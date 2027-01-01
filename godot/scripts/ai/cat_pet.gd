@@ -3,7 +3,7 @@ extends CharacterBody2D
 ## sentarse, acicalarse, jugar (abalanzarse) y seguir a la protagonista.
 ## Clic izquierdo → menú contextual (seguir con la cámara). Emotes sueltos.
 
-enum State { SLEEP, WANDER, SIT, GROOM, PLAY, FOLLOW, CHASE, PORTAL, PUEBLO }
+enum State { SLEEP, WANDER, SIT, GROOM, PLAY, FOLLOW, CHASE, PORTAL, PUEBLO, PESCA }
 
 ## Cuánto tarda en volverle cada gana, en segundos.
 const VUELVE: Dictionary = {&"sueno": 160.0, &"juego": 90.0, &"mimos": 120.0, &"curiosidad": 260.0}
@@ -41,6 +41,7 @@ var _follow_after_portal: bool = false  ## true: tras cruzar, retomar el seguimi
 var _affection: float = 0.6  ## cariño 0..1: sube al acariciar, baja despacio
 var ganas: Dictionary = {&"sueno": 0.3, &"juego": 0.4, &"mimos": 0.3, &"curiosidad": 0.3}   ## 0..1; mandan en lo que hace
 var paseo: PaseoVilla = null   ## mientras anda por la villa
+var _antes_de_pescar: Vector2 = Vector2.INF   ## a dónde volver cuando recojan la caña
 var _react_cd: float = 0.0  ## cooldown para reaccionar a eventos del local
 
 @onready var _spr: AnimatedSprite2D = $AnimatedSprite2D
@@ -166,6 +167,7 @@ func _cat_state_label() -> String:
 		State.CHASE: return "🦋 Cazando"
 		State.PORTAL: return "🌀 Al portal"
 		State.PUEBLO: return paseo.que_hace()
+		State.PESCA: return "Mirando pescar"
 		_: return "…"
 
 
@@ -178,7 +180,7 @@ func _portrait_texture() -> Texture2D:
 ## Mimo: corazones, ronroneo y se sienta feliz un rato.
 func pet() -> void:
 	ganas.mimos = 0.0
-	if paseo == null:
+	if paseo == null and state != State.PESCA:
 		state = State.SIT
 		_timer = randf_range(3.0, 5.0)
 		velocity = Vector2.ZERO
@@ -281,7 +283,47 @@ func _physics_process(delta: float) -> void:
 			if not paseo.anda(delta):
 				paseo = null
 				_next_activity()
+		State.PESCA:
+			var falta: Vector2 = _wander_target - global_position
+			velocity = falta.normalized() * FOLLOW_SPEED if falta.length() > 5.0 else Vector2.ZERO
+			if velocity != Vector2.ZERO:
+				move_and_slide()
+				if _timer <= 0.0:   # algo estorba en la orilla: se sienta donde está
+					_wander_target = global_position
 	_update_anim()
+
+
+## Alguien pesca: va a sentarse en `sitio` a esperar. False si anda de paseo.
+func ir_a_ver_pescar(sitio: Vector2) -> bool:
+	if paseo != null or state in [State.PORTAL, State.PUEBLO]:
+		return false
+	_antes_de_pescar = Vector2.INF
+	if _visual_region_at(global_position) != &"natural" or global_position.distance_to(sitio) > 500.0:
+		_antes_de_pescar = global_position
+		global_position = sitio + Vector2(0, 46)
+		_set_zone_visual(&"natural")
+		_puff(_emote, "🌀")
+	scale = Vector2.ONE
+	_wander_target = sitio
+	_timer = 6.0
+	state = State.PESCA
+	return true
+
+
+func ver_pez() -> void:
+	if state == State.PESCA:
+		ganas.mimos *= 0.7
+		_squash()
+		_puff(_emote, "🐟")
+
+
+func dejar_de_mirar() -> void:
+	if state != State.PESCA:
+		return
+	if _antes_de_pescar.is_finite():
+		global_position = _antes_de_pescar
+		_set_zone_visual(_zone_name_at(_antes_de_pescar))
+	_next_activity()
 
 
 func _wake() -> void:
@@ -578,7 +620,7 @@ func _maybe_beg(delta: float) -> void:
 	_puff(_emote, "♥")
 	_facing = &"side" if absf(d.x) > absf(d.y) else (&"down" if d.y > 0.0 else &"up")
 	_facing_x = signf(d.x)
-	if randf() < 0.5:
+	if state != State.PESCA and randf() < 0.5:
 		state = State.SIT
 		_timer = randf_range(2.0, 4.0)
 		velocity = Vector2.ZERO
@@ -614,7 +656,7 @@ func _update_anim() -> void:
 		if _spr.animation != &"groom":
 			_spr.play(&"groom")
 		return
-	if state == State.SIT:
+	if state == State.SIT or (state == State.PESCA and velocity == Vector2.ZERO):
 		if _spr.animation != &"sit":
 			_spr.play(&"sit")
 		return

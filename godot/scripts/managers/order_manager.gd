@@ -28,6 +28,11 @@ var _possible_orders: Array[OrderData] = []
 var _active: Array[ActiveOrder] = []
 ## Probabilidad de que el siguiente sea un conocido que viene a por lo de siempre.
 const HABITUAL_CHANCE: float = 0.28
+## Y de que sea alguien que no sabe qué pedir (ver Misterios). De uno en uno.
+const MISTERIO_CHANCE: float = 0.14
+const PROPINA_MISTERIO: float = 1.5
+var misterio_abierto: ActiveOrder = null   ## el que enseña el panel
+var _ultimo_misterio: StringName = &""
 
 # Wired by game_bootstrap at scene load.
 var customer_scene: PackedScene = null
@@ -97,6 +102,13 @@ func generate_new_order() -> OrderData:
 		if grande != null:
 			skin = MIGAS
 			order_data = grande
+	if order_data == null and randf() < MISTERIO_CHANCE and not TutorialManager.active:
+		order_data = pedido_misterio()
+	if order_data == null:
+		var antojo: ItemData = RecepcionManager.antojo()
+		if antojo != null:
+			order_data = _pedido_de(antojo)
+			order_data.display_name = "Lo ha visto en el escaparate: %s" % antojo.display_name
 	# ponytail: 40% procedurales si hay recetas unlocked, 60% catálogo fijo.
 	# Si no hay catálogo Y no hay recetas, no spawnea nada.
 	if order_data == null and randf() < PROCEDURAL_CHANCE:
@@ -125,7 +137,7 @@ func generate_new_order() -> OrderData:
 	_spawn_customer_for(entry)
 	order_generated.emit(order_data)
 	queue_changed.emit()
-	print("[Order] New: %d x %s (slot %d)" % [order_data.requested_quantity, order_data.requested_item.display_name, entry.counter_slot])
+	print("[Order] New: %s (slot %d)" % [order_data.display_name, entry.counter_slot])
 	return order_data
 
 
@@ -240,8 +252,8 @@ func entregar(entry: ActiveOrder) -> bool:
 func _on_customer_expired(customer, entry: ActiveOrder) -> void:
 	# Solo registramos como perdido si el customer realmente NO recibió su pedido.
 	# entry.completed se setea ANTES de que el customer empiece a irse contento.
-	if entry == null or entry.completed:
-		return
+	if entry == null or entry.completed or entry.data.misterio != &"":
+		return   # por escuchar no se pierde nada
 	_record_history(entry, false)
 	if _active.has(entry):
 		order_expired.emit(entry.data)
@@ -294,14 +306,14 @@ func get_active_count() -> int:
 func get_current_order() -> OrderData:
 	# Compat shim: devuelve la primera orden activa NO completada.
 	for a in _active:
-		if not a.completed and a.data != null:
+		if not a.completed and a.data != null and a.data.misterio == &"":
 			return a.data
 	return null
 
 
 func get_current_customer():
 	for a in _active:
-		if not a.completed and a.customer != null:
+		if not a.completed and a.customer != null and a.data.misterio == &"":
 			return a.customer
 	return null
 
@@ -334,7 +346,7 @@ func try_complete_at(index: int) -> bool:
 	if entry.completed:
 		return false  # ya entregada, esperando que el cliente salga
 	var order: OrderData = entry.data
-	if order == null:
+	if order == null or order.requested_item == null:
 		return false
 	var needed: Array = [{"item": order.requested_item, "qty": order.requested_quantity}]
 	# Marcar antes de consumir para que cualquier signal en cascada vea el estado correcto.
@@ -501,6 +513,11 @@ func _alguien(tier: int) -> StringName:
 	var grupo: Array = (CustomerAI.VIP_POOL if tier >= 2 else CustomerAI.NPC_POOL).map(
 		func(p: String) -> StringName: return StringName(p.get_file().get_basename()))
 	var libres: Array = grupo.filter(func(s): return s not in dentro)
+	# El escaparate llama a los suyos.
+	if randf() < RecepcionManager.tiron():
+		var suyos: Array = Temas.T[RecepcionManager.tema].gente.filter(func(s): return s not in dentro)
+		if not suyos.is_empty():
+			return suyos.pick_random()
 	# Los vecinos que han vuelto a la villa compran aquí a menudo.
 	var vecinos: Array = VillaManager.vueltos().filter(func(s): return s not in dentro)
 	if not vecinos.is_empty() and randf() < VECINO_CHANCE:
@@ -558,6 +575,46 @@ func _pedido_de_ogros() -> OrderData:
 	return d
 
 
+## Alguien que cuenta lo que le pasa. null si hoy no se le podría arreglar a nadie.
+func pedido_misterio() -> OrderData:
+	if _active.any(func(a): return a.data.misterio != &""):
+		return null
+	var m: StringName = Misterios.uno(func(id): return _is_orderable(_find_item_by_id(id)), [_ultimo_misterio])
+	if m == &"":
+		return null
+	_ultimo_misterio = m
+	var d := OrderData.new()
+	d.id = StringName("proc_misterio_%s" % m)
+	d.misterio = m
+	d.display_name = "No sabe qué pedir"
+	return d
+
+
+## Le das `item` a quien no sabía qué pedir. Si era eso, deja propina y se acuerda de ti
+## el doble; si no, lo paga como cualquier pedido y se ríe.
+func dar(entry: ActiveOrder, item: ItemData) -> bool:
+	if not _active.has(entry) or entry.data.misterio == &"" or InventoryManager.get_item_count(item) < 1:
+		return false
+	var m: StringName = entry.data.misterio
+	var bien: bool = Misterios.acierta(m, item)
+	var d: OrderData = entry.data
+	d.misterio = &""
+	d.requested_item = item
+	d.tier = maxi(1, item.tier)
+	d.coin_reward = int(item.base_value * (1.0 + d.tier * 0.3) * (PROPINA_MISTERIO if bien else 1.0)) + (10 if bien else 0)
+	d.reputation_reward = d.tier + (2 if bien else 0)
+	if bien:
+		AlbumManager.served[entry.skin] = AlbumManager.get_count(entry.skin) + 1
+	AlbumManager.apuntar_misterio(m, item.id, bien)
+	if not try_complete_at(_active.find(entry)):
+		d.misterio = m
+		d.requested_item = null
+		return false
+	if is_instance_valid(entry.customer):
+		entry.customer._bocadillo(Misterios.en_dos(Misterios.M[m].bien if bien else Misterios.NO_ERA.pick_random()), 6.0)
+	return true
+
+
 func _pedido_de(item: ItemData) -> OrderData:
 	var tier: int = max(1, item.tier)
 	var max_qty: int = max(1, 4 - tier)
@@ -594,6 +651,7 @@ func get_save_state() -> Dictionary:
 			"apartado": a.apartado,
 			"is_procedural": is_proc,
 			"skin": String(a.skin),
+			"misterio": String(a.data.misterio),
 		}
 		if is_proc:
 			entry["item_id"] = item_id
@@ -649,7 +707,7 @@ func load_save_state(data: Dictionary) -> void:
 func _quitar_imposibles() -> void:
 	for a in _active.duplicate():
 		var i: ItemData = a.data.requested_item
-		if _can_craft_now(i) or InventoryManager.get_item_count(i) >= a.data.requested_quantity:
+		if a.data.misterio != &"" or _can_craft_now(i) or InventoryManager.get_item_count(i) >= a.data.requested_quantity:
 			continue
 		_active.erase(a)
 		if is_instance_valid(a.customer):
@@ -662,9 +720,11 @@ func _quitar_imposibles() -> void:
 func _rebuild_procedural(entry: Dictionary) -> OrderData:
 	var item_id := StringName(entry.get("item_id", ""))
 	var item: ItemData = _find_item_by_id(item_id)
-	if item == null:
+	var m := StringName(entry.get("misterio", ""))
+	if item == null and not Misterios.M.has(m):
 		return null
 	var d := OrderData.new()
+	d.misterio = m
 	d.id = StringName(entry.get("id", ""))
 	d.display_name = entry.get("display_name", "")
 	d.requested_item = item

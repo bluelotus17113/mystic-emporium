@@ -14,21 +14,21 @@ func _ready() -> void:
 	UIManager.register_panel(PANEL_NAME, self)
 	_close.pressed.connect(UIManager.close_active)
 	_pestana = IslaPanel._boton("", func():
-		_fauna = not _fauna
+		_pagina = (_pagina + 1) % PAGINAS.size()
 		_abrir(&""))
 	_close.add_sibling(_pestana)
 	_close.get_parent().move_child(_pestana, _close.get_index())
 	_grid.columns = COLS
 	visibility_changed.connect(func():
 		_dentro_de = &""
-		_fauna = false
+		_pagina = 0
 		if visible:
 			_rebuild())
 	AlbumManager.album_updated.connect(func(_s):
 		if visible:
 			_rebuild())
 	IslaManager.cambio.connect(func():
-		if visible and _fauna:
+		if visible and _pagina == 1:
 			_rebuild())
 
 
@@ -43,7 +43,8 @@ func _all_skins() -> Array:
 
 ## La ficha de alguien por dentro: sus capítulos y el encargo que tiene pendiente.
 var _dentro_de: StringName = &""
-var _fauna: bool = false   ## la página de criaturas en vez de la de clientes
+const PAGINAS: Array[String] = ["Clientes", "Criaturas", "Peces"]
+var _pagina: int = 0
 var _pestana: Button
 
 
@@ -120,9 +121,12 @@ func _rebuild() -> void:
 	if _dentro_de != &"":
 		_historia(_dentro_de)
 		return
-	_pestana.text = "Clientes" if _fauna else "Criaturas"
-	if _fauna:
+	_pestana.text = PAGINAS[(_pagina + 1) % PAGINAS.size()]
+	if _pagina == 1:
 		_criaturas()
+		return
+	if _pagina == 2:
+		_peces()
 		return
 	_grid.columns = COLS
 	var skins: Array = _all_skins()
@@ -156,6 +160,32 @@ func _criaturas() -> void:
 		f.add_child(v)
 		v.add_child(MesaMezcla._texto(e.nombre if ya else "???", UIPalette.GOLD if ya else UIPalette.TEXT_OFF))
 		v.add_child(MesaMezcla._texto(e.texto if ya else "Vive en: %s" % e.donde, UIPalette.TEXT if ya else UIPalette.TEXT_OFF))
+
+
+func _peces() -> void:
+	var hay: int = AlbumManager.peces.size()
+	_title.text = "Peces del estanque: %d de %d" % [hay, Peces.P.size()]
+	_grid.columns = 2
+	for id in Peces.P:
+		var p: Dictionary = Peces.P[id]
+		var f: Dictionary = AlbumManager.peces.get(String(id), {})
+		var ya: bool = not f.is_empty()
+		var caja := IslaPanel._caja(UIPalette.borde(0.5 if ya else 0.2))
+		caja.custom_minimum_size = Vector2(470, 118)
+		_grid.add_child(caja)
+		var fila := HBoxContainer.new()
+		fila.add_theme_constant_override(&"separation", 12)
+		caja.add_child(fila)
+		var i := MesaMezcla._icono(Peces.icono(id), 96)
+		if not ya:
+			i.modulate = Color(0.06, 0.05, 0.09, 0.9)
+		fila.add_child(i)
+		var v := VBoxContainer.new()
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		fila.add_child(v)
+		v.add_child(MesaMezcla._texto("%s · %d cm" % [p.nombre, int(f.cm)] if ya else "???", UIPalette.GOLD if ya else UIPalette.TEXT_OFF))
+		v.add_child(MesaMezcla._texto(p.texto if ya else Peces.cuando(id) + ".", UIPalette.TEXT if ya else UIPalette.TEXT_OFF))
 
 
 func _build_entry(skin: StringName) -> Control:

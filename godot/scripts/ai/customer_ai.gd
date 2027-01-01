@@ -141,6 +141,9 @@ func setup(p_order: OrderData, p_counter: Node2D, p_exit: Node2D) -> void:
 	patience_seconds *= 1.0 + VillaManager.efecto(&"paciencia") + RecepcionManager.paciencia()
 	if order != null:   # lo de Migas son diez unidades: sabe que tarda
 		patience_seconds *= maxf(1.0, order.requested_quantity / 4.0)
+		if order.misterio != &"":   # quien no sabe lo que quiere no tiene prisa
+			patience_seconds *= 2.0
+			_hacer_pulsable()
 	_patience_remaining = patience_seconds * personality.patience_mult
 	move_speed *= personality.speed_mult
 	_apply_skin()
@@ -400,6 +403,11 @@ func _process(delta: float) -> void:
 		if _patience_remaining <= 0.0:
 			_has_expired = true
 			expired.emit(self)
+			if order != null and order.misterio != &"":
+				_bocadillo("Ya se me pasará. ¡Gracias por escuchar!")
+				label.hide()
+				leave()
+				return
 			NotificationManager.post("Cliente impaciente se fue: %s" % (order.display_name if order else "—"), NotificationManager.Kind.ALERT)
 			leave()
 
@@ -644,7 +652,7 @@ func _acabar_parada() -> void:
 		z_index = 0
 	if p.tipo == &"butaca":
 		butaca = Vector2.INF
-	if p.tipo == &"vitrina" and is_instance_valid(p.nodo) and randf() < (0.6 if order == null else 0.25) \
+	if p.tipo == &"vitrina" and is_instance_valid(p.nodo) and randf() < (0.6 if order == null else 0.25) + (0.25 if Temas.casa(RecepcionManager.tema, p.nodo.item) else 0.0) \
 			and RecepcionManager.vender(p.nodo, self):
 		_bocadillo("¡Me lo llevo! Y quédate el cambio." if especial else ["¡Me lo llevo!", "Justo lo que buscaba.", "Qué bonito, para mí."].pick_random())
 
@@ -727,6 +735,24 @@ func _ofrecer(regalo: ItemData) -> void:
 	tw.tween_callback(s.queue_free)
 
 
+## Solo quien no sabe qué pedir: se le pulsa para oírle.
+func _hacer_pulsable() -> void:
+	var a := Area2D.new()
+	var f := CollisionShape2D.new()
+	f.shape = RectangleShape2D.new()
+	f.shape.size = Vector2(44, 92)
+	f.position = Vector2(0, -44)
+	a.add_child(f)
+	add_child(a)
+	a.input_event.connect(func(_v, e, _s):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT \
+				and state == GameEnums.WorkerState.WAITING and not BuildManager.is_active():
+			for o in OrderManager.get_active_orders():
+				if o.customer == self:
+					OrderManager.misterio_abierto = o
+					UIManager.open(&"misterio"))
+
+
 func leave() -> void:
 	butaca = Vector2.INF
 	if _is_seated:
@@ -742,7 +768,7 @@ func leave() -> void:
 
 
 func _update_label() -> void:
-	if order == null or order.requested_item == null:
+	if order == null or (order.requested_item == null and order.misterio == &""):
 		return
 	label.pedir(order, personality.emoji, AlbumManager.nombre(skin_name) if AlbumManager.es_conocido(skin_name) else "")
 

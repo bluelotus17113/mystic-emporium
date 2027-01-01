@@ -57,7 +57,7 @@ func _process(delta: float) -> void:
 ## Los pedidos ordenados como en la cola: primero los VIP, luego por llegada.
 func _pedidos() -> Array:
 	var activos: Array = OrderManager.get_active_orders().filter(
-		func(e): return e != null and e.data != null and e.data.requested_item != null)
+		func(e): return e != null and e.data != null and (e.data.requested_item != null or e.data.misterio != &""))
 	activos.sort_custom(func(a, b): return int(a.data.tier) > int(b.data.tier))
 	return activos
 
@@ -131,12 +131,12 @@ func _ticket(entry) -> Button:
 	ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	ico.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	ico.texture = entry.data.requested_item.icon
+	ico.texture = PedidoGlobo.DUDA if entry.data.misterio != &"" else entry.data.requested_item.icon
 	fila.add_child(ico)
 
 	var cant := Label.new()
 	cant.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cant.text = "×%d" % entry.data.requested_quantity
+	cant.text = "×%d" % entry.data.requested_quantity if entry.data.misterio == &"" else ""
 	UIPalette.fuente(cant)
 	cant.add_theme_color_override(&"font_color", UIPalette.TEXT)
 	# Este contorno sí hace falta y es fino: la cifra cae encima del sprite del
@@ -173,6 +173,12 @@ func _refrescar_estado() -> void:
 		var b = _tickets[entry]
 		if not is_instance_valid(b) or entry.data == null:
 			continue
+		if entry.data.misterio != &"":
+			_pintar(b, UIPalette.ARCANE)
+			b.tooltip_text = "%s no sabe qué pedir.\n\nClic: escucharle" % AlbumManager.nombre(entry.skin)
+			continue
+		if entry.data.requested_item == null:
+			continue
 		var tengo: int = InventoryManager.get_item_count(entry.data.requested_item)
 		var falta: int = entry.data.requested_quantity
 		var puedo: bool = tengo >= falta and not entry.completed
@@ -208,6 +214,10 @@ func _refrescar_paciencia() -> void:
 func _entregar(entry) -> void:
 	# Entre pintar el ticket y pulsarlo, la cola puede haber cambiado (otro pedido
 	# caducó, un worker entregó por su cuenta).
+	if entry.data.misterio != &"":
+		OrderManager.misterio_abierto = entry
+		UIManager.open(&"misterio")
+		return
 	if not OrderManager.get_active_orders().has(entry) or OrderManager.entregar(entry):
 		return
 	if Guia.fabricar(Guia.plan(entry.data.requested_item, entry.data.requested_quantity)) == 0:
