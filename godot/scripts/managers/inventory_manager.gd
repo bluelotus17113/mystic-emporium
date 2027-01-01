@@ -1,5 +1,6 @@
 extends Node
 
+signal hueco_cambiado   ## lo que cabe (o lo que hay, al cargar)
 signal coins_changed(new_amount: int)
 signal item_changed(item: ItemData, new_quantity: int)
 signal inventory_full(item: ItemData)
@@ -188,6 +189,7 @@ func contar_armarios(menos: Node = null) -> void:
 	for a in get_tree().get_nodes_in_group("storage"):
 		if a != menos:
 			max_capacity += a.capacity_bonus
+	hueco_cambiado.emit()
 
 
 func reset_for_prestige() -> void:
@@ -226,9 +228,9 @@ func load_save_state(data: Dictionary) -> void:
 	var cs: Dictionary = data.get("calidad", {})
 	for id in cs:
 		calidad[StringName(id)] = [int(cs[id][0]), int(cs[id][1])]
+	_cache_dirty = true
 	contar_armarios()
 	reputation = data.get("reputation", 0)
-	_cache_dirty = true
 	# Note: item_lookup must be rebuilt by re-loading ItemData resources at boot.
 	coins_changed.emit(arcane_coins)
 	reputation_changed.emit(reputation)

@@ -35,6 +35,8 @@ func _ready() -> void:
 		await _sonido()
 	if toca.call(4):
 		await _vinculos()
+		await _mascotas()
+		await _paseos()
 	if toca.call(3):
 		_estudios()
 		await _expediciones()
@@ -396,6 +398,22 @@ func _llegadas() -> void:
 		_ok("%s: llega, se lo lleva y se va" % q, g.dentro and g.cobra > 0.0 and g.fin > g.cobra,
 				"cobra a los %.0f s, fuera a los %.0f" % [g.cobra, g.fin])
 	_ok("quien se arrepiente se marcha sin entrar", idos.all(func(c): return not is_instance_valid(c)))
+	# Dos que se van a la vez, uno por cada lado, no se taponan en la puerta.
+	var dos: Array = []
+	for lado in [-50, 50]:
+		var c: CustomerAI = OrderManager.customer_scene.instantiate()
+		c.skin_name = &"npc_genio"
+		OrderManager.spawn_point.get_parent().add_child(c)
+		c.setup(null, OrderManager.counter_point, OrderManager.exit_point)
+		c.global_position = OrderManager.exit_point.global_position + Vector2(lado, 90)
+		c.move_speed = 90.0
+		c.leave()
+		dos.append(c)
+	await get_tree().create_timer(5.0).timeout
+	_ok("dos que salen a la vez no se taponan", dos.all(func(c): return not is_instance_valid(c) or c._yendose))
+	for c in dos:
+		if is_instance_valid(c):
+			c.free()
 
 
 ## La isla y sus biomas: nada de lo guardado queda en el agua, y se anda sin cruzar roca.
@@ -936,7 +954,7 @@ func _villa() -> void:
 	var cam: Node = get_tree().get_first_node_in_group("zone_camera")
 	cam.goto_zone(&"taller")
 	var hora: float = CalendarManager._hora_forzada
-	CalendarManager._hora_forzada = 0.5
+	CalendarManager.fijar_hora(0.5)
 	CalendarManager.time_of_day = 0.5
 	var tienda := Rect2(362, 300, 1028, 219)
 	var dentro: int = 0
@@ -1835,7 +1853,7 @@ func _reacciones() -> void:
 	for paso in 20:
 		villa._process(0.1)
 	_ok("de noche no se desvanece celebrando", hada.spr.modulate.a == 1.0)
-	CalendarManager._hora_forzada = 0.5
+	CalendarManager.fijar_hora(0.5)
 	CalendarManager.time_of_day = 0.5
 	for paso in 100:
 		villa._process(0.1)
@@ -2296,3 +2314,152 @@ func _vinculos() -> void:
 		if is_instance_valid(w):
 			w.add_to_group("workers")
 			w.set_physics_process(true)
+
+
+## El refugio: se reconstruye, se adopta, se mudan, traen cosas y todo se guarda.
+## Las mascotas salen a la villa, tratan con la gente y vuelven solas.
+func _paseos() -> void:
+	var antes: Dictionary = VillaManager.get_save_state()
+	var villa := get_tree().get_first_node_in_group("villa_viva") as VillaViva
+	VillaManager.load_save_state({"hechos": VillaManager.PROYECTOS.map(func(p): return String(p.id))})
+	villa._al_dia()
+	get_tree().get_first_node_in_group("zone_camera").goto_zone(&"recepcion")
+	MascotaManager.load_save_state({"gato": {}, "zorro": {"en_casa": true}, "dragon": {"en_casa": true}})
+	await get_tree().process_frame
+	CalendarManager.fijar_hora(0.5)
+	await get_tree().create_timer(1.5).timeout
+	_ok("de día se puede salir", PaseoVilla.puede(MascotaManager.nodo(&"gato")), CalendarManager.get_darkness())
+	# Cada gana lleva a lo suyo, sin azar que lo tape.
+	var g: CharacterBody2D = MascotaManager.nodo(&"gato")
+	g.global_position = Vector2(-500, 60)
+	g.home_position = g.global_position
+	var cuenta: Dictionary = {}
+	for i in 60:
+		g.ganas = {&"sueno": 1.0, &"juego": 0.0, &"mimos": 0.0, &"curiosidad": 0.0}
+		g._next_activity()
+		cuenta[g.state] = cuenta.get(g.state, 0) + 1
+	_ok("con sueño duerme casi siempre", cuenta.get(g.State.SLEEP, 0) > 50, cuenta)
+	Engine.time_scale = 6.0
+	var visto: Dictionary = {}
+	var malos: Array = []
+	var t: float = 0.0
+	var trio: Array = [&"gato", &"zorro", &"dragon"].map(func(id): return MascotaManager.nodo(id))
+	for m in trio:
+		m.global_position = Vector2(-500, 60)
+		m._ponerse_a(&"sentarse")
+	_ok("salen", g._ponerse_a(&"pueblo") and trio[1]._ponerse_a(&"pueblo"))
+	g.paseo.planes = [{"tipo": &"vecino"}, {"tipo": &"siesta"}, {"tipo": &"palomas"}, {"tipo": &"casa"}]
+	var suyo: PaseoVilla = g.paseo
+	var del_zorro: PaseoVilla = trio[1].paseo
+	while t < 300.0 and (g.paseo == suyo or trio[1].paseo == del_zorro):
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		for m in [g, trio[1]]:
+			if m.paseo == null or not m.is_in_group("mascotas_fuera"):
+				continue
+			visto[m.especie] = true
+			if m.is_in_group("pets") or (m.global_position.y > -130.0 and PaseoVilla.SIN_PASAR.grow(-60.0).has_point(m.global_position)):
+				malos.append(m.global_position)
+		if get_tree().get_nodes_in_group("mascotas_fuera").size() > PaseoVilla.A_LA_VEZ:
+			malos.append("van tres")
+	_ok("llegan a la calle y vuelven", visto.size() == 2 and g.paseo != suyo and trio[1].paseo != del_zorro, "%.0f s" % t)
+	_ok("sin cruzar el emporio ni pasarse de dos", malos.is_empty(), malos.slice(0, 4))
+	_ok("hacen todo lo que llevaban pensado", suyo.hechos == PackedStringArray(["vecino", "siesta", "palomas", "casa"]), [suyo.hechos, del_zorro.hechos])
+	_ok("vuelven enteras a su sitio", [g, trio[1]].all(func(m): return m.is_in_group("pets") and m.z_index == 0 and m.modulate.a == 1.0 and m._spr.material == null))
+	_ok("el dragón va a un tejado", trio[2]._ponerse_a(&"pueblo"))
+	var vuelo: PaseoVilla = trio[2].paseo
+	vuelo.planes = [{"tipo": &"tejado"}]
+	t = 0.0
+	while t < 200.0 and trio[2].paseo == vuelo:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+	_ok("y baja", vuelo.hechos == PackedStringArray(["tejado"]) and trio[2].paseo != vuelo, "%.0f s" % t)
+	_ok("hizo una amistad", MascotaManager.tenidas[&"gato"].amigos.size() >= 1, MascotaManager.tenidas[&"gato"])
+	for i in 8:
+		MascotaManager.apunta_amistad(&"gato", "npc_bardo", 0.12)
+	_ok("con el trato sale un favorito", MascotaManager.favorito(&"gato") == "npc_bardo" and g._stats_data().any(func(l): return l.get("text", "") == AlbumManager.nombre(&"npc_bardo")))
+	var guardado: Dictionary = JSON.parse_string(JSON.stringify(MascotaManager.get_save_state()))
+	MascotaManager.load_save_state(guardado)
+	_ok("y se acuerda al volver a abrir", MascotaManager.amistad(&"gato", "npc_bardo") > 0.9 and JSON.stringify(MascotaManager.get_save_state()) == JSON.stringify(guardado))
+	_ok("todos los vecinos tienen algo que decirle", VillaViva.VECINOS.all(func(v): return v == "npc_paladin" or PaseoVilla.FRASES.has(v)))
+	CalendarManager.fijar_hora(23.5 / 24.0)
+	await get_tree().create_timer(3.0).timeout
+	_ok("de noche se quedan en casa", not g._ponerse_a(&"pueblo"), CalendarManager.get_darkness())
+	Engine.time_scale = 1.0
+	CalendarManager.fijar_hora(-1.0)
+	VillaManager.load_save_state(antes)
+	MascotaManager.load_save_state({})
+	villa._al_dia()
+
+
+func _mascotas() -> void:
+	var villa := get_tree().get_first_node_in_group("villa_viva") as VillaViva
+	var antes: Dictionary = VillaManager.get_save_state()
+	VillaManager.load_save_state({})
+	MascotaManager.load_save_state({})
+	villa._al_dia()
+	_ok("de serie solo está el gato", MascotaManager.tenidas.keys() == [&"gato"] and MascotaManager.nodo(&"gato") != null)
+	InventoryManager.arcane_coins = 1000000
+	_ok("en ruinas no se adopta ni se cobra", not MascotaManager.adoptar(&"perro") and InventoryManager.arcane_coins == 1000000 and villa._corral.is_empty())
+	VillaManager.restaurar(&"refugio")
+	_ok("al reconstruirlo salen al corral", MascotaManager.abierto() and villa._corral.size() == Mascotas.M.size() - 1, villa._corral.size())
+	_ok("hay sitio para todas", VillaViva.CORRAL.size() >= Mascotas.M.size() - 1)
+	var mon: int = InventoryManager.arcane_coins
+	_ok("adoptar cuesta lo que dice", MascotaManager.adoptar(&"perro") and mon - InventoryManager.arcane_coins == Mascotas.M[&"perro"].coste)
+	_ok("dos veces no", not MascotaManager.adoptar(&"perro"))
+	var p: Node2D = MascotaManager.nodo(&"perro")
+	_ok("y aparece junto al gato", p != null and p.global_position.distance_to(MascotaManager.nodo(&"gato").global_position) < 90.0 and villa._corral.size() == Mascotas.M.size() - 2)
+	var spr: AnimatedSprite2D = p._spr
+	_ok("con su traje en todas las posturas", Array(spr.sprite_frames.get_animation_names()).all(func(n):
+		return range(spr.sprite_frames.get_frame_count(n)).all(func(i): return spr.sprite_frames.get_frame_texture(n, i).atlas == Mascotas.hoja(&"perro"))))
+	_ok("el gato sigue siendo naranja", MascotaManager.nodo(&"gato")._spr.sprite_frames.get_frame_texture(&"sit", 0).atlas == Mascotas.hoja(&"gato"))
+	for id in [&"conejo", &"zorro", &"mapache", &"dragon", &"ceniza", &"medianoche"]:
+		MascotaManager.adoptar(id)
+	_ok("tres contigo y el resto al corral", MascotaManager.acompanan() == 3 and MascotaManager.tenidas.size() == Mascotas.M.size() and villa._corral.size() == 4, villa._corral.size())
+	_ok("sin sitio no cabe otra", not MascotaManager.mudar(&"dragon", true))
+	_ok("cambiarlas es gratis", MascotaManager.mudar(&"perro", false) and MascotaManager.mudar(&"dragon", true) and MascotaManager.nodo(&"perro") == null and MascotaManager.nodo(&"dragon") != null)
+	_ok("el gato no se muda", not MascotaManager.mudar(&"gato", false))
+	MascotaManager.renombrar(&"dragon", "  Tetera  ")
+	MascotaManager.renombrar(&"gato", "   ")
+	_ok("se les cambia el nombre, pero no a nada", MascotaManager.nombre(&"dragon") == "Tetera" and MascotaManager.nombre(&"gato") == "Canela")
+	var d: Node2D = MascotaManager.nodo(&"dragon")
+	d.pet()
+	d._affection = 1.0
+	_ok("lo que traen existe", Mascotas.M.values().all(func(m): return m.trae.all(func(i): return ResourceLoader.exists("res://data/items/%s.tres" % i))))
+	InventoryManager.max_capacity = 5000
+	var total: int = InventoryManager.get_total_count()
+	for id in MascotaManager.tenidas:
+		if MascotaManager.nodo(id) != null:
+			MascotaManager.nodo(id)._affection = 1.0
+	MascotaManager._amanece(1, 0)
+	_ok("con cariño, un regalo de cada una", InventoryManager.get_total_count() - total == 3, InventoryManager.get_total_count() - total)
+	var guardado: Dictionary = JSON.parse_string(JSON.stringify(MascotaManager.get_save_state()))
+	MascotaManager.load_save_state({})
+	await get_tree().process_frame
+	_ok("sin guardar no queda ninguna", get_tree().get_nodes_in_group("pets").size() == 1)
+	MascotaManager.load_save_state(guardado)
+	_ok("se guardan y vuelven", MascotaManager.nombre(&"dragon") == "Tetera" and MascotaManager.nodo(&"dragon") != null and MascotaManager.acompanan() == 3
+			and is_equal_approx(MascotaManager.nodo(&"dragon")._affection, 1.0) and JSON.stringify(MascotaManager.get_save_state()) == JSON.stringify(guardado))
+	Engine.time_scale = 4.0
+	for i in 40:
+		for n in get_tree().get_nodes_in_group("pets"):
+			n._next_activity(true)
+		await get_tree().create_timer(0.5).timeout
+	Engine.time_scale = 1.0
+	_ok("y andan por ahí sin salirse", get_tree().get_nodes_in_group("pets").all(func(n): return n._zone_name_at(n.global_position) != &""),
+			get_tree().get_nodes_in_group("pets").map(func(n): return n.global_position))
+	var cam: Node = get_tree().get_first_node_in_group("zone_camera")
+	cam.salir_fuera()
+	cam._enfoca(VillaViva.a_mundo(VillaDatos.RUINAS[&"refugio"].get_center()))
+	await get_tree().create_timer(1.5).timeout
+	_ok("un clic en el refugio abre su menú", UIManager.is_open(&"mascotas"))
+	UIManager.close_active()
+	VillaManager.load_save_state({})
+	cam.salir_fuera()
+	cam._enfoca(VillaViva.a_mundo(VillaDatos.RUINAS[&"refugio"].get_center()))
+	await get_tree().create_timer(1.5).timeout
+	_ok("en ruinas, no", not UIManager.is_open(&"mascotas"))
+	cam.goto_zone(&"taller")
+	VillaManager.load_save_state(antes)
+	MascotaManager.load_save_state({})
+	villa._al_dia()

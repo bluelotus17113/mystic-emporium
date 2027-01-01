@@ -159,6 +159,10 @@ func _process(delta: float) -> void:
 			stop_follow()
 			return
 		_seguir_de_zona()
+		if follow_target.is_in_group("mascotas_fuera"):   # por la villa, sin asomarse al borde
+			var hueco: Vector2 = ((EXTERIOR_MAX - get_viewport_rect().size / zoom) * 0.5).max(Vector2.ZERO)
+			position = position.lerp(EXTERIOR_POS + (follow_target.global_position + Vector2(tapado * 0.5, -16) - EXTERIOR_POS).clamp(-hueco, hueco), 0.12)
+			return
 		if WindowController.is_compact() and get_current_zone().name != &"natural":
 			position = position.lerp(_encuadre(follow_target.global_position), 0.12).round()
 			return
@@ -389,7 +393,9 @@ func _enfoca(donde: Vector2) -> bool:
 	if e.nombre != "":   # al llegar: el cartel se mide con el zoom que haya
 		_tween.chain().tween_callback(func():
 			var techo: float = position.y - (get_viewport_rect().size.y * 0.5 - 150.0) / zoom.y   # bajo la barra de arriba
-			villa.rotulo(Vector2(e.caja.get_center().x, maxf(e.caja.position.y - 8.0, techo)), e.nombre, 2.2))
+			villa.rotulo(Vector2(e.caja.get_center().x, maxf(e.caja.position.y - 8.0, techo)), e.nombre, 2.2)
+			if e.id == MascotaManager.LUGAR and MascotaManager.abierto():
+				UIManager.open(&"mascotas"))
 	return true
 
 

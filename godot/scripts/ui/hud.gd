@@ -69,6 +69,7 @@ func _ready() -> void:
 	OrderManager.venta_cobrada.connect(_monedas_al_contador)
 	RecepcionManager.vendido.connect(_monedas_al_contador)
 	InventoryManager.item_changed.connect(_on_item_changed)
+	InventoryManager.hueco_cambiado.connect(_on_item_changed.bind(null, 0))
 	InventoryManager.reputation_changed.connect(_on_reputation_changed)
 	inventory_button.pressed.connect(_on_inventory_pressed)
 	commerce_button.pressed.connect(_on_grupo_pressed.bind(&"comercio"))

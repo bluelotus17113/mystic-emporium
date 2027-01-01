@@ -56,6 +56,17 @@ static func camino(borde: int, punto: Vector2, saliendo: bool) -> Array[Vector2]
 	return r
 
 
+## Por las calles entre dos puntos cualesquiera del mundo.
+static func calles(desde: Vector2, hasta: Vector2) -> Array[Vector2]:
+	if _calles == null:
+		_abrir_calles()
+	var r: Array[Vector2] = []
+	for p in _calles.get_point_path(_calles.get_closest_point((desde - VillaDatos.ORIGEN) / 2.0),
+			_calles.get_closest_point((hasta - VillaDatos.ORIGEN) / 2.0)):
+		r.append(VillaViva.a_mundo(p))
+	return r
+
+
 ## Un punto del cielo fuera de la villa. Nunca por el sur: cruzaría la sala por dentro.
 static func cielo() -> Vector2:
 	return VillaViva.a_mundo([Vector2(-60, randf_range(40, 200)), Vector2(1810, randf_range(40, 200)),

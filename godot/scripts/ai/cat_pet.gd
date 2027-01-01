@@ -1,9 +1,13 @@
 extends CharacterBody2D
-## Mascota de la tienda: gato con comportamientos variados — dormir, pasear,
+## Mascota de la tienda (el gato o una del refugio, según `especie`), con comportamientos variados — dormir, pasear,
 ## sentarse, acicalarse, jugar (abalanzarse) y seguir a la protagonista.
 ## Clic izquierdo → menú contextual (seguir con la cámara). Emotes sueltos.
 
-enum State { SLEEP, WANDER, SIT, GROOM, PLAY, FOLLOW, CHASE, PORTAL }
+enum State { SLEEP, WANDER, SIT, GROOM, PLAY, FOLLOW, CHASE, PORTAL, PUEBLO }
+
+## Cuánto tarda en volverle cada gana, en segundos.
+const VUELVE: Dictionary = {&"sueno": 160.0, &"juego": 90.0, &"mimos": 120.0, &"curiosidad": 260.0}
+const APETECE: Dictionary = {&"sueno": "Una siesta", &"juego": "Jugar", &"mimos": "Mimos", &"curiosidad": "Curiosear"}
 
 const PORTAL_RANGE: float = 220.0   ## distancia para elegir un portal cercano
 
@@ -17,6 +21,7 @@ const AWAKE_MAX: float = 16.0
 const EMOTES: Array = ["♥", "🐾", "🐟", "✨", "🧶", "😽"]
 const HAPPY_EMOTES: Array = ["🎉", "♪", "✨", "💛", "😺"]
 
+var especie: StringName = &"gato"
 var state: State = State.SLEEP
 var home_position: Vector2 = Vector2.ZERO
 var _timer: float = 10.0
@@ -34,13 +39,18 @@ var _beg_cd: float = 0.0  ## pedir mimos cuando la protagonista pasa cerca
 var _portal: Node2D = null  ## portal al que va para viajar de zona
 var _follow_after_portal: bool = false  ## true: tras cruzar, retomar el seguimiento
 var _affection: float = 0.6  ## cariño 0..1: sube al acariciar, baja despacio
+var ganas: Dictionary = {&"sueno": 0.3, &"juego": 0.4, &"mimos": 0.3, &"curiosidad": 0.3}   ## 0..1; mandan en lo que hace
+var paseo: PaseoVilla = null   ## mientras anda por la villa
 var _react_cd: float = 0.0  ## cooldown para reaccionar a eventos del local
 
 @onready var _spr: AnimatedSprite2D = $AnimatedSprite2D
 
 
 func _ready() -> void:
+	add_to_group("mascotas")   # siempre; en "pets" solo mientras está en casa
 	add_to_group("pets")
+	_spr.sprite_frames = Mascotas.vestir(especie, _spr.sprite_frames)
+	_affection = MascotaManager.tenidas[especie].carino
 	CharShadow.attach(self, 14.0)
 	home_position = global_position
 	_timer = randf_range(SLEEP_MIN, SLEEP_MAX)
@@ -74,7 +84,7 @@ func _on_craft_done(_recipe: Object = null) -> void:
 ## Reacción común: solo si está visible y fuera de cooldown. `hop` da un squash
 ## (si no duerme) y `aff` sube un poco el cariño.
 func _react(txt: String, aff: float, hop: bool) -> void:
-	if not visible or _react_cd > 0.0:
+	if not visible or _react_cd > 0.0 or is_in_group("mascotas_fuera"):
 		return
 	_react_cd = randf_range(2.5, 4.0)
 	_puff(_emote, txt)
@@ -110,22 +120,39 @@ func _setup_click_area() -> void:
 			if BuildManager.is_active() or BuildManager.is_move_active() \
 					or BuildManager.is_demolish_active() or BuildManager.is_copy_active():
 				return
-			var menu: Node = get_tree().get_first_node_in_group("entity_menu")
-			if menu != null and menu.has_method("open_for"):
-				menu.open_for(self, "🐱 Gato", [{
-					"text": "♥ Acariciar",
-					"cb": Callable(self, "pet"),
-				}], Callable(self, "_stats_data"), _portrait_texture())
-				get_viewport().set_input_as_handled())
+			abrir_menu()
+			get_viewport().set_input_as_handled())
+
+
+func abrir_menu() -> void:
+	var menu: Node = get_tree().get_first_node_in_group("entity_menu")
+	if menu != null and menu.has_method("open_for"):
+		menu.open_for(self, MascotaManager.nombre(especie), _acciones(), Callable(self, "_stats_data"), _portrait_texture())
+
+
+func _acciones() -> Array:
+	var l: Array = [{"text": "Acariciar", "cb": pet},
+		{"rename": true, "text": "Cambiar el nombre", "get": MascotaManager.nombre.bind(especie),
+			"set": func(n: String): MascotaManager.renombrar(especie, n)}]
+	if especie != &"gato":
+		l.append({"text": "Que vaya al refugio", "cb": func(): MascotaManager.mudar(especie, false)})
+	if MascotaManager.abierto():
+		l.append({"text": "Ver el refugio", "cb": func(): UIManager.open(&"mascotas")})
+	return l
 
 
 ## Stats para el menú: cariño (sube al acariciar) + actividad actual.
 func _stats_data() -> Array:
 	var a: float = clampf(_affection, 0.0, 1.0)
-	return [
+	var l: Array = [
 		{"label": "♥ Cariño", "ratio": a, "color": Color(0.95, 0.5, 0.62), "value_text": "%d%%" % int(round(a * 100.0))},
 		{"label": "Ahora", "text": _cat_state_label()},
+		{"label": "Le apetece", "text": APETECE[ganas.keys().reduce(func(a, b): return b if ganas[b] > ganas[a] else a)]},
 	]
+	var amigo: String = MascotaManager.favorito(especie)
+	if amigo != "":
+		l.append({"label": "Su favorito", "text": AlbumManager.nombre(StringName(amigo))})
+	return l
 
 
 func _cat_state_label() -> String:
@@ -138,6 +165,7 @@ func _cat_state_label() -> String:
 		State.FOLLOW: return "🫏 Siguiendo"
 		State.CHASE: return "🦋 Cazando"
 		State.PORTAL: return "🌀 Al portal"
+		State.PUEBLO: return paseo.que_hace()
 		_: return "…"
 
 
@@ -149,15 +177,17 @@ func _portrait_texture() -> Texture2D:
 
 ## Mimo: corazones, ronroneo y se sienta feliz un rato.
 func pet() -> void:
-	state = State.SIT
-	_timer = randf_range(3.0, 5.0)
-	velocity = Vector2.ZERO
+	ganas.mimos = 0.0
+	if paseo == null:
+		state = State.SIT
+		_timer = randf_range(3.0, 5.0)
+		velocity = Vector2.ZERO
 	_affection = minf(1.0, _affection + 0.25)
 	_squash()
 	for i in 3:
 		var t := get_tree().create_timer(0.18 * float(i))
 		t.timeout.connect(func(): _puff(_emote, "♥"))
-	AudioManager.play_named(&"gato", 0.12)
+	AudioManager.play_tono(Mascotas.M[especie].voz, Mascotas.M[especie].tono * randf_range(0.92, 1.08))
 
 
 func _physics_process(delta: float) -> void:
@@ -165,10 +195,14 @@ func _physics_process(delta: float) -> void:
 	_react_cd -= delta
 	_affection = lerpf(_affection, 0.5, delta * 0.01)  # cariño vuelve a la línea base
 	_maybe_emote(delta)
-	_maybe_beg(delta)
+	if paseo == null:
+		_maybe_beg(delta)
+	for g in ganas:
+		ganas[g] = minf(1.0, ganas[g] + delta / VUELVE[g])
 	match state:
 		State.SLEEP:
 			velocity = Vector2.ZERO
+			ganas.sueno = maxf(0.0, ganas.sueno - delta / 25.0)
 			_zzz_accum += delta
 			if _zzz_accum >= 3.0:
 				_zzz_accum = 0.0
@@ -243,6 +277,10 @@ func _physics_process(delta: float) -> void:
 				else:
 					velocity = Vector2.ZERO
 					_use_portal()
+		State.PUEBLO:
+			if not paseo.anda(delta):
+				paseo = null
+				_next_activity()
 	_update_anim()
 
 
@@ -251,40 +289,77 @@ func _wake() -> void:
 	_next_activity(true)
 
 
+## Lo que más le apetece ahora: cuánta gana tiene, su genio, la hora y un poco de azar.
 func _next_activity(just_woke: bool = false) -> void:
 	_timer = randf_range(AWAKE_MIN, AWAKE_MAX)
-	var roll: float = randf()
-	var has_proto: bool = get_tree().get_first_node_in_group("protagonist") != null
-	if not just_woke and roll < 0.22:
-		_go_sleep()
-	elif roll < 0.42 and has_proto:
-		state = State.FOLLOW
-	elif roll < 0.54 and _pick_chase_prey():
-		state = State.CHASE
-		_puff(_emote, "🐾")
-	elif roll < 0.58 and _pick_portal():
-		state = State.PORTAL
-		_puff(_emote, "🌀")
-	elif roll < 0.61 and global_position.x > PuertaSalas.EDIFICIO:
-		# A curiosear a la otra sala, por la puerta.
-		var al_taller: bool = global_position.x > PuertaSalas.SITIO.x
-		home_position = PuertaSalas.SITIO + Vector2(-200 if al_taller else 200, 20)
-		state = State.WANDER
-		_pick_wander()
-	elif roll < 0.65:
-		state = State.SIT
-	elif roll < 0.74:
-		state = State.GROOM
-		_bob_t = 0.0
-		_puff(_emote, "😽")
-	elif roll < 0.9:
-		state = State.PLAY
-		_pounces = randi_range(2, 4)
-		_pick_wander()
-		_squash()
-	else:
-		state = State.WANDER
-		_pick_wander()
+	var noche: float = CalendarManager.get_darkness()
+	var hora: float = CalendarManager.time_of_day * 24.0
+	var quiere: Dictionary = {
+		&"dormir": 0.0 if just_woke else ganas.sueno * (1.0 + noche) * (1.4 if hora > 13.0 and hora < 16.0 else 1.0),
+		&"seguir": ganas.mimos * 0.9, &"cazar": ganas.juego * 0.9, &"jugar": ganas.juego * 0.85,
+		&"pueblo": ganas.curiosidad * (0.5 if CalendarManager.current_season == CalendarManager.Season.WINTER else 1.5) if ganas.curiosidad > 0.5 else 0.0,
+		&"portal": ganas.curiosidad * 0.6, &"sala": ganas.curiosidad * 0.5,
+		&"sentarse": 0.25, &"lavarse": 0.3, &"pasear": 0.3}
+	for q in quiere:
+		quiere[q] *= randf_range(0.6, 1.4) * (1.5 if q == Mascotas.M[especie].genio else 1.0)
+	var orden: Array = quiere.keys()
+	orden.sort_custom(func(a, b): return quiere[a] > quiere[b])
+	for q in orden:
+		if _ponerse_a(q):
+			return
+
+
+## Empieza a hacer `que`. False si ahora no se puede.
+func _ponerse_a(que: StringName) -> bool:
+	match que:
+		&"dormir":
+			_go_sleep()
+		&"seguir":
+			if get_tree().get_first_node_in_group("protagonist") == null:
+				return false
+			state = State.FOLLOW
+			ganas.mimos *= 0.3
+		&"cazar":
+			if not _pick_chase_prey():
+				return false
+			state = State.CHASE
+			ganas.juego *= 0.3
+			_puff(_emote, "🐾")
+		&"jugar":
+			state = State.PLAY
+			ganas.juego *= 0.3
+			_pounces = randi_range(2, 4)
+			_pick_wander()
+			_squash()
+		&"pueblo":
+			if _visual_region_at(global_position) == &"natural" or not PaseoVilla.puede(self):
+				return false
+			ganas.curiosidad = 0.0
+			paseo = PaseoVilla.new(self)
+			state = State.PUEBLO
+		&"portal":
+			if not _pick_portal():
+				return false
+			state = State.PORTAL
+			ganas.curiosidad *= 0.5
+			_puff(_emote, "🌀")
+		&"sala":
+			if global_position.x <= PuertaSalas.EDIFICIO:
+				return false
+			ganas.curiosidad *= 0.7
+			home_position = PuertaSalas.SITIO + Vector2(-200 if global_position.x > PuertaSalas.SITIO.x else 200, 20)
+			state = State.WANDER
+			_pick_wander()
+		&"sentarse":
+			state = State.SIT
+		&"lavarse":
+			state = State.GROOM
+			_bob_t = 0.0
+			_puff(_emote, "😽")
+		_:
+			state = State.WANDER
+			_pick_wander()
+	return true
 
 
 ## Presa a perseguir: de día caza mariposas (¡las adora!); si no hay, algún
@@ -304,10 +379,10 @@ func _pick_chase_prey() -> bool:
 
 ## Elige un worker cercano de la misma zona para perseguir un rato.
 func _pick_chase_worker() -> bool:
-	var workers: Array = get_tree().get_nodes_in_group("workers")
+	var workers: Array = get_tree().get_nodes_in_group("workers") + get_tree().get_nodes_in_group("pets")
 	var candidates: Array = []
 	for w in workers:
-		if w is Node2D and is_instance_valid(w) and w.visible \
+		if w is Node2D and w != self and is_instance_valid(w) and w.visible \
 				and global_position.distance_to(w.global_position) < 260.0:
 			candidates.append(w)
 	if candidates.is_empty():
@@ -453,7 +528,7 @@ func _set_zone_visual(zone_name: StringName) -> void:
 		add_to_group(grp)
 	var cam: Node = get_tree().get_first_node_in_group("zone_camera")
 	if cam != null and cam.has_method("get_current_zone"):
-		visible = cam.get_current_zone().name == zone_name
+		visible = (cam.get_current_zone().name == &"natural") == (zone_name == &"natural")
 
 
 func _go_sleep() -> void:
@@ -525,6 +600,10 @@ func _puff(lbl: Label, txt: String = "") -> void:
 
 func _update_anim() -> void:
 	if _spr == null or _spr.sprite_frames == null:
+		return
+	if state == State.PUEBLO and paseo != null and paseo.pose != &"":
+		if _spr.animation != paseo.pose:
+			_spr.play(paseo.pose)
 		return
 	if state == State.SLEEP:
 		if _spr.animation != &"sleep":

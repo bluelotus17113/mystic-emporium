@@ -125,6 +125,15 @@ func _ficha(p: Dictionary) -> Control:
 	var quien: String = AlbumManager.nombre(p.vecino)
 	v.add_child(MesaMezcla._texto(("%s pasea ahora por aquí." if hecho else "Quiere volver: %s.") % quien, UIPalette.TEXT_DIM))
 	if hecho:
+		if p.id == MascotaManager.LUGAR:
+			var ir := Button.new()
+			ir.text = "Entrar"
+			ir.custom_minimum_size = Vector2(190, 66)
+			ir.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			ir.focus_mode = Control.FOCUS_NONE
+			UIPalette.fuente(ir)
+			ir.pressed.connect(func(): UIManager.open(&"mascotas"))
+			f.add_child(ir)
 		return caja
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(190, 66)

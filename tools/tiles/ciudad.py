@@ -363,6 +363,39 @@ def huerto(s, w=64, h=40):
     return p.cierra()
 
 
+REFUGIO = (181, 378)                       # la casa del tejado morado junto al río
+CORRAL = (249, 405)
+
+
+def huella(p):
+    """Cartel con una huella en el dintel: aquí viven las mascotas."""
+    cx, y = p.w // 2, p.h - 53
+    m = (p.i >= cx - 9) & (p.i < cx + 10) & (p.j >= y) & (p.j < y + 15)
+    p.pon(m, hx("ead2a6")[0]); p.pon(m & (p.j == y + 1), hx("fffbe8")[0]); p.linea(m)
+    for j, f in enumerate(("..oo.oo..", ".ooo.ooo.", "o.o...o.o", "oo.ooo.oo", "..ooooo..", ".ooooooo.", ".ooooooo.", "..oo.oo..")):
+        for i, q in enumerate(f):
+            if q == "o":
+                p.pon((p.i == cx - 4 + i) & (p.j == y + 4 + j), VIGA[0])
+
+
+def corral(w=58, h=44):
+    """Valla baja alrededor de un trozo de hierba, con cuencos y una pelota."""
+    p = Pieza(w, h)
+    p.a[:] = False
+    def tramo(y):
+        for d in (2, 5):
+            p.rampa(p.caja(0, y + d, w, y + d + 1.5), 2, VIGA)
+        p.rampa(((p.x % 8) < 3) & p.caja(0, y, w, y + 8), 2 - (p.x % 8 == 2), VIGA)
+    tramo(0)
+    for x in (0, w - 3):
+        p.rampa(p.caja(x, 2, x + 3, h - 4), 2 - (p.x == x + 2), VIGA)
+    tramo(h - 8)
+    for x, col in ((9, "3a86b4"), (18, "bb6a42")):            # agua y comida
+        m = p.oval(x, 13, 3.6, 2.4); p.pon(m, hx("8f88a2")[0]); p.linea(m); p.pon(p.oval(x, 12.6, 1.8, 1), hx(col)[0])
+    m = p.oval(w - 12, 13, 2.8, 2.8); p.rampa(m, 1 + (p.x < w - 12), "8c2a5c d1477a f08ab0"); p.linea(m)
+    return p.cierra()
+
+
 def arbusto(s):
     p = Pieza(24, 17)
     for cx, cy, rr in ((7, 10, 6), (16, 10, 6.5), (12, 7, 6)):
@@ -782,6 +815,7 @@ RUINAS = {
     "torre": lambda x, b, p: (x, b) == (627, 236),
     "obelisco": lambda x, b, p: (x, b) == (1060, 708),
     "academia": lambda x, b, p: (x, b) == (876, 158),
+    "refugio": lambda x, b, p: (x, b) in (REFUGIO, CORRAL),
 }
 
 
@@ -974,6 +1008,8 @@ def componer():
     for i, (x, y) in enumerate(((512, 290), (1128, 568))):
         cosas.append((y, x, puesto(i + 1), "p"))
 
+    # el refugio va al final, con todo ya repartido: así no mueve ni un árbol
+    huella(next(q for b, x, q, n in cosas if (x, b) == REFUGIO)); cosas.append((CORRAL[1], CORRAL[0], corral(), "corral"))
     cosas.sort(key=lambda c: c[0])
     capa = np.zeros((H, W, 3), np.uint8)
     agua = (g[:, :, None] == hx("4aa3c8 3a86b4 92d8ee")[None, None]).all(-1).any(-1)

@@ -351,7 +351,7 @@ func _physics_process(_delta: float) -> void:
 					_poi_emote()  # micro-interacción al llegar
 		State.CHASING_CAT:
 			_chase_timer -= _delta
-			if _chase_cat == null or not is_instance_valid(_chase_cat) or _chase_timer <= 0.0:
+			if _chase_cat == null or not is_instance_valid(_chase_cat) or _chase_cat.is_in_group("mascotas_fuera") or _chase_timer <= 0.0:
 				_chase_cat = null
 				state = State.RETURNING
 			else:

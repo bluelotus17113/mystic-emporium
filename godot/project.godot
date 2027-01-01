@@ -53,6 +53,7 @@ WindowController="*res://scripts/window/window_controller.gd"
 EndingManager="*res://scripts/managers/ending_manager.gd"
 SiegeManager="*res://scripts/managers/siege_manager.gd"
 IslaManager="*res://scripts/managers/isla_manager.gd"
+MascotaManager="*res://scripts/managers/mascota_manager.gd"
 RecepcionManager="*res://scripts/managers/recepcion_manager.gd"
 
 [display]

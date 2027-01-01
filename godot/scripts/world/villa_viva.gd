@@ -9,7 +9,7 @@ extends Node2D
 
 const ENV := "res://art/sprites/environment/%s.png"
 const CAPA: Texture2D = preload("res://art/sprites/tiles/city_capa.png")
-const GENTE_DIA: int = 20
+const GENTE_DIA: int = 21
 const GENTE_NOCHE: int = 6
 ## Con la villa en ruinas pasea menos gente; cada arreglo trae a un vecino.
 const GENTE_POCA: int = 12
@@ -17,10 +17,10 @@ const PALOMARES: Array[Vector2] = [Vector2(566, 286), Vector2(1060, 546)]
 ## Fila de la hoja de personaje (quieto; +1 = andando) según a dónde mira.
 const FILA: Dictionary = {"down": 0, "up": 2, "right": 4, "left": 4}
 const VECINOS: Array[String] = [
-	"npc_aldeano", "npc_nino_curioso", "npc_halfling", "npc_cocinero", "npc_sacerdote", "cat_anim",
+	"npc_aldeano", "npc_nino_curioso", "npc_halfling", "npc_cocinero", "npc_sacerdote", "npc_paladin",
 	"npc_bardo", "npc_aldeano", "npc_doctor", "npc_enano_forjador", "npc_caballero", "npc_nino_curioso",
 	# Los que vuelven, uno por proyecto y en el mismo orden que VillaManager.PROYECTOS.
-	"npc_hada_visitante", "npc_anciano_sabio", "npc_comerciante", "npc_druida",
+	"npc_hada_visitante", "npc_anciano_sabio", "npc_princesa", "npc_comerciante", "npc_druida",
 	"npc_mago_iniciado", "npc_periodista", "npc_archimago", "npc_elfo_bosque",
 ]
 const VENDEDORES: Array[String] = ["npc_comerciante", "npc_cocinero", "npc_halfling", "npc_druida", "npc_enano_forjador"]
@@ -39,6 +39,7 @@ class Vecino:
 	var bocadillo: Sprite2D
 	var alegre: float = 0.0   ## segundos que le quedan de dar saltos
 	var saludado: float = 0.0
+	var conmigo: float = 0.0  ## parado con una mascota
 	var skin: String
 
 class Paloma:
@@ -100,8 +101,38 @@ func _ready() -> void:
 	add_child(_guirnalda)
 	_al_dia()
 	VillaManager.restaurado.connect(_restaurar)
+	MascotaManager.cambiado.connect(_montar_corral)
 	VillaManager.completada.connect(func(): fiesta(4.0))
 	SaveManager.game_loaded.connect(func(_s): _al_dia())
+
+
+## Las que no están en la tienda esperan en el corral, a la vista de quien pase.
+const CORRAL: Array[Vector2] = [Vector2(232, 385), Vector2(247, 383), Vector2(262, 386), Vector2(239, 394), Vector2(255, 395), Vector2(227, 396), Vector2(269, 394)]
+var _corral: Array = []   ## [sprite, desfase]
+
+
+func _montar_corral() -> void:
+	for c in _corral:
+		c[0].queue_free()
+	_corral.clear()
+	if not MascotaManager.abierto():
+		return
+	for id in Mascotas.M:
+		if MascotaManager.en_casa(id):
+			continue
+		var s := _sprite(Mascotas.hoja(id), 4, 10, -16, _calle)
+		s.scale = Vector2(0.7, 0.7)
+		s.offset = Vector2(0, -28)
+		s.position = a_mundo(CORRAL[_corral.size()])
+		_corral.append([s, _corral.size() * 2.7])
+
+
+## Un rato de pie, otro sentada, otro lavándose y otro dormida.
+func _mover_corral() -> void:
+	for c in _corral:
+		var t: float = _t + c[1]
+		var fila: int = [0, 7, 8, 7, 6, 6][int(t / 7.0) % 6]
+		c[0].frame_coords = Vector2i(int(t * (1.6 if fila == 6 else 2.5)) % (4 if fila == 0 else 2), fila)
 
 
 var _ruinas: Dictionary = {}   ## id -> parche de edificio en ruinas
@@ -114,6 +145,7 @@ func _al_dia() -> void:
 		_ruinas[id].modulate.a = 1.0
 	_fuente.visible = VillaManager.esta(&"fuente")
 	_guirnalda.queue_redraw()
+	_montar_corral()
 
 
 ## El parche se deshace entre polvo y chispas y queda lo de debajo, ya arreglado.
@@ -145,6 +177,8 @@ func _restaurar(id: StringName) -> void:
 	_celebrar(id, caja)
 	if id == &"fuente":
 		_fuente.visible = true
+	elif id == MascotaManager.LUGAR:
+		_montar_corral()
 	var tw := create_tween()
 	tw.tween_property(r, "modulate:a", 0.0, 1.2)
 	tw.tween_callback(r.hide)
@@ -190,8 +224,12 @@ func _calle_cerca(p: Vector2) -> int:
 	return mejor
 
 
-## Clic en alguien de la calle: se para, saluda y dice algo.
+## Clic en alguien de la calle: se para, saluda y dice algo. Una mascota de paseo abre su menú.
 func tocar(donde: Vector2) -> bool:
+	for g in get_tree().get_nodes_in_group("mascotas_fuera"):
+		if g.modulate.a > 0.5 and Rect2(g.global_position - Vector2(20, 36), Vector2(40, 42)).has_point(donde):
+			g.abrir_menu()
+			return true
 	for v in vecinos:
 		if not v.spr.visible or v.spr.modulate.a < 0.5 or not Rect2(a_mundo(v.pos) - Vector2(22, 58), Vector2(44, 64)).has_point(donde):
 			continue
@@ -199,11 +237,8 @@ func tocar(donde: Vector2) -> bool:
 			v.saludado = 3.0
 			v.alegre = 1.8
 			var suyo: String = VillaManager.saludo(StringName(v.skin))
-			if v.skin == "cat_anim":
-				_decir(v, "Miau.", 2.5)
-			else:
-				var quien: String = AlbumManager.nombre(StringName(v.skin))
-				_decir(v, "%s: %s" % [quien, suyo if suyo != "" and randf() < 0.5 else FRASES.pick_random()], 3.0)
+			var quien: String = AlbumManager.nombre(StringName(v.skin))
+			_decir(v, "%s: %s" % [quien, suyo if suyo != "" and randf() < 0.5 else FRASES.pick_random()], 3.0)
 			AudioManager.play_tono(&"villa_hola", randf_range(0.9, 1.15))
 		return true
 	return false
@@ -216,7 +251,8 @@ func edificio_en(donde: Vector2) -> Dictionary:
 	var mejor: Dictionary = {}
 	for id in VillaDatos.RUINAS:
 		if VillaDatos.RUINAS[id].has_point(p):
-			mejor = {"caja": VillaDatos.RUINAS[id], "nombre": VillaManager.proyecto(id).nombre}
+			mejor = {"caja": VillaDatos.RUINAS[id], "id": id,
+				"nombre": VillaManager.proyecto(id).nombre + ("" if VillaManager.esta(id) else ", por restaurar")}
 	if mejor.is_empty():
 		for r in VillaDatos.EDIFICIOS:
 			if r.has_point(p):
@@ -263,7 +299,7 @@ func fiesta(tras: float = 0.0) -> void:
 	_guirnalda.queue_redraw()
 	AudioManager.poner_musica(&"festival")
 	Tarjeta.mostrar(get_tree().current_scene.get_node_or_null("UICanvas"), "La villa vuelve a estar entera",
-		["Ocho edificios, ocho vecinos y las guirnaldas de la plaza, que se quedan puestas."])
+		["Nueve edificios, nueve vecinos y las guirnaldas de la plaza, que se quedan puestas."])
 
 
 func _seguir_fiesta(delta: float) -> void:
@@ -385,8 +421,6 @@ func _nuevo_vecino(i: int) -> void:
 	var skin: String = VECINOS[i % VECINOS.size()]
 	v.skin = skin
 	v.spr = _persona(skin)
-	if skin == "cat_anim":
-		v.spr.modulate = Color(0.62, 0.62, 0.74)   # que no se confunda con el de casa
 	v.vel = 30.0 if skin == "npc_nino_curioso" else randf_range(15.0, 22.0)
 	v.lado = Vector2(randf_range(-4, 4), randf_range(-3, 3))
 	v.en = randi() % VillaDatos.PUNTOS.size()
@@ -537,6 +571,7 @@ func _process(delta: float) -> void:
 			villa.material.set_shader_parameter("noche", noche)
 	for x in _tiras:
 		(x[0] as Sprite2D).frame_coords = Vector2i(int(_t * x[1] + x[2]) % (x[0] as Sprite2D).hframes, 0)
+	_mover_corral()
 	for s in _vendedores:   # al anochecer se cierran los puestos
 		s.visible = _noche < 0.75 and (s.position.y < a_mundo(Vector2(0, 640)).y or VillaManager.esta(&"mercado"))
 	var fachada := get_tree().get_first_node_in_group("fachada_emporio") as FachadaEmporio
@@ -562,7 +597,7 @@ func _process(delta: float) -> void:
 
 func _mover_vecino(v: Vecino, sale: bool, delta: float) -> void:
 	# De noche se van a casa: empiezan a desvanecerse al llegar a una esquina.
-	sale = sale or v.alegre > 0.0   # salvo que haya algo que celebrar
+	sale = sale or v.alegre > 0.0 or v.conmigo > 0.0   # salvo que haya algo que celebrar o a quien acariciar
 	var alfa: float = v.spr.modulate.a
 	if sale or v.a < 0 or alfa < 1.0:
 		alfa = move_toward(alfa, 1.0 if sale else 0.0, delta)
@@ -579,6 +614,13 @@ func _mover_vecino(v: Vecino, sale: bool, delta: float) -> void:
 		v.spr.flip_h = false
 		v.spr.frame_coords = Vector2i(int(v.t * 6.0) % 4, 0)
 		v.spr.position = (a_mundo(v.pos) - Vector2(0, absf(sin(v.t * 7.0)) * 10.0)).round()
+		return
+	if v.conmigo > 0.0:
+		v.conmigo -= delta
+		_ver_bocadillo(v, v.conmigo > 0.0 and v.conmigo < 2.0, 3)
+		v.spr.flip_h = v.mira == "left"
+		v.spr.frame_coords = Vector2i(int(v.t * 2.5) % 4, FILA[v.mira])
+		v.spr.position = a_mundo(v.pos).round()
 		return
 	if v.a < 0:
 		v.espera -= delta
@@ -705,6 +747,9 @@ func _mover_paloma(p: Paloma, delta: float) -> void:
 func _hay_alguien(en: Vector2, radio: float) -> bool:
 	for v in vecinos:
 		if v.spr.visible and v.a >= 0 and v.pos.distance_squared_to(en) < radio * radio:
+			return true
+	for g in get_tree().get_nodes_in_group("mascotas_fuera"):
+		if g.velocity != Vector2.ZERO and ((g.global_position - VillaDatos.ORIGEN) / 2.0).distance_squared_to(en) < radio * radio:
 			return true
 	return false
 

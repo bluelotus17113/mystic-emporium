@@ -111,6 +111,9 @@ SONIDOS = {
     "escoba": (.22, sala(junta((0, 1, soplo(.8, 500, 3600, lambda x: arco(x ** .6))), (.1, .25, desliza(420, 760, .5, arco))), .5, .2)),
     # criaturas y agua
     "gato": (.26, junta((0, 1, maullido(520, 760, .34)))),
+    "mascota_perro": (.30, junta((0, 1, maullido(300, 430, .11)), (.02, .35, soplo(.07, 500, 2200, golpe)), (.19, .9, maullido(320, 470, .12)))),
+    "mascota_suave": (.22, junta((0, .8, maullido(820, 1150, .10)), (.13, 1, maullido(900, 1320, .13)))),
+    "mascota_dragon": (.28, junta((0, 1, maullido(380, 620, .30)), (.16, .5, soplo(.28, 700, 4200, arco)), (.2, .3, desliza(500, 260, .2, arco)))),
     "chapuzon": (.34, junta((0, .8, soplo(.22, 500, 3500, golpe)), (.05, .8, burbuja(240, .14)), (.16, .5, burbuja(360, .1)))),
     "pica": (.40, junta((0, 1, burbuja(520, .08)), (.1, 1, burbuja(620, .08)), (.02, .3, soplo(.12, 900, 4000, golpe)))),
     # pasos, por lo que se pisa

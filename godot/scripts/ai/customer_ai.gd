@@ -111,6 +111,8 @@ var especial: bool = false       ## curioso importante: en las vitrinas paga el 
 var butaca: Vector2 = Vector2.INF   ## la que ocupa o va a ocupar
 var _browse_pause: float = 0.0
 var _browse_watchdog: float = 0.0
+const ATASCO: float = 0.8   ## segundos sin avanzar antes de abrirse paso
+var _atasco: float = 0.0
 var skin_name: StringName = &""  ## quién es (AlbumManager); lo fija OrderManager antes de setup
 var _facing: StringName = &"down"
 var _facing_x: float = 1.0
@@ -672,9 +674,19 @@ func _sit_down() -> void:
 
 
 func _move_toward(target_pos: Vector2) -> void:
-	var dir: Vector2 = (_rodeando(target_pos) - global_position).normalized()
-	velocity = dir * move_speed
+	var paso: Vector2 = _rodeando(target_pos)
+	var falta: float = global_position.distance_to(paso)
+	var delta: float = get_physics_process_delta_time()
+	velocity = global_position.direction_to(paso) * move_speed
+	if _atasco > ATASCO:   # otro cliente o un mueble en medio: se abre paso
+		global_position = global_position.move_toward(paso, move_speed * delta)
+		_atasco += delta
+		if _atasco > ATASCO * 2.5:
+			_atasco = 0.0
+		return
 	move_and_slide()
+	var avanza: bool = falta - global_position.distance_to(paso) > move_speed * delta * 0.25
+	_atasco = 0.0 if avanza else _atasco + delta
 
 
 ## Pedido recibido: un par de saltitos (y lo que traiga de regalo) y se va.

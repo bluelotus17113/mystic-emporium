@@ -95,6 +95,9 @@ func _ready() -> void:
 		var villa_panel: Control = preload("res://scripts/ui/villa_panel.gd").new()
 		villa_panel.name = "VillaPanel"
 		ui_canvas.add_child(villa_panel)
+		var mascotas_panel: Control = preload("res://scripts/ui/mascotas_panel.gd").new()
+		mascotas_panel.name = "MascotasPanel"
+		ui_canvas.add_child(mascotas_panel)
 		var vitrina_panel: Control = preload("res://scripts/ui/vitrina_panel.gd").new()
 		vitrina_panel.name = "VitrinaPanel"
 		ui_canvas.add_child(vitrina_panel)
@@ -419,6 +422,28 @@ func _spawn_cat() -> void:
 	cat.global_position = (anchor.global_position + Vector2(52, 26)) if anchor != null else Vector2(-1000, 120)
 	cat.home_position = cat.global_position
 	cat.add_to_group("taller_visual")
+	MascotaManager.cambiado.connect(_reunir_mascotas)
+	_reunir_mascotas()
+
+
+## Las adoptadas que viven aquí salen junto al gato; las que se mudan al refugio se van.
+func _reunir_mascotas() -> void:
+	var gato: Node2D = MascotaManager.nodo(&"gato")
+	if gato == null:
+		return
+	for id in Mascotas.M:
+		var n: Node2D = MascotaManager.nodo(id)
+		if n != null and not MascotaManager.en_casa(id):
+			n.queue_free()
+		elif n == null and MascotaManager.en_casa(id):
+			n = load("res://scenes/characters/cat.tscn").instantiate()
+			n.especie = id
+			gato.get_parent().add_child(n)
+			n.global_position = gato.global_position + Vector2(randf_range(-60, 60), randf_range(10, 34))
+			n.home_position = n.global_position
+			n._set_zone_visual(n._zone_name_at(gato.global_position))
+			n.visible = gato.visible
+			n._next_activity(true)
 
 
 ## Conecta SFX a eventos de gameplay (progresion, construcción, UI).
