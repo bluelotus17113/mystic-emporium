@@ -35,6 +35,7 @@ const VISITAS_POR_REGALO: int = 10
 var served: Dictionary = {}
 ## skin -> {favorito: id del item, caracter: id de personalidad, regalos: int, ultima: unix}
 var fichas: Dictionary = {}
+var charlas: Dictionary = {}   ## "npc_a|npc_b", por orden -> veces que han hablado en la cola
 
 
 ## Apunta una visita. Devuelve true si toca que traiga un regalo.
@@ -167,7 +168,19 @@ func get_save_state() -> Dictionary:
 	var fs: Dictionary = {}
 	for k in fichas:
 		fs[String(k)] = fichas[k].duplicate()
-	return {"served": out, "fichas": fs}
+	return {"served": out, "fichas": fs, "charlas": charlas.duplicate()}
+
+
+static func _par(a: StringName, b: StringName) -> String:
+	return "%s|%s" % ([a, b] if String(a) < String(b) else [b, a])
+
+
+func charlas_de(a: StringName, b: StringName) -> int:
+	return int(charlas.get(_par(a, b), 0))
+
+
+func apuntar_charla(a: StringName, b: StringName) -> void:
+	charlas[_par(a, b)] = charlas_de(a, b) + 1
 
 
 func load_save_state(state: Dictionary) -> void:
@@ -179,3 +192,4 @@ func load_save_state(state: Dictionary) -> void:
 	var fs: Dictionary = state.get("fichas", {})
 	for k in fs:
 		fichas[StringName(k)] = fs[k].duplicate()
+	charlas = state.get("charlas", {}).duplicate()

@@ -15,17 +15,9 @@ const GREET_COOLDOWN: float = 12.0
 const GREET_EMOTES: Array = ["👋", "♪", "😀", "🤝"]
 const CHAT_EMOTES: Array = ["😄", "💬", "♪", "🤝", "✨", "😆", "👍"]
 
-## Amistad: tras este número de encuentros con el mismo ayudante, el saludo cambia.
-## MEDIDO con --diagencuentros sobre una partida real: el par que se cruza pasa el
-## ~4 % del tiempo dentro del radio, o sea un saludo cada ~25 s. Con el umbral en 5
-## eran DOS MINUTOS para ser amigos, y eso vacía el gesto. A 15 son ~6 min para un
-## par normal y ~3 para uno compatible (que suma de dos en dos).
-##
-## Ojo con el otro hallazgo de esa medición: solo 2 de 6 parejas llegaron a cruzarse.
-## No vas a tener una isla donde todos se conocen, sino relaciones concretas entre los
-## que comparten espacio. Subir el umbral no deja a nadie fuera: a quien no se cruza
-## nunca ya le daba igual el número.
-const UMBRAL_AMIGO: int = 15
+## Encuentros para ser amigos. Medido jugando: unos dos cada 5 minutos, así que un par
+## normal tarda un cuarto de hora y uno compatible (suma de dos en dos), la mitad.
+const UMBRAL_AMIGO: int = 6
 const AMIGO_EMOTES: Array = ["💕", "🌟", "😊", "💖"]
 
 ## Personalidad MBTI por ejes. Cuatro bits al azar al nacer: con etiquetas harían
@@ -34,19 +26,20 @@ const AMIGO_EMOTES: Array = ["💕", "🌟", "😊", "💖"]
 ##   S/N  sensorial / intuitivo          (false=S, true=N)
 ##   T/F  racional / emocional           (false=T, true=F)
 ##   J/P  planificador / espontáneo      (false=J, true=P)
-const AFINIDAD_CONFLICTO_MAX: int = 1   ## 0 o 1 ejes compartidos → choque
-const UMBRAL_CONFLICTO: int = 20         ## roces para enemistar. Más alto que la
-                                          ## amistad a propósito: enemistarse penaliza
-                                          ## la producción, así que debe costar más
-                                          ## que hacerse amigo, que no da nada.
+const AFINIDAD_CONFLICTO_MAX: int = 0   ## ningún eje en común → choque (1 pareja de 16)
+const UMBRAL_CONFLICTO: int = 8          ## roces para reñir: algo más que para ser amigos
+const UMBRAL_DE_ANTES: int = 20          ## el que había en las partidas sin «paces»
 const CONFLICTO_EMOTES: Array = ["💢", "😤", "💥", "😠"]
-const RECONCILIAR_POR_COINCIDENCIA: int = 2  ## roces que se borran al compartir banco
+const ATREVERSE: float = 0.2              ## de cada vez que su banco lo ocupa alguien con quien riñó
 const AFINIDAD_ALTA: int = 3             ## 3+ ejes → amistad ×2 más rápida
 const INC_AFINIDAD_ALTA: int = 2         ## extra por encuentro con afinidad alta
 
-## Al elegir destino de paseo, una de cada tres veces se va a un banco. Más alto
-## y viven ahí sentados; más bajo y no se ve nunca que los usen.
-const PROB_SOCIAL: float = 0.34
+## Al elegir destino de paseo, cuántas veces se va a un banco: quien es sociable, una
+## de cada tres; quien es reservado, de vez en cuando. Trabajando, una pausa cada tanto.
+const PROB_SOCIAL: float = 0.3
+const PROB_RESERVADO: float = 0.12
+const PAUSA: float = 180.0
+const PAUSA_RESERVADO: float = 360.0
 const SOCIAL_MIN: float = 6.0
 const SOCIAL_MAX: float = 12.0
 
@@ -58,6 +51,11 @@ var _punto: Node2D = null        ## banco ocupado, para soltarlo al irse
 var _uid: String = ""           ## identificador único para la memoria de amistad
 var _memoria: Dictionary = {}   ## uid del compañero → nº de encuentros
 var _roces: Dictionary = {}     ## uid del compañero → nº de conflictos
+var _paces: Dictionary = {}     ## uid de con quien riñó y lo arregló: ya no vuelven a las andadas
+var recuerdos: Array = []       ## [{id, texto, dia, peso}], de más viejo a más nuevo
+var maga: int = 0               ## trato con la maga, en la misma medida que los demás
+var _pausa: float = 0.0         ## lo que falta para la próxima
+var _te: float = 0.0            ## lo que falta para que alguien pueda volver a traerle té
 var _eje_ei: bool = false       ## false=E, true=I
 var _eje_sn: bool = false       ## false=S, true=N
 var _eje_tf: bool = false       ## false=T, true=F
@@ -75,6 +73,8 @@ static func crear(worker: Node2D) -> VidaSocial:
 	v._eje_sn = randi() & 1 == 1
 	v._eje_tf = randi() & 1 == 1
 	v._eje_jp = randi() & 1 == 1
+	v._pausa = randf_range(0.4, 1.0) * v._cada_pausa()
+	v.recordar(&"llegada", "cuando llegué al emporio", 1)
 	worker.add_child(v)
 	return v
 
@@ -95,6 +95,8 @@ func consumir_charla(delta: float) -> void:
 ## Se llama cada frame. Si pasa cerca de otro ayudante y no está en enfriamiento,
 ## arranca una charla.
 func tick_saludos(delta: float) -> void:
+	_te -= delta
+	_pausa -= delta
 	_greet_cd -= delta
 	_greet_scan -= delta
 	if _greet_cd > 0.0 or _greet_scan > 0.0:
@@ -105,7 +107,7 @@ func tick_saludos(delta: float) -> void:
 	for otro in _w.get_tree().get_nodes_in_group("workers"):
 		if otro == _w or not is_instance_valid(otro) or not (otro as Node2D).visible:
 			continue
-		if _w.global_position.distance_to((otro as Node2D).global_position) < GREET_RADIUS:
+		if _w.global_position.distance_to((otro as Node2D).global_position) < (GREET_RADIUS if _eje_ei else GREET_RADIUS * 1.5):
 			_iniciar(otro)
 			return
 
@@ -126,6 +128,14 @@ func _iniciar(otro: Node) -> void:
 		_apartarse_de(pos_otro)
 		if otro.has_method("_receive_chat"):
 			otro._receive_chat(_w.global_position)   # el otro también reacciona
+		return
+	# Hablar de verdad, solo si hay alguien mirando y nadie más está en ello.
+	if otro_vs != null and otro.disponible() and Charla.libre(_w):
+		var c := Charla.empezar([_w, otro], Charlas.ayudantes(_w, otro))
+		pararse(c.dura())
+		otro_vs.pararse(c.dura())
+		_w._face_toward(pos_otro)
+		otro._face_toward(_w.global_position)
 		return
 	_chat_pause = randf_range(0.8, 1.2)
 	_w._face_toward(pos_otro)
@@ -187,8 +197,15 @@ func _registrar_encuentro(otro: Node) -> void:
 		return
 	var af := afinidad_con(otro_vs)
 	var otro_uid: String = otro_vs._uid
-	# Afinidad baja → esto es un choque, no un saludo.
-	if af <= AFINIDAD_CONFLICTO_MAX:
+	if enemistado_con(otro_vs):
+		return   # de ahí ya solo se sale hablándolo (Mediacion)
+	# Ningún eje en común → esto es un choque, no un saludo. Salvo que ya lo hablaran.
+	var choca: bool = af <= AFINIDAD_CONFLICTO_MAX and not _paces.has(otro_uid)
+	if not choca and int(_roces.get(otro_uid, 0)) > 0:   # lo que quedara de antes se va pasando
+		_roces[otro_uid] -= 1
+		otro_vs._roces[_uid] = _roces[otro_uid]
+		return
+	if choca:
 		var antes_r: int = _roces.get(otro_uid, 0)
 		_roces[otro_uid] = antes_r + 1
 		otro_vs._roces[_uid] = otro_vs._roces.get(_uid, 0) + 1
@@ -216,10 +233,12 @@ func _avisar_si_cruza(antes: int, ahora: int, umbral: int, otro: Node, amistad: 
 	var yo: String = String(_w.get("worker_name"))
 	var el: String = String(otro.get("worker_name"))
 	if amistad:
-		NotificationManager.post("💕 %s y %s se han hecho amigos." % [yo, el],
+		recordar(&"amistad", "cuando %s y yo nos hicimos amigos" % el, 3)
+		_vs_de(otro).recordar(&"amistad", "cuando %s y yo nos hicimos amigos" % yo, 3)
+		NotificationManager.post("%s y %s se han hecho amigos." % [yo, el],
 			NotificationManager.Kind.SUCCESS)
 	else:
-		NotificationManager.post("💢 %s y %s se han enemistado: trabajan peor cerca." % [yo, el],
+		NotificationManager.post("%s y %s han reñido. Desde su menú puedes hacer que hagan las paces." % [yo, el],
 			NotificationManager.Kind.WARNING)
 
 
@@ -235,7 +254,7 @@ func _pick_greet_emote(otro: Node) -> String:
 	if _memoria.get(otro_vs._uid, 0) >= UMBRAL_AMIGO:
 		return AMIGO_EMOTES[randi() % AMIGO_EMOTES.size()]
 	# Afinidad baja sin llegar al umbral de conflicto → todavía es un roce.
-	if afinidad_con(otro_vs) <= AFINIDAD_CONFLICTO_MAX:
+	if afinidad_con(otro_vs) <= AFINIDAD_CONFLICTO_MAX and not _paces.has(otro_vs._uid):
 		return CONFLICTO_EMOTES[randi() % CONFLICTO_EMOTES.size()]
 	return GREET_EMOTES[randi() % GREET_EMOTES.size()]
 
@@ -321,6 +340,9 @@ func get_save_state() -> Dictionary:
 		"memoria": _memoria.duplicate(),
 		"ejes": [_eje_ei, _eje_sn, _eje_tf, _eje_jp],
 		"roces": _roces.duplicate(),
+		"paces": _paces.keys(),
+		"recuerdos": recuerdos.duplicate(true),
+		"maga": maga,
 	}
 
 
@@ -340,6 +362,16 @@ func load_save_state(data: Dictionary) -> void:
 	var roc: Dictionary = data.get("roces", {})
 	for k in roc.keys():
 		_roces[str(k)] = int(roc[k])
+		# Con el umbral de ahora reñirían de golpe quienes solo habían tenido roces.
+		if not data.has("paces") and int(roc[k]) < UMBRAL_DE_ANTES:
+			_roces[str(k)] = int(roc[k]) * UMBRAL_CONFLICTO / UMBRAL_DE_ANTES
+	_paces = {}
+	for k in data.get("paces", []):
+		_paces[str(k)] = true
+	recuerdos = []
+	for m in data.get("recuerdos", []):
+		recuerdos.append({"id": StringName(m.id), "texto": str(m.texto), "dia": int(m.dia), "peso": int(m.peso)})
+	maga = int(data.get("maga", 0))
 
 
 ## --- Reuniones en los bancos ------------------------------------------------
@@ -347,23 +379,27 @@ func load_save_state(data: Dictionary) -> void:
 ## ¿Se va a un banco en vez de a un punto al azar? Devuelve dónde plantarse y
 ## cuánto quedarse, o un `activo: false` si no toca.
 ##
-## Solo se llama desde el paseo, y eso es deliberado: el worker deambula porque
-## no encontró recursos libres, o sea que ese tiempo ya estaba perdido. Así
-## socializar no le quita ni un segundo a la producción.
-func buscar_reunion() -> Dictionary:
-	if _punto != null or randf() >= PROB_SOCIAL:
+## Se llama desde el paseo, que es tiempo ya perdido, y en la pausa (`seguro`).
+func buscar_reunion(seguro: bool = false) -> Dictionary:
+	if _punto != null or (not seguro and randf() >= (PROB_RESERVADO if _eje_ei else PROB_SOCIAL)):
 		return {"activo": false}
-	var p: Node2D = PuntoSocial.mas_cercano(_w.global_position)
+	var p: Node2D = _banco_con_amigo()
+	if p == null:
+		p = PuntoSocial.mas_cercano(_w.global_position)
 	if p == null or not p.has_method("enter"):
 		return {"activo": false}
-	# No se sienta donde ya hay alguien con quien está reñido. Evitarse es la mitad
-	# de que la enemistad se note; y si se sentaran juntos, la reconciliación
-	# ocurriría sola en vez de ser algo que el jugador provoca.
-	if _hay_enemigo_en(p):
+	# No se sienta donde ya hay alguien con quien está reñido. Muy de vez en cuando se
+	# atreve, y entonces lo hablan.
+	var rival: WorkerBase = _enemigo_en(p)
+	if rival != null:
+		if randf() < ATREVERSE and Mediacion.pega(_w, rival) == "":
+			Mediacion.empezar(_w, rival, false)
+		return {"activo": false}
+	# Quien es reservado descansa a solas, salvo con sus amigos.
+	if _eje_ei and p.ocupantes().any(func(o): return not es_amigo(_vs_de(o))):
 		return {"activo": false}
 	_punto = p
 	_w._puff_mood(CHAT_EMOTES[randi() % CHAT_EMOTES.size()])
-	_reconciliar_si_toca(p)
 	return {
 		"activo": true,
 		"destino": p.enter(_w),
@@ -381,46 +417,18 @@ func soltar() -> void:
 	_punto = null
 
 
-## Si hay un enemigo en este mismo banco, la coincidencia rebaja los roces:
-## estar sentados juntos pese a todo es el gesto que deshace la enemistad.
-func _reconciliar_si_toca(punto: Node2D) -> void:
-	for w in _w.get_tree().get_nodes_in_group("workers"):
-		if w == _w or not is_instance_valid(w):
-			continue
-		var ovs := _vs_de(w)
-		if ovs == null or ovs._punto != punto:
-			continue
-		if _roces.get(ovs._uid, 0) < UMBRAL_CONFLICTO:
-			continue
-		var antes: int = _roces[ovs._uid]
-		_roces[ovs._uid] = maxi(0, antes - RECONCILIAR_POR_COINCIDENCIA)
-		ovs._roces[_uid] = maxi(0, ovs._roces.get(_uid, 0) - RECONCILIAR_POR_COINCIDENCIA)
-		_w._puff_mood("🌿")
-		# Dejar de estar enemistados es lo que de verdad se celebra, y además le
-		# devuelve al jugador el −25 % de velocidad que estaba perdiendo.
-		if antes >= UMBRAL_CONFLICTO and _roces[ovs._uid] < UMBRAL_CONFLICTO:
-			NotificationManager.post("🌿 %s y %s han hecho las paces." % [
-				String(_w.get("worker_name")), String(w.get("worker_name"))],
-				NotificationManager.Kind.SUCCESS)
-
-
 func _exit_tree() -> void:
 	soltar()
 
 
 ## --- Para enseñarlo en pantalla --------------------------------------------
 
-## Nombre corto del carácter, a partir de los dos ejes que más se notan mirando:
-## E/I dice si busca compañía, y T/F si va a lo suyo o se deja llevar.
-##
-## No hay tabla de 16: son dos ejes, cuatro combinaciones. Poner los dieciséis
-## nombres del MBTI real ("Arquitecto", "Mediador"…) obligaría a mantener una lista
-## que nadie puede verificar contra el comportamiento, porque los otros dos ejes no
-## cambian nada visible todavía.
+## El carácter en palabras. Cada una se ve en lo que hace: sociable o reservado, en los
+## bancos y al descansar; soñador o práctico, en por dónde pasea; sensible o sensato, en a
+## quién ayuda; previsor o espontáneo, en lo que trae cuando nadie pide nada.
 func caracter() -> String:
-	if _eje_ei:
-		return "reservado y soñador" if _eje_tf else "reservado y práctico"
-	return "sociable y soñador" if _eje_tf else "sociable y práctico"
+	return "%s, %s, %s y %s" % ["reservado" if _eje_ei else "sociable", "soñador" if _eje_sn else "práctico",
+		"sensible" if _eje_tf else "sensato", "espontáneo" if _eje_jp else "previsor"]
 
 
 ## Relaciones con los compañeros que siguen en la isla, para el menú: primero las
@@ -460,6 +468,9 @@ func relaciones() -> Array:
 		if not is_equal_approx(ra, rb):
 			return ra > rb
 		return a.nombre < b.nombre)   # desempate fijo: si no, las filas bailan
+	if maga > 0:
+		out.push_front({"nombre": "La maga", "rina": false, "firme": maga >= UMBRAL_AMIGO,
+			"valor": mini(maga, UMBRAL_AMIGO), "umbral": UMBRAL_AMIGO})
 	return out
 
 
@@ -487,14 +498,150 @@ func _apartarse_de(pos_otro: Vector2) -> void:
 	_w.set("_wander_timer", randf_range(2.0, 3.5))
 
 
-## ¿Hay alguien reñido con él sentado ya en este punto social? Se usa para que no
-## elija un banco ocupado por un enemigo: si se sentaran juntos, la reconciliación
-## sería automática y dejaría de ser algo que el jugador provoca.
-func _hay_enemigo_en(punto: Node2D) -> bool:
+## Con quién está reñido de los que hay en ese banco, o null.
+func _enemigo_en(punto: Node2D) -> WorkerBase:
+	for w in punto.ocupantes():
+		if w != _w and enemistado_con(_vs_de(w)):
+			return w
+	return null
+
+
+func _banco_con_amigo() -> Node2D:
+	for w in amigos(420.0):
+		if w._vida._punto != null and is_instance_valid(w._vida._punto) and w._vida._punto.has_room():
+			return w._vida._punto
+	return null
+
+
+## --- Amigos ------------------------------------------------------------------
+
+func es_amigo(otro: VidaSocial) -> bool:
+	return otro != null and int(_memoria.get(otro._uid, 0)) >= UMBRAL_AMIGO and not enemistado_con(otro)
+
+
+func amigos(radio: float = INF) -> Array:
+	return _w.get_tree().get_nodes_in_group("workers").filter(func(w):
+		return w != _w and is_instance_valid(w) and es_amigo(_vs_de(w)) and w.global_position.distance_to(_w.global_position) < radio)
+
+
+func sonador() -> bool:
+	return _eje_sn
+
+
+func emocional() -> bool:
+	return _eje_tf
+
+
+func espontaneo() -> bool:
+	return _eje_jp
+
+
+func pararse(cuanto: float) -> void:
+	_chat_pause = maxf(_chat_pause, cuanto)
+	_greet_cd = maxf(_greet_cd, GREET_COOLDOWN + cuanto)
+
+
+## No puede más: alguien que le aprecie deja lo suyo y le lleva un té. Un amigo siempre;
+## quien es sensible, a cualquiera con quien no riña.
+func pedir_ayuda() -> void:
+	if _te > 0.0 or CalendarManager.is_night():
+		return
+	var mejor: WorkerBase = null
+	var cerca: float = 320.0
 	for w in _w.get_tree().get_nodes_in_group("workers"):
-		if w == _w or not is_instance_valid(w):
+		if w == _w or not w.disponible() or w._resting or w._napping or w.energy < 0.3 \
+				or not (es_amigo(w._vida) or (w._vida.emocional() and not enemistado_con(w._vida))) \
+				or GridManager.get_zone_rect_at(w.global_position) != GridManager.get_zone_rect_at(_w.global_position):
 			continue
-		var ovs := _vs_de(w)
-		if ovs != null and ovs._punto == punto and enemistado_con(ovs):
-			return true
-	return false
+		var d: float = w.global_position.distance_to(_w.global_position)
+		if d < cerca:
+			cerca = d
+			mejor = w
+	if mejor == null:
+		return
+	_te = 150.0
+	var espera: float = cerca / (mejor.move_speed * WorkerBase.PRISA) + 2.0
+	pararse(espera)
+	mejor.llevar_te(_w, espera + 1.0)
+
+
+## Lo bien que descansa fuera de casa: cada cual a su manera.
+func descanso() -> float:
+	var solo: bool = not _w.get_tree().get_nodes_in_group("workers").any(func(w):
+		return w != _w and w.visible and w.global_position.distance_to(_w.global_position) < 90.0)
+	return 1.35 if solo == _eje_ei else 1.0
+
+
+func _cada_pausa() -> float:
+	return PAUSA_RESERVADO if _eje_ei else PAUSA
+
+
+## ¿Le toca sentarse un rato? No si se le acaba la paciencia a quien espera lo que trae.
+func toca_pausa() -> bool:
+	if _pausa > 0.0 or CalendarManager.is_night():
+		return false
+	if _w._tipos().any(func(t): return int(Demanda.de(t).get("pedidos", 0)) > 0) \
+			and OrderManager.get_active_orders().any(func(o): return Demanda._paciencia(o) < 0.5):
+		_pausa = 20.0
+		return false
+	_pausa = _cada_pausa()
+	return true
+
+
+## Sin banco, la pausa es acercarse a alguien: a un amigo antes que a nadie. null si no hay.
+func a_quien_ver() -> WorkerBase:
+	var sala: Rect2 = GridManager.get_zone_rect_at(_w.global_position)
+	var hay: Array = _w.get_tree().get_nodes_in_group("workers").filter(func(w):
+		return w != _w and w.disponible() and not enemistado_con(w._vida) and sala.has_point(w.global_position) \
+				and w.global_position.distance_to(_w.global_position) < 700.0)
+	var suyos: Array = hay.filter(func(w): return es_amigo(w._vida))
+	if not suyos.is_empty():
+		return suyos.pick_random()
+	return hay.pick_random() if not hay.is_empty() else null
+
+
+## Algo que le apetece ver al pasear: a quien sueña, luces y gato; a quien es práctico, cómo
+## van las parcelas y los calderos. INF si no hay nada cerca.
+func capricho(sala: Rect2) -> Vector2:
+	var hay: Array = []
+	for g in (["lanterns", "pets"] if _eje_sn else ["generators", "workstations"]):
+		for n in _w.get_tree().get_nodes_in_group(g):
+			if n is Node2D and n.visible and sala.has_point(n.global_position) and n.global_position.distance_to(_w._home_position) < 320.0:
+				hay.append(n.global_position + Vector2(randf_range(-20, 20), 30))
+	return hay.pick_random() if not hay.is_empty() else Vector2.INF
+
+
+## --- Las paces, la maga y los recuerdos ---------------------------------------
+
+## Reñidos con quienes se puede mediar.
+func rinas() -> Array:
+	return _w.get_tree().get_nodes_in_group("workers").filter(func(w):
+		return w != _w and is_instance_valid(w) and _vs_de(w) != null and enemistado_con(_vs_de(w)))
+
+
+func hacer_las_paces(otro: VidaSocial) -> void:
+	for par in [[self, otro], [otro, self]]:
+		par[0]._roces[par[1]._uid] = 0
+		par[0]._paces[par[1]._uid] = true
+		par[0]._memoria[par[1]._uid] = maxi(int(par[0]._memoria.get(par[1]._uid, 0)), UMBRAL_AMIGO / 2)
+		par[0].recordar(&"paces", "cuando hice las paces con %s" % par[1]._w.worker_name, 4)
+	NotificationManager.post("%s y %s han hecho las paces." % [_w.worker_name, otro._w.worker_name],
+		NotificationManager.Kind.SUCCESS)
+
+
+func trato_maga(n: int) -> void:
+	var antes: int = maga
+	maga += n
+	if antes < UMBRAL_AMIGO and maga >= UMBRAL_AMIGO:
+		recordar(&"maga", "cuando la maga y yo nos hicimos amigos", 4)
+
+
+const MAX_RECUERDOS: int = 4
+
+## `texto` empieza por «cuando». Uno por `id`: el nuevo ocupa el sitio del viejo. Si no
+## caben, se olvida el que menos pesa.
+func recordar(id: StringName, texto: String, peso: int) -> void:
+	recuerdos = recuerdos.filter(func(m): return m.id != id)
+	recuerdos.append({"id": id, "texto": texto, "dia": CalendarManager.current_day, "peso": peso})
+	if recuerdos.size() > MAX_RECUERDOS:
+		recuerdos.erase(recuerdos.reduce(func(a, b): return b if b.peso < a.peso else a))

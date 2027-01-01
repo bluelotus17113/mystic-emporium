@@ -8,7 +8,7 @@ extends CharacterBody2D
 @export var arrival_distance: float = 8.0
 @export var home_position_offset: Vector2 = Vector2.ZERO
 
-enum State { IDLE_HOME, DELIVERING, RETURNING, DRAGGING, WANDERING, CHASING_CAT, THROUGH_DOOR, PESCANDO, EXPLORANDO, TRABAJANDO }
+enum State { IDLE_HOME, DELIVERING, RETURNING, DRAGGING, WANDERING, CHASING_CAT, THROUGH_DOOR, PESCANDO, EXPLORANDO, TRABAJANDO, ACOMPANANDO }
 
 const DRAG_FOLLOW_SMOOTH: float = 0.35
 const PICK_RADIUS: float = 50.0
@@ -106,6 +106,7 @@ func _ready() -> void:
 		OrderManager.order_expired.connect(func(_o): _add_mood(-0.18))
 	if BuildManager.has_signal("placement_completed"):
 		BuildManager.placement_completed.connect(_on_new_build)
+	add_child(TratoMaga.new())
 
 
 var _last_coins_seen: int = -1
@@ -288,7 +289,7 @@ func _physics_process(_delta: float) -> void:
 		return
 	# Cliente toma prioridad. No interrumpe drag ni delivering (a medio teleport).
 	# Pescando tampoco: de las entregas automáticas ya se ocupa IdleAutomationManager.
-	if state not in [State.DRAGGING, State.DELIVERING, State.PESCANDO, State.EXPLORANDO]:
+	if state not in [State.DRAGGING, State.DELIVERING, State.PESCANDO, State.EXPLORANDO, State.ACOMPANANDO]:
 		_try_pickup_task()
 	match state:
 		State.IDLE_HOME:
@@ -378,6 +379,8 @@ func _physics_process(_delta: float) -> void:
 			_tick_explorar(_delta)
 		State.TRABAJANDO:
 			_tick_oficio(_delta)
+		State.ACOMPANANDO:
+			velocity = Vector2.ZERO
 	_update_anim()
 	_tick_footsteps(_delta)
 
@@ -563,7 +566,7 @@ func _dejar_oficio() -> void:
 ## --- Pesca (la lleva scripts/world/pesca.gd) ---------------------------------
 
 func ocupada() -> bool:
-	return state in [State.DRAGGING, State.DELIVERING, State.THROUGH_DOOR]
+	return state in [State.DRAGGING, State.DELIVERING, State.THROUGH_DOOR, State.ACOMPANANDO]
 
 
 var _casa: Vector2 = Vector2.ZERO   ## a dónde volver al recoger la caña
@@ -589,6 +592,38 @@ func dejar_de_pescar() -> void:
 			aparecer_en(_casa)
 			state = State.IDLE_HOME
 		_idle_timer = 0.0
+
+
+## --- Con los suyos (lo lleva TratoMaga, y Mediacion) --------------------------
+
+## ¿Está para saludos y mantas? Sí si solo pasea o espera.
+func con_tiempo() -> bool:
+	return visible and not _downed and _compania == &"" and state in [State.IDLE_HOME, State.WANDERING, State.RETURNING]
+
+
+func puede_acompanar() -> bool:
+	return visible and not _downed and not sentada() and not ocupada() and state not in [State.PESCANDO, State.EXPLORANDO]
+
+
+func pasear_a(punto: Vector2, para: StringName) -> void:
+	_wander_target = punto
+	_wander_poi = para
+	_wander_watchdog = 0.0
+	_linger_timer = 0.0
+	state = State.WANDERING
+
+
+func ponerse_con(punto: Vector2) -> void:
+	_estacion = null
+	_manos = false
+	_flash_teleport()
+	aparecer_en(punto)
+	state = State.ACOMPANANDO
+
+
+func dejar_de_acompanar() -> void:
+	if state == State.ACOMPANANDO:
+		_dejar_oficio()
 
 
 ## --- Explorar la isla --------------------------------------------------------
@@ -831,6 +866,7 @@ func _proto_state_label() -> String:
 		State.THROUGH_DOOR: return "🌀 Al portal"
 		State.PESCANDO: return "Pescando"
 		State.TRABAJANDO: return "Echando una mano"
+		State.ACOMPANANDO: return "Haciendo las paces de otros"
 		_: return "…"
 
 
@@ -1019,6 +1055,7 @@ func _poi_emote() -> void:
 		&"fire": say(["🔥", "☺", "♨"].pick_random())
 		&"cat": say(["♥", "😊", "🐾"].pick_random())
 		&"counter": say(["👀", "🛎", "☺"].pick_random())
+		&"manta": get_tree().call_group("trato_maga", "arropar")
 		&"new": say(["✨", "😮", "👀", "🤩"].pick_random())
 		_: say(_cozy_thought())
 

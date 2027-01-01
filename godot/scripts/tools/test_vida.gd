@@ -13,9 +13,11 @@ func _ready() -> void:
 	InventoryManager.max_capacity = 2000   # la partida de prueba viene con la bolsa llena
 	OrderManager.auto_generate = false
 	IdleAutomationManager.auto_orders = false
-	# `--parte=1`, `2` o `3`: solo esa, para pasarlas a la vez. Sin él, todo.
+	# `--parte=1` a `4`: solo esa, para pasarlas a la vez. Sin él, todo.
 	var args: PackedStringArray = OS.get_cmdline_user_args()
-	if not (args.has("--parte=2") or args.has("--parte=3")):
+	var toca := func(n: int) -> bool:
+		return args.has("--parte=%d" % n) or not range(1, 5).any(func(k): return args.has("--parte=%d" % k))
+	if toca.call(1):
 		_clientela()
 		_ausencia()
 		_calendario()
@@ -25,13 +27,15 @@ func _ready() -> void:
 		await _llegadas()
 		await _recepcion()
 		await _ogros()
-	if not (args.has("--parte=1") or args.has("--parte=3")):
+	if toca.call(2):
 		await _pesca()
 		_isla()
 		await _niebla()
 		await _lugares()
 		await _sonido()
-	if not (args.has("--parte=1") or args.has("--parte=2")):
+	if toca.call(4):
+		await _vinculos()
+	if toca.call(3):
 		_estudios()
 		await _expediciones()
 		await _cosecha()
@@ -2167,3 +2171,128 @@ func _escena() -> void:
 				and vistas.all(func(t): return t.length() < 110 and not "%s" in t), vistas.size())
 		await e.fin
 		_ok("%s: y no deja nada delante" % cual, acaba[0] and get_tree().get_first_node_in_group("escena") == null)
+
+
+func _vinculos() -> void:
+	var mundo: Node = get_tree().current_scene
+	var otros: Array = get_tree().get_nodes_in_group("workers")
+	otros.map(func(w): w.remove_from_group("workers"); w.set_physics_process(false))
+	var centro: Vector2 = GridManager.get_zone_rect(GameEnums.ZoneType.NATURE).get_center()
+	var banco: Node2D = load("res://scenes/environment/decorations/decoration_garden_bench.tscn").instantiate()
+	mundo.add_child(banco)
+	banco.global_position = centro
+	var punto: PuntoSocial = banco if banco is PuntoSocial else banco.find_children("*", "PuntoSocial", true, false)[0]
+	var nuevo := func(x: float, ejes: Array) -> WorkerBase:
+		var w: WorkerBase = load("res://scenes/characters/worker_golem.tscn").instantiate()
+		mundo.add_child(w)
+		w.global_position = centro + Vector2(x, 90)
+		w._home_position = w.global_position
+		w._vida.fijar_ejes(ejes[0], ejes[1], ejes[2], ejes[3])
+		w.wtrait = WorkerBase.Trait.DILIGENTE
+		return w
+	var a: WorkerBase = nuevo.call(-60, [false, false, true, false])
+	var b: WorkerBase = nuevo.call(60, [true, true, false, true])
+	a.worker_name = "Ana"
+	b.worker_name = "Bruno"
+	Engine.time_scale = 4.0
+	# Reñir, y hacer las paces.
+	for i in VidaSocial.UMBRAL_CONFLICTO:
+		a._vida._registrar_encuentro(b)
+	_ok("sin nada en común acaban riñendo", a._vida.enemistado_con(b._vida) and b._vida.enemistado_con(a._vida) and a._vida.rinas() == [b])
+	_ok("se puede mediar", Mediacion.pega(a, b) == "", Mediacion.pega(a, b))
+	var maga: Node2D = get_tree().get_first_node_in_group("protagonist")
+	maga.state = maga.State.IDLE_HOME
+	var m := Mediacion.empezar(a, b, true)
+	_ok("los dos acuden", a.citado() and b.citado() and not a.disponible())
+	await get_tree().create_timer(7.0).timeout
+	_ok("la maga está con ellos", maga.state == maga.State.ACOMPANANDO and maga.global_position.distance_to(m._centro) < 80.0)
+	await m.tree_exited
+	_ok("hacen las paces", not a._vida.enemistado_con(b._vida) and not b._vida.enemistado_con(a._vida) and a._vida.rinas().is_empty())
+	_ok("cada uno a lo suyo", not a.citado() and not b.citado() and maga.state != maga.State.ACOMPANANDO)
+	_ok("y lo recuerdan", b._vida.recuerdos.any(func(r): return r.id == &"paces" and "Ana" in r.texto))
+	_ok("la maga cuenta", a._vida.maga >= 2 and a._vida.relaciones()[0].nombre == "La maga")
+	for i in VidaSocial.UMBRAL_CONFLICTO + 5:
+		a._vida._registrar_encuentro(b)
+	_ok("no vuelven a las andadas", not a._vida.enemistado_con(b._vida) and a._vida.es_amigo(b._vida), a._vida._memoria)
+	# Guardar y cargar.
+	var ida: Dictionary = a._vida.get_save_state()
+	a._vida.load_save_state(JSON.parse_string(JSON.stringify(ida)))
+	_ok("se guarda todo", JSON.stringify(a._vida.get_save_state()) == JSON.stringify(ida), JSON.stringify(ida))
+	a._vida.load_save_state({"uid": ida.uid, "memoria": ida.memoria, "ejes": ida.ejes, "roces": {}})
+	_ok("las partidas de antes cargan", a._vida.recuerdos.is_empty() and a._vida.es_amigo(b._vida))
+	a._vida.load_save_state({"uid": ida.uid, "ejes": ida.ejes, "roces": {"x": 19, "y": 20}})
+	_ok("los roces de antes no riñen de golpe", a._vida._roces.x < VidaSocial.UMBRAL_CONFLICTO and a._vida._roces.y >= VidaSocial.UMBRAL_CONFLICTO, a._vida._roces)
+	a._vida.load_save_state({"uid": ida.uid, "memoria": ida.memoria, "ejes": ida.ejes, "roces": {}})
+	for i in 9:
+		a._vida.recordar(StringName("x%d" % i), "cuando %d" % i, 1 if i < 7 else 5)
+	_ok("se olvida lo que menos pesa", a._vida.recuerdos.size() == VidaSocial.MAX_RECUERDOS and a._vida.recuerdos.filter(func(r): return r.peso == 5).size() == 2)
+	# El té.
+	a.set_physics_process(true)
+	a.energy = 0.0
+	a.global_position = centro + Vector2(-100, 120)
+	b.global_position = centro + Vector2(80, 120)
+	b.energy = 1.0
+	b.soltar_cita()
+	a._resting = true
+	a._vida.pedir_ayuda()
+	_ok("un amigo le lleva un té", b._te_para == a or CalendarManager.is_night())
+	await get_tree().create_timer(8.0).timeout
+	_ok("y con eso sigue", a._vida.recuerdos.any(func(r): return r.id == &"te") and not a._resting and b._te_para == null or CalendarManager.is_night(), a.energy)
+	# El banco.
+	for w in [a, b]:
+		w.set_physics_process(false)
+		w._release_target()
+		w.global_position = centro + Vector2(0, 90)
+	a.energy = 1.0
+	a.target = null
+	_ok("se va al banco", a._irse_al_banco(a._vida.buscar_reunion(true)) and punto.ocupantes() == [a])
+	a.global_position = a._wander_target
+	a._sentado = 8.0
+	for i in 60:
+		a._wander(0.1)
+	_ok("y se queda un rato", a._sentado > 1.0 and a._sentado < 3.0 and punto.ocupantes() == [a], a._sentado)
+	_ok("su amigo se sienta a su lado", b._vida._banco_con_amigo() == punto)
+	while a._sentado > 0.0:
+		a._wander(0.1)
+	_ok("luego lo deja libre", punto.ocupantes().is_empty())
+	# La manta.
+	a.set_physics_process(false)
+	a._napping = true
+	a._nap_left = 9.0
+	maga.state = maga.State.IDLE_HOME
+	maga.global_position = a.global_position + Vector2(60, 40)
+	var trato: TratoMaga = get_tree().get_first_node_in_group("trato_maga")
+	trato._manta = 0.0
+	_ok("la maga va a arroparle", trato.se_durmio(a) and maga.state == maga.State.WANDERING)
+	maga.global_position = maga._wander_target
+	maga._poi_emote()
+	_ok("y le echa la manta", a._manta != null and a._vida.recuerdos.any(func(r): return r.id == &"manta") or a._vida.recuerdos.size() == 4, a._manta)
+	# El carácter.
+	var vistos: Dictionary = {}
+	for i in 16:
+		a._vida.fijar_ejes(i & 1, i & 2, i & 4, i & 8)
+		vistos[a._vida.caracter()] = true
+	_ok("dieciséis caracteres distintos", vistos.size() == 16)
+	# Las frases caben y no dejan huecos.
+	var todas: Array = []
+	for i in 400:
+		todas.append_array(Charlas.ayudantes(a, b))
+		todas.append_array(Charlas.maga_saluda(a))
+		todas.append_array(Charlas.maga_felicita(a))
+		todas.append_array(Charlas.te(a, b))
+		todas.append_array(Charlas.clientes(OrderManager._alguien(1), &"npc_bardo", i % 3).frases)
+	for c in Charlas.DE_DOS.values() + Charlas.DE_UNO.values():
+		todas.append_array(c)
+	_ok("ninguna frase se pasa ni deja un hueco", todas.all(func(f): return f.length() <= 62 and "{" not in f), todas.filter(func(f): return f.length() > 62 or "{" in f).slice(0, 3))
+	_ok("las parejas existen", Charlas.DE_DOS.keys().all(func(k): return Array(k.split("|")).all(func(s): return AlbumManager.NOMBRES.has(StringName(s)))))
+	# Los clientes.
+	AlbumManager.apuntar_charla(&"npc_bardo", &"npc_aldeano")
+	_ok("los clientes se conocen, en los dos sentidos", AlbumManager.charlas_de(&"npc_aldeano", &"npc_bardo") == AlbumManager.charlas_de(&"npc_bardo", &"npc_aldeano")
+			and AlbumManager.get_save_state().charlas.size() >= 1)
+	Engine.time_scale = 1.0
+	for n in [a, b, banco]:
+		n.queue_free()
+	for w in otros:
+		if is_instance_valid(w):
+			w.add_to_group("workers")
+			w.set_physics_process(true)

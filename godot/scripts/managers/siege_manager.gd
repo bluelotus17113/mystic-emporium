@@ -121,6 +121,8 @@ func entregar() -> void:
 	_ganar_capitulo()
 	EpisodioOgros.poner_en(get_tree(), _cap.despues)
 	paz.emit()
+	for w in get_tree().get_nodes_in_group("workers"):
+		w._vida.recordar(&"ogros", Charlas.OGROS[capitulo - 1][0], 5)
 
 
 func _ganar_capitulo() -> void:

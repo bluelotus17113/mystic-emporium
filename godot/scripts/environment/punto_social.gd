@@ -51,6 +51,10 @@ func enter(w: Node) -> Vector2:
 	return _stand_at(idx)
 
 
+func ocupantes() -> Array:
+	return _plazas.filter(func(w): return is_instance_valid(w))
+
+
 func leave(w: Node) -> void:
 	for i in _plazas.size():
 		if _plazas[i] == w:

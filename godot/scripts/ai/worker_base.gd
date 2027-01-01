@@ -72,9 +72,8 @@ var _rest_house: Node2D = null
 var _inside: bool = false
 var _sleeping: bool = false   ## durmiendo de noche (no despierta hasta el día)
 var _sleep_scan: float = 0.0
-## Mal ambiente: trabajar rodeado de enemistados cuesta rendimiento. Es la ÚNICA
-## consecuencia mecánica de lo social; las amistades a propósito no dan ventaja.
-## La asimetría es deliberada: un mal ambiente se nota, uno bueno es lo normal.
+## Mal ambiente: trabajar cerca de quien se ha reñido cuesta rendimiento, hasta que hagan
+## las paces. Lo bueno de los amigos no es un número: se buscan, y se ayudan.
 const PENALIZA_ENEMIGOS: float = 0.75   ## −25 % de velocidad
 const ANIMO_INTERVALO: float = 2.0      ## cada cuánto se recomprueba
 var _animo_scan: float = 0.0
@@ -89,6 +88,15 @@ var _breath_cd: float = 0.0
 ## Saludos, charlas y reuniones viven en su propio componente: este fichero ya
 ## lleva recolección, energía, descanso, sueño, siestas, combate, guardado y menú.
 var _vida: VidaSocial = null
+
+const PRISA: float = 1.6             ## cuánto más deprisa va a un recado
+const CON_AMIGOS: float = 0.8        ## lo que le cuesta ir a donde hay un amigo
+var _sentado: float = 0.0            ## lo que le queda de banco
+var _cita: Vector2 = Vector2.INF     ## a dónde le han llamado
+var _cita_plazo: float = 0.0
+var _te_para: WorkerBase = null      ## a quién le lleva un té
+var _visita: WorkerBase = null       ## a quién va a ver, sin más
+var _manta: Sprite2D = null
 
 ## De viaje por la isla: {bioma, viaje, ini, fin, x, y}; vacío si no. Los plazos son
 ## tiempo real; caminar es solo para verlo.
@@ -210,7 +218,10 @@ func _recover_from_downed() -> void:
 	_change_state(GameEnums.WorkerState.IDLE)
 
 
-func _on_siege_ended(_won: bool) -> void:
+func _on_siege_ended(won: bool) -> void:
+	var cap: int = Ogros.de_lugar(SiegeManager._cap.get("lugar", &""))
+	if won and cap >= 0:
+		_vida.recordar(&"ogros", Charlas.OGROS[cap][0], 5)
 	# Reset completo: cura, deja de estar derribado y vuelve a la rutina normal
 	# de inmediato (antes se quedaban plantados en la base sin volver a trabajar).
 	_downed = false
@@ -385,6 +396,9 @@ func gain_xp(amount: int = 1) -> void:
 		move_speed = _base_move_speed * (1.0 + SPEED_PER_LEVEL * float(level - 1))
 		_puff_mood("⭐")
 		VFXManager.play(VFXManager.FX.UPGRADE, global_position)
+		if level == MAX_LEVEL:
+			_vida.recordar(&"nivel", "cuando llegué a lo más alto de mi oficio", 3)
+		get_tree().call_group("trato_maga", "subio", self)
 	if level >= MAX_LEVEL:
 		xp = 0
 
@@ -484,9 +498,28 @@ func _on_body_clicked(_vp: Node, event: InputEvent, _idx: int) -> void:
 				"next": Callable(self, "ciclar_especialidad"),
 			})
 		acciones.append_array(_acciones_de_oficio())
+		for r in _vida.rinas().slice(0, 2):
+			acciones.append({"text": "Que haga las paces con %s" % r.worker_name, "cb": _pedir_paces.bind(r)})
+		if not _vida.recuerdos.is_empty():
+			acciones.append({"text": "Sus recuerdos", "cb": _ver_recuerdos})
 		menu.open_for(self, _worker_title(), acciones,
 				Callable(self, "_stats_data"), _portrait_texture())
 		get_viewport().set_input_as_handled()
+
+
+func _pedir_paces(otro: WorkerBase) -> void:
+	if not is_instance_valid(otro):
+		return
+	var pega: String = Mediacion.pega(self, otro)
+	if pega != "":
+		NotificationManager.post(pega, NotificationManager.Kind.INFO)
+		return
+	Mediacion.empezar(self, otro, true)
+
+
+func _ver_recuerdos() -> void:
+	Tarjeta.mostrar(get_tree().current_scene.get_node_or_null("UICanvas"), "Lo que recuerda %s" % worker_name,
+		_vida.recuerdos.map(func(m): return "Día %d: %s." % [m.dia, m.texto]))
 
 
 ## Órdenes propias de cada oficio, para su menú. Vacío en el trabajador genérico;
@@ -529,7 +562,7 @@ func _stats_data() -> Array:
 		# Las siglas solas no dicen nada a quien no conozca el MBTI, así que van
 		# con su descripción al lado. Un "INTJ" a secas sería tan decorativo como
 		# el rasgo CURIOSO antes de que hiciera algo.
-		out.append({"label": "Carácter", "text": "%s · %s" % [_vida.sigla(), _vida.caracter()]})
+		out.append({"label": "Carácter", "text": _vida.caracter().replace("sensato y", "sensato\ny").replace("sensible y", "sensible\ny")})
 	if preferred_resource_types.size() > 1:
 		out.append({"label": "Especialidad", "text": especialidad_texto()})
 	out.append({"label": "Ahora", "text": _state_label()})
@@ -621,6 +654,12 @@ func _state_label() -> String:
 		return "😴 Durmiendo"
 	if _resting:
 		return "☕ Descansando"
+	if citado():
+		if is_instance_valid(_visita):
+			return "Va a ver a %s" % _visita.worker_name
+		return "Hablándolo" if _te_para == null else "Le lleva un té a %s" % (_te_para.worker_name if is_instance_valid(_te_para) else "alguien")
+	if _sentado > 0.0:
+		return "Un rato en el banco"
 	if state == GameEnums.WorkerState.IDLE and is_instance_valid(_espera):
 		return "Espera a que madure: %s%s" % [_espera.item_data.display_name, _para()]
 	if state == GameEnums.WorkerState.FETCHING and is_instance_valid(target) and target is ResourceNode and target.item_data != null:
@@ -701,6 +740,8 @@ func _physics_process(delta: float) -> void:
 	# 1.5) SIESTA — el dormilón se queda frito donde esté. Va aquí, justo bajo el
 	#      asedio: un ogro le despierta, pero una charla no. Es lo que hace que la
 	#      siesta se lea como sueño y no como una pausa más.
+	if _manta != null and not _napping and not _resting:
+		_destapar()
 	if _tick_nap(delta):
 		velocity = Vector2.ZERO
 		_update_anim(delta)
@@ -711,6 +752,11 @@ func _physics_process(delta: float) -> void:
 		_vida.consumir_charla(delta)
 		velocity = Vector2.ZERO
 		_update_anim(delta)
+		return
+	if citado():
+		_tick_cita(delta)
+		_update_anim(delta)
+		_pasos(delta)
 		return
 	# 3) DESCANSO / TRABAJO — FSM normal. El cansancio fuerza el descanso desde
 	#    _update_energy (pone _resting) y _on_idle prioriza descansar antes que
@@ -768,6 +814,113 @@ func _physics_process(delta: float) -> void:
 	_maybe_sleep(delta)
 	_update_energy(delta)
 	_pasos(delta)
+
+
+## --- Citas y recados: hacer las paces, llevar un té ---------------------------
+
+## ¿Se le puede pedir algo ahora?
+func disponible() -> bool:
+	return visible and modulate.a > 0.9 and not _inside and not _sleeping and not _downed and expedicion.is_empty() and not citado()
+
+
+func citado() -> bool:
+	return _cita != Vector2.INF
+
+
+func en_su_sitio() -> bool:
+	return citado() and global_position.distance_to(_cita) < 10.0
+
+
+func citar(donde: Vector2, plazo: float) -> void:
+	_napping = false
+	_resting = false
+	_rest_house = null
+	_rest_target = null
+	_release_target()
+	_change_state(GameEnums.WorkerState.IDLE)
+	_cita = donde
+	_cita_plazo = plazo
+
+
+func soltar_cita() -> void:
+	_cita = Vector2.INF
+	_te_para = null
+	_visita = null
+	velocity = Vector2.ZERO
+
+
+func llevar_te(a: WorkerBase, plazo: float) -> void:
+	citar(a.global_position, plazo)
+	_te_para = a
+
+
+func _tick_cita(delta: float) -> void:
+	_cita_plazo -= delta
+	if _cita_plazo <= 0.0:
+		soltar_cita()
+		return
+	if _te_para == null and _visita == null:
+		if en_su_sitio():
+			velocity = Vector2.ZERO
+		else:
+			_drive_to(_cita, move_speed * PRISA, delta)
+		return
+	var quien: WorkerBase = _te_para if _te_para != null else _visita
+	if not is_instance_valid(quien) or not quien.visible or quien._sleeping:
+		soltar_cita()
+		return
+	_cita = quien.global_position
+	if global_position.distance_to(_cita) > 30.0:
+		_drive_to(_cita, move_speed * PRISA, delta)
+		return
+	var con_te: bool = _te_para != null
+	soltar_cita()
+	_face_toward(quien.global_position)
+	if con_te:
+		quien.tomar_te(self)
+	else:
+		_vida._iniciar(quien)
+
+
+## Le han traído un té: con eso sigue, sin irse a casa.
+func tomar_te(de: WorkerBase) -> void:
+	_resting = false
+	_rest_house = null
+	_rest_target = null
+	energy = maxf(energy, 0.7)
+	_face_toward(de.global_position)
+	_vida.recordar(&"te", "cuando %s me trajo un té" % de.worker_name, 2)
+	_vida._registrar_encuentro(de)
+	if Charla.a_la_vista(self):
+		var c := Charla.empezar([de, self], Charlas.te(de, self), true)
+		_vida.pararse(c.dura())
+		de._vida.pararse(c.dura())
+
+
+## Durmiendo a la vista de todos, no en casa.
+func dormido_fuera() -> bool:
+	return visible and (_napping or (_resting and not _inside and velocity.length_squared() < 4.0))
+
+
+func arropar() -> void:
+	if _napping:
+		_nap_left = NAP_SECONDS
+	if _manta != null:
+		return
+	_manta = Sprite2D.new()
+	_manta.texture = load("res://art/sprites/environment/manta.png")
+	_manta.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_manta.scale = Vector2(2, 2)
+	_manta.position = Vector2(0, -12)
+	_manta.z_index = 1
+	add_child(_manta)
+
+
+func _destapar() -> void:
+	_manta.queue_free()
+	_manta = null
+	if Charla.a_la_vista(self):
+		Charla.globo(self, "¿Y esta manta?", -80.0, 2.0)
 
 
 func salir_de_expedicion(datos: Dictionary) -> void:
@@ -888,7 +1041,7 @@ func _update_energy(delta: float) -> void:
 		var settled: bool = _inside or _rest_target == null or not is_instance_valid(_rest_target) \
 				or global_position.distance_to(_rest_target.global_position) < 24.0
 		# Dentro de casa recupera muy rápido; en sitio cálido rápido; de camino lento.
-		var rate: float = 3.5 if _inside else (2.5 if settled else 0.7)
+		var rate: float = 3.5 if _inside else (2.5 * _vida.descanso() if settled else 0.7)
 		energy = minf(1.0, energy + ENERGY_REGEN * rate * delta)
 		if settled and energy >= Rasgos.recuperar_hasta(wtrait, REST_RECOVER_TO) and not _sleeping:
 			if _inside:
@@ -908,6 +1061,9 @@ func _update_energy(delta: float) -> void:
 			_release_target()
 			_change_state(GameEnums.WorkerState.IDLE)
 			_puff_mood("💤")
+			for t in get_tree().get_nodes_in_group("trato_maga"):
+				if t.se_durmio(self):
+					_nap_left = NAP_SECONDS * 2.0   # que le dé tiempo a llegar
 		if energy <= 0.0:
 			_resting = true
 			# Preferimos una casa con hueco; si no, un sitio cálido.
@@ -916,6 +1072,7 @@ func _update_energy(delta: float) -> void:
 			_release_target()
 			_change_state(GameEnums.WorkerState.IDLE)
 			_puff_mood("💤")
+			_vida.pedir_ayuda()
 	else:
 		energy = minf(1.0, energy + ENERGY_REGEN * delta)
 
@@ -925,7 +1082,7 @@ func _tick_nap(delta: float) -> bool:
 	if not _napping:
 		return false
 	_nap_left -= delta
-	energy = minf(1.0, energy + NAP_REGEN * delta)
+	energy = minf(1.0, energy + NAP_REGEN * (2.0 if _manta != null else 1.0) * delta)
 	if _nap_left <= 0.0:
 		_napping = false
 		_puff_mood("☀")
@@ -1095,6 +1252,15 @@ func _on_idle(delta: float) -> void:
 		else:
 			velocity = Vector2.ZERO
 		return
+	if _sentado <= 0.0 and _vida.toca_pausa():
+		if not _irse_al_banco(_vida.buscar_reunion(true)) and not citado():
+			_visita = _vida.a_quien_ver()
+			if _visita != null:
+				citar(_visita.global_position, 15.0)
+				return
+	if _sentado > 0.0:
+		_wander(delta)
+		return
 	# Escanear todos los nodos de recurso cada frame por worker es caro; basta
 	# con hacerlo cada TARGET_SEARCH_INTERVAL.
 	_target_search_cd -= delta
@@ -1138,6 +1304,7 @@ func _find_best_target() -> Node2D:
 	var pesos: Dictionary = {}
 	for t in _tipos():
 		pesos[t] = _peso(t, justa)
+	var juntos: Array = _vida.amigos(600.0).filter(func(w): return is_instance_valid(w.target)).map(func(w): return w.target.global_position)
 	var mejor: Node2D = null
 	var coste: float = INF
 	for n in ResourceManager._registered_nodes:
@@ -1146,6 +1313,8 @@ func _find_best_target() -> Node2D:
 			continue
 		var peso: float = PESO_PEDIDO if n is TreeNatural else pesos[n.resource_type].x
 		var c: float = (0.5 + global_position.distance_to(n.global_position) / move_speed) * peso
+		if juntos.any(func(p): return p.distance_to(n.global_position) < 130.0):
+			c *= CON_AMIGOS
 		if c < coste:
 			coste = c
 			mejor = n
@@ -1178,7 +1347,9 @@ func _peso(t: int, justa: bool) -> Vector2:
 		peso = PESO_ELEGIDO if _favorite_manual else Rasgos.sesgo_favorito(wtrait, FAVORITE_BIAS)
 	if lleno >= 1.0 and not (t == _favorite_type and _favorite_manual):
 		return Vector2(INF if justa else PESO_SOBRA * peso, 0.0)
-	return Vector2(peso * (0.7 + 0.6 * minf(lleno, 1.0)), 0.0)   # de lo que menos hay, antes
+	# De lo que menos hay, antes: quien es previsor lo mira mucho más que quien improvisa.
+	var mira: float = 0.25 if _vida.espontaneo() else 0.95
+	return Vector2(peso * (1.0 - mira * 0.5 + mira * minf(lleno, 1.0)), 0.0)
 
 
 ## Cuánto de eso traen ya los demás.
@@ -1194,8 +1365,27 @@ func _lo_espera_otro(g: ResourceGenerator) -> bool:
 	return get_tree().get_nodes_in_group("workers").any(func(w): return w != self and w._espera == g)
 
 
+func _irse_al_banco(r: Dictionary) -> bool:
+	if not r.activo:
+		return false
+	_wander_target = r.destino
+	_wander_timer = 14.0   # para llegar; luego se queda lo que diga `duracion`
+	_sentado = r.duracion
+	return true
+
+
 func _wander(delta: float) -> void:
 	_wander_timer -= delta
+	if _sentado > 0.0:
+		if _wander_timer > 0.0 and global_position.distance_to(_wander_target) > 5.0:
+			_drive_to(_wander_target, move_speed * WANDER_SPEED_FACTOR * 1.4, delta)
+			return
+		_wander_timer = 0.0
+		velocity = Vector2.ZERO
+		_sentado -= delta
+		if _sentado <= 0.0:
+			_vida.soltar()
+		return
 	if _wander_timer <= 0.0 or global_position.distance_to(_wander_target) <= arrival_distance:
 		_pick_wander_target()
 	if global_position.distance_to(_wander_target) < 1.0:
@@ -1214,10 +1404,7 @@ func _pick_wander_target() -> void:
 	# AQUÍ y es deliberado: deambula porque no encontró recursos libres, o sea que
 	# ese tiempo ya estaba perdido. El componente decide; este fichero solo obedece.
 	if _vida != null:
-		var r: Dictionary = _vida.buscar_reunion()
-		if r.get("activo", false):
-			_wander_target = r["destino"]
-			_wander_timer = r["duracion"]
+		if _irse_al_banco(_vida.buscar_reunion()) or citado():
 			return
 		_vida.soltar()
 	var angle: float = randf() * TAU
@@ -1228,9 +1415,13 @@ func _pick_wander_target() -> void:
 	# frenaba. Se recorta contra la zona donde vive, no contra la actual, para
 	# que uno que ande cruzando de patio no se quede clavado en el umbral.
 	var rect: Rect2 = GridManager.get_zone_rect_at(_home_position)
-	if rect.size != Vector2.ZERO:
-		_wander_target = _recortar(_wander_target, rect, WANDER_MARGEN)
 	_wander_timer = randf_range(WANDER_REPICK_MIN, WANDER_REPICK_MAX)
+	if rect.size != Vector2.ZERO:
+		var algo: Vector2 = _vida.capricho(rect) if _vida != null and randf() < 0.35 else Vector2.INF
+		if algo != Vector2.INF:
+			_wander_target = algo
+			_wander_timer = 6.0
+		_wander_target = _recortar(_wander_target, rect, WANDER_MARGEN)
 
 
 static func _recortar(p: Vector2, r: Rect2, margen: float) -> Vector2:
@@ -1243,6 +1434,7 @@ static func _recortar(p: Vector2, r: Rect2, margen: float) -> Vector2:
 func _release_target() -> void:
 	if _vida != null:
 		_vida.soltar()   ## si estaba en un banco, deja la plaza al cambiar de tarea
+	_sentado = 0.0
 	if target != null and is_instance_valid(target) and target.has_method("release"):
 		target.release(self)
 	target = null

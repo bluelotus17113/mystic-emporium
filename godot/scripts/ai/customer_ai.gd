@@ -95,6 +95,9 @@ var _vuelo: Vector2 = Vector2.INF ## a dónde va en escoba; INF = no está volan
 var _escoba: Sprite2D = null
 var _t_vuelo: float = 0.0
 var _globo: Label = null   ## bocadillo que está diciendo ahora mismo
+const EN_COMPANIA: float = 0.75   ## a qué ritmo se acaba la paciencia con alguien al lado
+var _vecino: CustomerAI = null    ## con quién comparte la espera
+var _mira_vecino: float = 0.0
 
 
 ## Paciencia que le queda, de 1 (recién llegado) a 0 (se marcha). La usa la fila
@@ -340,21 +343,33 @@ func _maybe_react(delta: float) -> void:
 	var pool: Array
 	if frac < 0.33:
 		pool = ["⏰", "💢", "😤", "😒"]
-	elif _has_nearby_waiter():
+	elif is_instance_valid(_vecino):
+		if Charla.libre(self) and randf() < 0.5:
+			_charlar(_vecino)
+			return
 		pool = ["💬", "😊", "🗨", "♪", "☺"]
 	else:
 		pool = ["👀", "🤔", "…", "🎵", "💭"]
 	_emote(pool.pick_random())
 
 
-func _has_nearby_waiter() -> bool:
+func _charlar(otro: CustomerAI) -> void:
+	var c: Dictionary = Charlas.clientes(skin_name, otro.skin_name, AlbumManager.charlas_de(skin_name, otro.skin_name))
+	AlbumManager.apuntar_charla(skin_name, otro.skin_name)
+	var cuanto: float = Charla.empezar([self, otro] if c.primero == skin_name else [otro, self], c.frases).dura()
+	for quien in [self, otro]:
+		if quien._browse_pause > 0.0:   # curioseando: se queda a oírlo
+			quien._browse_pause = maxf(quien._browse_pause, cuanto)
+
+
+func _el_de_al_lado() -> CustomerAI:
 	for c in get_tree().get_nodes_in_group("customers"):
 		if c == self or not is_instance_valid(c):
 			continue
-		if c.get("state") == GameEnums.WorkerState.WAITING \
-				and global_position.distance_to((c as Node2D).global_position) < 80.0:
-			return true
-	return false
+		if (c.state == GameEnums.WorkerState.WAITING or c._browse_pause > 0.0) \
+				and global_position.distance_to((c as Node2D).global_position) < 110.0:
+			return c
+	return null
 
 
 ## Reacciona cuando sirven a OTRO cliente (ánimo o envidia).
@@ -372,8 +387,12 @@ func _process(delta: float) -> void:
 	if get_tree().get_first_node_in_group("customers") == self:
 		_repartir_letreros(get_tree(), delta)
 	if state == GameEnums.WorkerState.WAITING and not _has_expired:
-		if not Episodio.leyendo:
-			_patience_remaining -= delta
+		_mira_vecino -= delta
+		if _mira_vecino <= 0.0:
+			_mira_vecino = 1.0
+			_vecino = _el_de_al_lado()
+		if not Episodio.leyendo:   # en compañía se espera mejor
+			_patience_remaining -= delta * (EN_COMPANIA if is_instance_valid(_vecino) else 1.0)
 		_maybe_react(delta)
 		label.paciencia(get_patience_fraction())
 		if _patience_remaining <= 0.0:
@@ -606,10 +625,14 @@ func _parar(ha_llegado: bool) -> void:
 			_emote("♥")
 		&"charla":
 			_browse_pause = randf_range(4.0, 6.0)
-			_emote("💬")
-			p.nodo._emote("😊")
+			if not Charla.libre(self):
+				_emote("💬")
+				p.nodo._emote("😊")
 		&"vitrina":
 			_emote("👀")
+	var otro: CustomerAI = p.nodo if p.tipo == &"charla" else _el_de_al_lado()
+	if otro != null and Charla.libre(self):
+		_charlar(otro)
 
 
 func _acabar_parada() -> void:
@@ -768,21 +791,5 @@ func _saludos_de_conocido() -> Array:
 	return ["¡Hola de nuevo!", "Me acuerdo de este sitio."]
 
 
-func _bocadillo(texto: String) -> void:
-	var bubble := Label.new()
-	bubble.text = texto
-	bubble.add_theme_stylebox_override(&"normal", UIPalette.marco("chip", 9.0, 3.0))
-	bubble.add_theme_font_size_override(&"font_size", 20)
-	_globo = bubble
-	bubble.z_index = 26
-	bubble.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	bubble.add_theme_color_override(&"font_color", Color(1, 1, 1, 1))
-	bubble.modulate = Color(1, 1, 1, 0)
-	add_child(bubble)
-	bubble.reset_size()
-	bubble.position = Vector2(-bubble.size.x * 0.5, _alto_letrero() - ALTO_GLOBO)
-	var tw := create_tween()
-	tw.tween_property(bubble, "modulate:a", 1.0, 0.2)
-	tw.tween_interval(GREETING_DURATION - 0.4)
-	tw.tween_property(bubble, "modulate:a", 0.0, 0.2)
-	tw.tween_callback(bubble.queue_free)
+func _bocadillo(texto: String, cuanto: float = GREETING_DURATION) -> void:
+	_globo = Charla.globo(self, texto, _alto_letrero() - ALTO_GLOBO, cuanto)

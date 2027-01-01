@@ -37,6 +37,14 @@ SUELTOS |= {f"{n}_node": f for n, f in NODOS.items()}
 TIRAS = {"cauldron_anim": est.caldero, "forge_anim": est.forja, "summoning_anim": est.circulo, "observatory_anim": est.observatorio}
 
 
+# punto a punto: la manta de la siesta y el té de hacer las paces (se dibujan al doble)
+LABRADOS = {
+    "manta": ["..kkkkkkkkkk..", ".kmmymmmmymmk.", "kmmmymmmmymmmk", "krrryrrrryrrrk", "kmmmymmmmymmmk", "kmmmymmmmymmmk",
+              "krrryrrrryrrrk", "kmmmymmmmymmmk", "kyyyyyyyyyyyyk", "kmrmrmrmrmrmrk", ".kkkkkkkkkkkk."],
+    "taza_te": [".kkkkk..", "kttttkk.", "kcccckbk", "kbccckk.", "kbccck..", ".kkkk..."],
+}
+
+
 def patio(n):
     if n == "bird_fly":
         t, s = [], None
@@ -49,6 +57,9 @@ def patio(n):
             ["........", ".kk.kk..", ".kakak..", ".kakak..", ".kbkbk..", "..kkk...", "........", "........"]
         C = {"k": (43, 27, 53, 255), "a": (255, 137, 51, 255), "b": (253, 240, 184, 255), ".": (0, 0, 0, 0)}
         return np.hstack([np.array([[C[c] for c in f] for f in q], np.uint8) for q in F])
+    if n in LABRADOS:
+        C = {"k": "2b1b35", "r": "a02b63", "m": "d1477a", "y": "fbd080", "c": "f2dcb4", "b": "fffbe8", "t": "b0603a"}
+        return np.array([[(*bytes.fromhex(C[c]), 255) if c in C else (0,) * 4 for c in f] for f in LABRADOS[n]], np.uint8)
     g, _, w, h, base, ancho, alto, k = PATIO[n]
     return g().pinta(w // k, h // k, base // k, ancho=ancho / k, alto=alto / k).repeat(k, 0).repeat(k, 1)
 
@@ -65,7 +76,7 @@ def icono(g):
 
 
 # nombre -> carpeta de lo que no sale de medidas.json
-OTROS = {n: v[1] for n, v in PATIO.items()} | {"bird_fly": "environment", "butterfly": "environment"}
+OTROS = {n: v[1] for n, v in PATIO.items()} | {"bird_fly": "environment", "butterfly": "environment"} | dict.fromkeys(LABRADOS, "environment")
 OTROS |= {f"decoration_{n}": "environment" for n in PLANOS} | {f"items/{n}": "items" for n in ICONOS}
 
 
