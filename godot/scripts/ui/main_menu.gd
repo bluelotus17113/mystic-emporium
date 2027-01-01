@@ -1,5 +1,5 @@
 extends Control
-## Menú principal: la villa de fondo, el rótulo y cuatro botones.
+## Menú principal: la villa de fondo, el rótulo y los botones.
 
 const MAIN_GAME_SCENE: String = "res://scenes/world/main_game.tscn"
 
@@ -43,6 +43,10 @@ func _ready() -> void:
 		UIPalette.fuente(c)
 		c.custom_minimum_size.y = 60
 		v.add_child(c)
+	if OS.is_debug_build():   # en la versión para publicar no sale
+		v.add_child(_grande("Modo prueba", func():
+			SaveManager.modo_prueba()
+			_entrar()))
 	v.add_child(_grande("Salir", get_tree().quit))
 
 

@@ -31,8 +31,19 @@ const BANDERAS_DIAGNOSTICO: Array[String] = [
 	"--testnotif", "--testarboles", "--spikes", "--perfprobe", "--escaparate",
 	"--sinsombras", "--hora", "--captura", "--mueveprop",
 	"--diaghud", "--capturapaneles", "--capturaviaje", "--sintelon",
-	"--caprecolectable", "--diagencuentros", "--diagrina", "--ausencia", "--testvida",
+	"--caprecolectable", "--diagencuentros", "--diagrina", "--ausencia", "--testvida", "--probar",
 ]
+
+
+## El modo prueba (ver ModoPrueba): qué abrir al entrar; &"" si se juega de verdad.
+var probar: StringName = &""
+
+
+## Se entra con la partida de siempre, pero nada de lo que pase se guarda. Para salir hay
+## que reiniciar(), que es lo que hace el botón del panel.
+func modo_prueba(que: StringName = &"panel") -> void:
+	probar = que
+	_solo_lectura = true
 
 
 func _ready() -> void:
@@ -41,6 +52,9 @@ func _ready() -> void:
 			if a == b or a.begins_with(b + "="):
 				_solo_lectura = true
 				break
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--probar"):
+			modo_prueba(StringName(a.get_slice("=", 1)) if "=" in a else &"panel")
 	if _solo_lectura:
 		print("[Save] SOLO LECTURA: arranque de diagnóstico, no se guardará nada.")
 	get_tree().auto_accept_quit = false
@@ -380,6 +394,8 @@ func get_slot_metadata(slot: int) -> Dictionary:
 func delete_save(slot: int = -1) -> void:
 	if slot < 0:
 		slot = current_slot
+	if _solo_lectura:
+		return
 	copiar(slot, true)
 	# Borrar slot + .bak para que un load posterior no auto-recupere desde backup.
 	for p in [_slot_path(slot), _slot_bak_path(slot)]:

@@ -218,7 +218,7 @@ func _ready() -> void:
 		entera = SaveManager.load_game(slot)
 	elif SaveManager.has_save():
 		entera = SaveManager.load_game(SaveManager.current_slot)
-	else:
+	elif SaveManager.probar == &"":
 		TutorialManager.start.call_deferred()
 	# Lo último: si algo de arriba falla, esto no llega a correr y nadie guarda un
 	# mundo a medias encima de la partida buena.
@@ -226,6 +226,8 @@ func _ready() -> void:
 		SaveManager.mark_world_ready(true)
 	else:
 		NotificationManager.post("La partida no se ha cargado entera, así que no se va a guardar nada encima. Cierra y vuelve a abrir, o mira las copias en Ajustes.", NotificationManager.Kind.ALERT)
+	if SaveManager.probar != &"":
+		get_tree().current_scene.get_node("UICanvas").add_child(ModoPrueba.new())
 	_resumen_de_ausencia()
 
 
