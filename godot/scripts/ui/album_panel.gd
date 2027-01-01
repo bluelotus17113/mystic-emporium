@@ -28,7 +28,7 @@ func _ready() -> void:
 		if visible:
 			_rebuild())
 	IslaManager.cambio.connect(func():
-		if visible and _pagina == 1:
+		if visible and _pagina == 2:
 			_rebuild())
 
 
@@ -43,7 +43,7 @@ func _all_skins() -> Array:
 
 ## La ficha de alguien por dentro: sus capítulos y el encargo que tiene pendiente.
 var _dentro_de: StringName = &""
-const PAGINAS: Array[String] = ["Clientes", "Criaturas", "Peces"]
+const PAGINAS: Array[String] = ["Clientes", "La maga", "Criaturas", "Peces"]
 var _pagina: int = 0
 var _pestana: Button
 
@@ -123,9 +123,12 @@ func _rebuild() -> void:
 		return
 	_pestana.text = PAGINAS[(_pagina + 1) % PAGINAS.size()]
 	if _pagina == 1:
-		_criaturas()
+		_la_maga()
 		return
 	if _pagina == 2:
+		_criaturas()
+		return
+	if _pagina == 3:
 		_peces()
 		return
 	_grid.columns = COLS
@@ -133,6 +136,39 @@ func _rebuild() -> void:
 	_title.text = "📔 Álbum de Clientes  ·  %d/%d" % [AlbumManager.discovered_total(), skins.size()]
 	for skin in skins:
 		_grid.add_child(_build_entry(StringName(skin)))
+
+
+func _la_maga() -> void:
+	var leidos: int = AlbumManager.capitulos.size()
+	_title.text = "La historia de la maga: %d de %d" % [leidos, HistoriaMaga.CAPITULOS.size()]
+	_grid.columns = 1
+	for i in HistoriaMaga.CAPITULOS.size():
+		var c: Dictionary = HistoriaMaga.CAPITULOS[i]
+		var ya: bool = i < leidos
+		var toca: bool = i == AlbumManager.capitulo_pendiente()
+		var caja := IslaPanel._caja(UIPalette.GOLD if toca else UIPalette.borde(0.5 if ya else 0.2))
+		caja.custom_minimum_size = Vector2(950, 92)
+		_grid.add_child(caja)
+		var fila := HBoxContainer.new()
+		fila.add_theme_constant_override(&"separation", 16)
+		caja.add_child(fila)
+		var v := VBoxContainer.new()
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		fila.add_child(v)
+		v.add_child(MesaMezcla._texto("%d. %s" % [i + 1, c.titulo if ya or toca else "???"], UIPalette.GOLD if ya or toca else UIPalette.TEXT_OFF))
+		var que: String = "Cuando acabe el capítulo anterior."
+		if ya:
+			que = c.queda[AlbumManager.capitulos[i]]
+		elif toca:
+			que = "Quiere contarte algo. Cuando te venga bien."
+		elif i == leidos:
+			que = c.falta
+		v.add_child(MesaMezcla._texto(que, UIPalette.TEXT if ya or toca else UIPalette.TEXT_DIM if i == leidos else UIPalette.TEXT_OFF))
+		if ya or toca:
+			var b := IslaPanel._boton("Volver a leer" if ya else "Escuchar", func(): EpisodioMaga.poner_en(get_tree(), i))
+			b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			fila.add_child(b)
 
 
 func _criaturas() -> void:

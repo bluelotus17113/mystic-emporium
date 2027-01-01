@@ -37,6 +37,7 @@ func _ready() -> void:
 			["Entregar", entrega.bind(i)] if Ogros.CAPITULOS[i].has("entrega") else ["Batalla", batalla.bind(i)], ["Final", escena.bind(i, true)]]))
 	v.add_child(_fila("Clientes", Episodios.E.keys().map(func(k): return [AlbumManager.nombre(k), cliente.bind(k)])))
 	v.add_child(_fila("La maga", MAGA.map(func(m): return [m[0], maga.bind(m[1])])))
+	v.add_child(_fila("Su historia", range(HistoriaMaga.CAPITULOS.size()).map(func(i): return [HistoriaMaga.CAPITULOS[i].titulo, historia.bind(i)])))
 	v.add_child(_fila("Ayudas", [["Pasar oleada", pasar_oleada], ["Ganar batalla", func(): SiegeManager._end(true)],
 		["Velocidad ×1", acelerar]]))
 	_rapidez = v.get_child(-1).get_child(3)
@@ -129,6 +130,11 @@ func cliente(k: StringName) -> void:
 func maga(cual: StringName) -> void:
 	await _recoger()
 	Escena.poner(get_tree(), cual, "la fuente")
+
+
+func historia(i: int) -> void:
+	await _recoger()
+	EpisodioMaga.poner_en(get_tree(), i)
 
 
 func pasar_oleada() -> void:

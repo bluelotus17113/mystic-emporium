@@ -7,6 +7,8 @@ signal album_updated(skin: StringName)
 signal encargo_cerrado(skin: StringName, capitulo: int)
 signal episodio_listo(skin: StringName)
 signal episodio_visto(skin: StringName)   ## solo la primera vez
+signal capitulo_listo(i: int)             ## de la historia de la maga
+signal capitulo_visto(i: int)             ## solo la primera vez
 
 const NOMBRES: Dictionary = {
 	&"npc_aldeano": "Tomás", &"npc_aventurero_novato": "Iker", &"npc_aventurero_veterano": "Brunilda",
@@ -38,6 +40,8 @@ var fichas: Dictionary = {}
 var peces: Dictionary = {}     ## pez -> {n: veces, cm: el mayor} (ver Peces)
 ## misterio -> {id del item: si era eso}: lo que ya se ha probado (ver Misterios).
 var misterios: Dictionary = {}
+var capitulos: Array = []      ## de la maga, los leídos: lo que se contestó en cada uno
+var _maga_avisada: int = -1    ## el último del que se ha dicho algo
 var charlas: Dictionary = {}   ## "npc_a|npc_b", por orden -> veces que han hablado en la cola
 
 
@@ -142,6 +146,32 @@ func mirar_episodios() -> void:
 			episodio_listo.emit(s)
 
 
+## ── La historia de la maga: seis capítulos, siempre por orden ──────────
+
+## El que se puede leer ya, o -1.
+func capitulo_pendiente() -> int:
+	var i: int = capitulos.size()
+	return i if i < HistoriaMaga.CAPITULOS.size() and HistoriaMaga.ya_toca(i) else -1
+
+
+func ver_capitulo(i: int, decision: int) -> void:
+	if i < capitulos.size():
+		capitulos[i] = decision
+	elif i == capitulos.size():
+		capitulos.append(decision)
+		BuildManager.unlock_buildable(BuildManager._find_buildable_by_id(HistoriaMaga.CAPITULOS[i].recuerdo), true)
+		capitulo_visto.emit(i)
+	album_updated.emit(&"")
+
+
+## Avisa una sola vez de cada capítulo.
+func mirar_maga() -> void:
+	var i: int = capitulo_pendiente()
+	if i > _maga_avisada:
+		_maga_avisada = i
+		capitulo_listo.emit(i)
+
+
 func favorito(skin: StringName) -> StringName:
 	return StringName(fichas.get(skin, {}).get("favorito", ""))
 
@@ -172,7 +202,7 @@ func get_save_state() -> Dictionary:
 	for k in fichas:
 		fs[String(k)] = fichas[k].duplicate()
 	return {"served": out, "fichas": fs, "charlas": charlas.duplicate(), "misterios": misterios.duplicate(true),
-		"peces": peces.duplicate(true)}
+		"peces": peces.duplicate(true), "maga": capitulos.duplicate(), "maga_avisada": _maga_avisada}
 
 
 ## True si es el mayor de los suyos hasta hoy. A las ocho especies, la pecera.
@@ -219,3 +249,5 @@ func load_save_state(state: Dictionary) -> void:
 	charlas = state.get("charlas", {}).duplicate()
 	misterios = state.get("misterios", {}).duplicate(true)
 	peces = state.get("peces", {}).duplicate(true)
+	capitulos = state.get("maga", []).map(func(d): return int(d))
+	_maga_avisada = int(state.get("maga_avisada", -1))

@@ -2233,6 +2233,7 @@ func _tutorial() -> void:
 			and get_tree().get_nodes_in_group("lanterns").all(func(l): return not l.apagado))
 	await _escena()
 	await _episodios()
+	await _historia_maga()
 	CalendarManager._hora_forzada = hora
 	T.load_save_state(antes)
 
@@ -2309,6 +2310,97 @@ func _episodios() -> void:
 	AlbumManager.episodio_listo.disconnect(a_uno)
 	AlbumManager.episodio_visto.disconnect(a_dos)
 	InventoryManager.reputation = rep
+	AlbumManager.load_save_state(album)
+
+
+## Los seis capítulos de la maga: por orden, cada uno con lo suyo, y por los dos caminos.
+func _historia_maga() -> void:
+	var album: Dictionary = AlbumManager.get_save_state()
+	var rep: int = InventoryManager.reputation
+	var villa: Dictionary = VillaManager.get_save_state()
+	var meta: Array = [EndingManager.meta_vista, EndingManager.emporium_completed_flag]
+	for t in get_tree().get_nodes_in_group("escena"):
+		t._salir()
+		await t.fin
+	var avisos: Array = []
+	var recuerdos: Array = []
+	var a_uno := func(i): avisos.append(i)
+	var a_dos := func(i): recuerdos.append(i)
+	AlbumManager.capitulo_listo.connect(a_uno)
+	AlbumManager.capitulo_visto.connect(a_dos)
+	AlbumManager.load_save_state({})
+	VillaManager.hechos.clear()
+	InventoryManager.reputation = 0
+	EndingManager.meta_vista = false
+	EndingManager.emporium_completed_flag = false
+	var abre: Array = [
+		func(): EndingManager.meta_vista = true; InventoryManager.reputation = HistoriaMaga.REP,
+		func(): VillaManager.hechos.append_array([&"fuente", &"cabana"]),
+		func(): Episodios.E.keys().slice(0, 2).map(func(s): AlbumManager.fichas[s] = {"episodio": 0}),
+		func(): AlbumManager.fichas[Episodios.E.keys()[2]] = {"episodio": 0},
+		func(): VillaManager.hechos.assign(VillaManager.PROYECTOS.map(func(p): return p.id)),
+		func(): EndingManager.emporium_completed_flag = true]
+	var n: int = HistoriaMaga.CAPITULOS.size()
+	for vez in 2:
+		for i in n:
+			var c: Dictionary = HistoriaMaga.CAPITULOS[i]
+			if vez == 0:
+				AlbumManager.mirar_maga()
+				_ok("maga %d: cerrado hasta que toca" % (i + 1), AlbumManager.capitulo_pendiente() == -1 and avisos.size() == i, avisos)
+				abre[i].call()
+				AlbumManager.mirar_maga()
+				AlbumManager.mirar_maga()
+				_ok("maga %d: avisa una vez" % (i + 1), AlbumManager.capitulo_pendiente() == i and avisos == range(i + 1), avisos)
+				var a_medias: EpisodioMaga = EpisodioMaga.poner_en(get_tree(), i)
+				a_medias._salir()
+				await a_medias.fin
+				_ok("maga %d: a medias no se gasta" % (i + 1), AlbumManager.capitulo_pendiente() == i and recuerdos.size() == i)
+			elif i == 4:
+				EndingManager.emporium_completed_flag = false   # la otra rama
+			var e: EpisodioMaga = EpisodioMaga.poner_en(get_tree(), i)
+			var vistas: Dictionary = {}
+			var malas: Array = []
+			var papeles: Dictionary = {}
+			var clics: int = 0
+			while not e._acabada and clics < 260:
+				clics += 1
+				if e._n >= 0 and e._hoja.visible:
+					papeles[e._n] = true
+				elif e._n >= 0:
+					var f: String = e._frase[2]
+					vistas[f] = true
+					if f.length() > 105 or f == "" or (e._quien == Episodios.C and not e._cliente.visible) or (e._quien == Episodios.M and e._sin_maga):
+						malas.append(f)
+				if e._pregunta() and not e._hablando():
+					e._responder(e._frase[3][vez])
+				else:
+					e._pasar()
+			_ok("maga %d: se lee entero" % (i + 1), e._acabada and e.terminado and vistas.size() >= 25 and papeles.size() == c.get("paginas", []).size(), [vistas.size(), papeles.size()])
+			_ok("maga %d: cabe, y habla quien está" % (i + 1), malas.is_empty(), malas)
+			await e.fin
+			_ok("maga %d: queda apuntado" % (i + 1), AlbumManager.capitulos.size() == (i + 1 if vez == 0 else n) and AlbumManager.capitulos[i] == vez)
+			if vez == 0:
+				var r: BuildableData = BuildManager._find_buildable_by_id(c.recuerdo)
+				_ok("maga %d: deja su recuerdo" % (i + 1), r != null and r.cost == 0 and r.icon != null and r.scene != null and r in BuildManager.get_unlocked_buildables() and c.queda.size() == 2)
+				for f in c.guion:
+					var hay: bool = true
+					match f[0]:
+						HistoriaMaga.ENTRA: hay = f[1] == &"" or ResourceLoader.exists("res://art/sprites/ui/clientes/%s_cuerpo.png" % f[1])
+						HistoriaMaga.FONDO: hay = ResourceLoader.exists("res://art/sprites/ui/episodios/%s.png" % f[1])
+						HistoriaMaga.SUENA: hay = AudioManager._sfx_cache.has(f[1])
+					if not hay:
+						_ok("maga %d: falta %s" % [i + 1, f[1]], false)
+				_ok("maga %d: su música existe" % (i + 1), AudioManager.MUSIC_TRACKS.has(c.musica) and ResourceLoader.exists("res://art/sprites/ui/episodios/%s.png" % c.fondo))
+	_ok("los recuerdos de la maga, una sola vez", recuerdos == range(n), recuerdos)
+	var foto: String = JSON.stringify(AlbumManager.get_save_state())
+	AlbumManager.load_save_state(JSON.parse_string(foto))
+	_ok("la historia de la maga se guarda", AlbumManager.capitulos == [1, 1, 1, 1, 1, 1] and AlbumManager._maga_avisada == 5 and AlbumManager.capitulo_pendiente() == -1)
+	AlbumManager.capitulo_listo.disconnect(a_uno)
+	AlbumManager.capitulo_visto.disconnect(a_dos)
+	InventoryManager.reputation = rep
+	VillaManager.load_save_state(villa)
+	EndingManager.meta_vista = meta[0]
+	EndingManager.emporium_completed_flag = meta[1]
 	AlbumManager.load_save_state(album)
 
 

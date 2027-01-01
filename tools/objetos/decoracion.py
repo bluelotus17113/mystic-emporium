@@ -1403,3 +1403,66 @@ def dibujo_migas():
         o.L((x, 6.4, 1), (x, 26.6, 1), 1.3, "madera")
     return o.D(0, 17, 4, ["......v.......ss", "....vvvvv.....ss", "..vvvvvvvvv.....", ".vvvvvvvvvvv....", "...nnnnnnn...g.g", "...nynknyn...ggg", "...nnnknnn....g.", "...nnnknnn...ggg", "llllllllllllllll"],
                v="9d6dff", n="e8a868", y="fffbe8", k="753027", s="ff8933", g="4f7a4a", l="7fa84a")
+
+
+# --- Los recuerdos de la historia de la maga -----------------------------------------
+@deco
+def sombrero_nina():
+    """El de cuando tenía siete años, con el mordisco de la cabra, en su palo."""
+    o = Obj()
+    o.C(0, 0, 0, 7.6, 2.4, "madera", red=.8).C(0, 2.4, 0, 1.3, 7, "clara")
+    o.C(0, 9, 0, 11, 1.8, "azul", red=.6).E(10.4, 10, 5, 3.6, 3, 3.6, quita=True).E(7, 10, 9, 2.6, 3, 2.6, quita=True)
+    o.C(0, 10.4, 0, 6.8, 9, "azul", r2=3.4).C(1, 18.6, 0, 3.5, 6, "azul", r2=.8, rz=-24)
+    return o.C(0, 11, 0, 7, 2.2, "oro").E(0, 12.2, 6.8, 1.5, None, None, "amatista")
+
+
+@deco
+def tarro_deseos():
+    """Monedas con una muesca: una por mañana."""
+    o = Obj()
+    o.C(0, 0, 0, 9, 2.2, "madera", red=.8).C(0, 2.2, 0, 8.6, 14, "cristal", r2=8.4, red=1).C(0, 16, 0, 6.4, 2, "cristal").C(0, 18, 0, 7.4, 3, "clara")
+    o.L((-7, 19.4, 4), (7, 19.4, 4), .8, "rojo").E(-5.4, 14, 7, 1, 2, .6, "blanco")
+    return o.D(0, 7, 9, [".............", "...oo........", "..owwo...oo..", ".oo..ooowwo.k", "owwooowwok.oo", "okkoowkoookww", "ooowwokoowwoo", "kowwkooowwkok", "okookowokookk"],
+               o="f6c964", w="fdf0b8", k="a5582c")
+
+
+@deco
+def campanilla():
+    """La de la puerta, pegada entre dos. Suena ronca."""
+    o = Obj()
+    o.C(0, 0, 0, 9, 2.4, "madera", red=.8).L((-8, 2, 0), (-8, 24, 0), 1.3, "clara").L((-8, 24, 0), (3, 24, 0), 1.3, "clara").L((-8, 17, 0), (-2, 23.4, 0), .9, "clara")
+    o.L((2, 23, 0), (2, 20, 0), .7, "rojo")
+    o.C(2, 9, 0, 7.4, 2, "oro", red=.8).C(2, 10.6, 0, 6.4, 6, "oro", r2=4.2).E(2, 16.6, 0, 4.4, 3.4, 4.2, "oro").E(2, 8.2, 2, 2, None, None, "hierro")
+    return o.D(2, 13, 7, ["..k..", ".k...", "..k..", "...k.", "..k.."], k="7a3a28")
+
+
+@deco
+def cuadro_villa():
+    """Tres hojas del revés: la villa entera, con las ventanas encendidas."""
+    o = Obj()
+    for k in (-1, 1):
+        o.L((k * 7, 0, -3), (k * 5, 14, 0), 1.2, "madera")
+    o.B(0, 7, 0, 27, 19, 1.6, "oro", rx=-8).B(0, 8.6, 1, 23.6, 15.6, 1.2, "crema", rx=-8)
+    return o.D(0, 16.4, 5, ["......|......|......", ".v....|..b...|...aa.", "vvv...|.bbb..|..aaaa", "nyn.r.|.nyn..|..nyyn", "...rrr|......|......", ".b.nyn|.ttt..|.v...r", "bbb...|ttttt.|vvv.rr", "nyn.v.|.ttt..|nyn.ny", "...vvv|......|......", "...nyn|......|......"],
+               v="9d6dff", b="4fa4b8", r="d86a78", a="7440a8", n="b87f4b", y="ffb040", t="6dc2ca", **{"|": "c8a47c"})
+
+
+@deco
+def carta():
+    """Empezada mil noventa y cinco veces. Acabada, una."""
+    o = Obj()
+    for k in (-1, 1):
+        o.L((k * 5, 0, -3), (k * 4, 14, 0), 1.2, "madera")
+    o.B(0, 6, 0, 20, 23, 1.6, "violeta", rx=-8).B(0, 7.4, 1, 16.6, 20, 1.2, "crema", rx=-8)
+    return o.D(0, 17, 5, ["kkkkk.......", "............", "kkkkkkkkkkk.", "kkkkkkkkk...", "............", "kkkkkkkkkkk.", "kkkkkkkkkk..", "............", "kkkkkkk.....", "............", "......ppppp.", ".rr.........", "rrrr........", ".rr........."], k="8a6a5c", p="7440a8", r="bd3644")
+
+
+@deco
+def retrato():
+    """Las dos, con el sombrero puesto."""
+    o = Obj()
+    for k in (-1, 1):
+        o.L((k * 6, 0, -3), (k * 5, 14, 0), 1.2, "madera")
+    o.B(0, 6, 0, 25, 24, 1.8, "oro", r=1, rx=-8).B(0, 8, 1, 21, 20, 1.2, "turquesa", rx=-8)
+    return o.D(0, 19.6, 5, ["................", "...v............", "..vvv......u....", ".vvvvv....uuu...", ".vvvvv....uuu...", "vvvvvvv..uuuuu..", ".wsssw..uuuuuuu.", ".wkskw...hssshh.", ".wsssw...hkskhh.", "..sss....hssshh.", ".mmmmm....sss...", "wmmmmmm..ppppp..", "wvcccvv.ppcccpp.", "wvcccvv.ppcccpp.", ".vcccvv.ppcccpp."],
+               v="8a50c8", u="56648f", w="efeef4", s="ffd0a0", k="2b1b35", h="8a4a3c", m="bd3c5c", p="56648f", c="f6f2f8")

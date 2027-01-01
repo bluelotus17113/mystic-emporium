@@ -136,6 +136,22 @@ func _montar_hoja(p: Array) -> void:
 	_hoja.hide()
 
 
+## En vez de título, un dibujo de ceras encima del texto.
+func _hoja_con_dibujo(cual: String) -> void:
+	var t := TextureRect.new()
+	t.texture = load("res://art/sprites/ui/episodios/%s.png" % cual)
+	t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	t.custom_minimum_size = t.texture.get_size() * ActorVN.PUNTO
+	t.stretch_mode = TextureRect.STRETCH_SCALE
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var v: Node = _hoja.get_child(0)
+	v.get_child(0).hide()
+	v.add_child(t)
+	v.move_child(t, 0)
+	_hoja.custom_minimum_size = Vector2.ZERO
+	_hoja.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
+
+
 func _quitar_titulo() -> void:
 	if _titulo == null or _acabada:
 		return

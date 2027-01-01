@@ -124,6 +124,14 @@ func _ready() -> void:
 		AlbumManager.episodio_visto.connect(func(quien: StringName):
 			var r: BuildableData = BuildManager._find_buildable_by_id(Episodios.E[quien].recuerdo)
 			Tarjeta.mostrar(ui_canvas, "Un recuerdo: %s" % r.display_name, [r.description, "Está en Construir y no cuesta nada. El episodio se queda en el álbum."]))
+		AlbumManager.capitulo_listo.connect(func(i: int):
+			if not WindowController.is_compact():
+				Tarjeta.mostrar(ui_canvas, "La maga quiere contarte algo",
+					["Capítulo %d de su historia: «%s»." % [i + 1, HistoriaMaga.CAPITULOS[i].titulo], "Cuando te venga bien. También está en el álbum."],
+					"Escuchar", func(): EpisodioMaga.poner_en(get_tree(), i), Bocadillo.RUBOR))
+		AlbumManager.capitulo_visto.connect(func(i: int):
+			var r: BuildableData = BuildManager._find_buildable_by_id(HistoriaMaga.CAPITULOS[i].recuerdo)
+			Tarjeta.mostrar(ui_canvas, "Un recuerdo: %s" % r.display_name, [r.description, "Está en Construir y no cuesta nada. El capítulo se queda en el álbum."]))
 		InventoryManager.reputation_changed.connect(func(_r): AlbumManager.mirar_episodios())
 		AlbumManager.mirar_episodios.call_deferred()
 		IdleAutomationManager.ayuda_ganada.connect(func(k: StringName):

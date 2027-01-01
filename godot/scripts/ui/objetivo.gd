@@ -69,7 +69,11 @@ func _ready() -> void:
 	fila.add_child(MesaMezcla._icono(load("res://art/sprites/ui/glyph/tab_album.png"), 36))
 	_cuento_texto = _linea(fila, UIPalette.GOLD)
 	_cuento_texto.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_cuento.pressed.connect(func(): Episodio.abrir(get_tree(), AlbumManager.pendientes()[0]))
+	_cuento.pressed.connect(func():
+		if AlbumManager.capitulo_pendiente() >= 0:
+			EpisodioMaga.poner_en(get_tree(), AlbumManager.capitulo_pendiente())
+		else:
+			Episodio.abrir(get_tree(), AlbumManager.pendientes()[0]))
 
 
 func _pildora(alto: float) -> Button:
@@ -113,8 +117,12 @@ func _process(delta: float) -> void:
 
 func refrescar() -> void:
 	var cuentan: Array = AlbumManager.pendientes()
-	_cuento.visible = not cuentan.is_empty()
-	if _cuento.visible:
+	AlbumManager.mirar_maga()
+	var maga: bool = AlbumManager.capitulo_pendiente() >= 0
+	_cuento.visible = maga or not cuentan.is_empty()
+	if maga:
+		_cuento_texto.text = "La maga quiere contarte algo"
+	elif _cuento.visible:
 		_cuento_texto.text = "%s quiere contarte algo" % AlbumManager.nombre(cuentan[0])
 	_hay = Guia.objetivo()
 	_titulo.text = _hay.titulo

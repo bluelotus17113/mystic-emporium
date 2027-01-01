@@ -125,7 +125,8 @@ def camino():
 
 
 # --- Laúdez: el mostrador, con la tienda a media luz ----------------------------
-def tienda():
+def tienda(dia=False):
+    """De noche. Con `dia`, la misma hace años: sol de la tarde y todo recién fregado."""
     f = Escena("2a2050")
     g = np.random.default_rng(4)
     # Pared de tablas con papel por encima.
@@ -137,19 +138,22 @@ def tienda():
     # Ventana.
     vx, vy, van, val = 258, 22, 124, 138
     cri = caja(vx, vy, van, val)
-    c = rampa(("141a46", "263068", "44508e", "7a72a4"), (Y - vy) / val)
+    c = rampa(("6cb4e4", "a8d4ec", "f4e4c0", "ffd898") if dia else ("141a46", "263068", "44508e", "7a72a4"), (Y - vy) / val)
     f.pon(cri, (0, 0, 0))
     f.propia[cri] = c[cri]
     lu = (344, 52)
-    for i in range(34):
+    for i in range(0 if dia else 34):
         x, y = int(g.integers(vx + 3, vx + van - 3)), int(g.integers(vy + 3, vy + 88))
         f.propia[y, x] += rgb("aab4ea") * (.3 + .7 * g.random())
     d = np.sqrt((X - lu[0]) ** 2 + (Y - lu[1]) ** 2)
-    f.propia[cri] += (rgb("8fa0e8") * (np.clip(1 - d / 62, 0, 1) ** 2 * .5)[..., None])[cri]
-    me = (d < 13) & (np.hypot(X - lu[0] + 7, Y - lu[1] + 3) > 11)
+    f.propia[cri] += (rgb("fff0c0" if dia else "8fa0e8") * (np.clip(1 - d / 62, 0, 1) ** 2 * .5)[..., None])[cri]
+    me = (d < 13) & (dia | (np.hypot(X - lu[0] + 7, Y - lu[1] + 3) > 11))
     f.propia[me] = rgb("fff2cf")
     for i, (x, an, al) in enumerate(((262, 24, 22), (284, 21, 30), (306, 26, 20), (332, 22, 28), (354, 26, 21))):
-        casa(f, x, 166, an, al, "4a4a86", ("3a3470", "2f4674")[i % 2], "ffc860", i, .25, .9, puerta=False)
+        if dia:
+            casa(f, x, 166, an, al, "f0d8b0", ("8a5cc4", "4a9a9c")[i % 2], "5a6a9a", i, .1, .2, puerta=False)
+        else:
+            casa(f, x, 166, an, al, "4a4a86", ("3a3470", "2f4674")[i % 2], "ffc860", i, .25, .9, puerta=False)
     f.pon(~cri & caja(vx - 8, vy + val - 2, van + 16, 30), pap)
     mar = caja(vx - 9, vy - 9, van + 18, val + 18) & ~cri
     f.sombra(mar | cri, 0, 5, 4, .5)
@@ -243,7 +247,7 @@ def tienda():
         f.pon(elipse(x, 100, 7, 10), "b07c3c", 3, pulido=.8)
         m = Trazo().linea([(x, 104), (x, 114), (x, 110)], 3).m
         metal(f, m | caja(x - 8, 99, 16, 3), "c89448", 1)
-        vela(f, x, 99, .95, 15, 1, 105)
+        vela(f, x, 99, .95, 15, 0 if dia else 1, 105)
     # Mostrador.
     zoc = caja(0, 212, W, 30)
     f.rincon(caja(0, 222, W, 20), 9, .85)
@@ -287,25 +291,33 @@ def tienda():
         metal(f, elipse(x, y + 1, 10, 3.4) & (Y > y - 1), "d0a050", 1)
     f.sombra(elipse(456, 252, 10, 3), 0, 1, 2, .6, tap)
     metal(f, elipse(456, 251, 12, 3.4), "b88844", 1)
-    vela(f, 456, 250, 1.25, 17, 1.1, 120)
+    vela(f, 456, 250, 1.25, 17, 0 if dia else 1.1, 120)
     # Luna entrando por la ventana.
     for a, k in ((0, .10), (62, .08)):
-        rayos(f, poli((vx + 4 + a, vy), (vx + 56 + a, vy), (vx + 6 + a * .8, 258), (vx - 70 + a * .8, 258)), "7088e0", k, 5)
-    f.foco(330, 70, 60, 120, "6c84e0", .55)
+        rayos(f, poli((vx + 4 + a, vy), (vx + 56 + a, vy), (vx + 6 + a * .8, 258), (vx - 70 + a * .8, 258)), "ffd48a" if dia else "7088e0", k * (2.2 if dia else 1), 5)
+    f.foco(330, 70, 60, 120, "ffdca0" if dia else "6c84e0", 1.5 if dia else .55)
     for _ in range(44):
         x, y = int(g.integers(190, 440)), int(g.integers(40, 226))
-        f.suma[y, x] += rgb("c8c0ff") * .16
+        f.suma[y, x] += rgb("fff0c0" if dia else "c8c0ff") * (.3 if dia else .16)
+    if dia:
+        f.foco(300, 250, 60, 190, "ffc888", .8)
+        return f.revela("a88a94", "ffdfae", (.1, -.35, .9), vin=.34, abajo="7a5038")
     return f.revela("4c4072", vin=.5, abajo="301c20")
 
+def tienda_antes():
+    return tienda(True)
+
+
 # --- Nilo: los tejados, de noche ---------------------------------------------------
-def tejado():
-    lu = (322, 74)
+def tejado(estrella=False):
+    """Con `estrella`, la del emporio colgada en su mástil: la noche se vuelve de oro."""
+    lu = (322, 74) if not estrella else (560, 46)
     f = Escena("3a4484")
     c = cielo(f, ("0f1236", "1b2154", "2c3572", "465092", "6a6aa8"), 232, lu, "7f92e0", 230, .5)
     estrellas(f, 190, 190, 3)
     nubes(f, 92, 46, ("20265a", "3a437e", "6a76b4", "b4bce4", "eef0ff"), lu, 6, .16, 170, 26, .9, 190)
     nubes(f, 178, 26, ("232a60", "39427e", "5f69a8", "8f98cc"), lu, 12, .1, 240, 16, .85, 226)
-    d = np.sqrt((X - lu[0]) ** 2 + (Y - lu[1]) ** 2)
+    d = np.sqrt((X - lu[0]) ** 2 + (Y - lu[1]) ** 2) * (1.9 if estrella else 1)
     me = d < 37
     cr = ruido(17, 15, 8, 4)
     f.propia[me] = (rampa(("b8b4cc", "e6dfd6", "fff8e2"), .72 - .3 * (cr > .25) + .2 * cr + (lu[0] - X + lu[1] - Y) / 130) * .84)[me]
@@ -325,7 +337,7 @@ def tejado():
                 y = y0 + g.integers(-3, 4)
                 if g.random() < .3 and fila:
                     arbol(f, x + an + 4, y + 2, .5 + fila * .16, ("16283c", "254458", "3a6068", "5c8078"), ("2c2440", "4a3c58"), int(x) % 50, fg)
-                casa(f, x, y, an, an * .62, M[int(g.integers(3))], T[int(g.integers(4))], "ffc65c", int(x * 3) % 97, fg, .95 if g.random() < .7 else 0, puerta=False)
+                casa(f, x, y, an, an * .62, M[int(g.integers(3))], T[int(g.integers(4))], "ffc65c", int(x * 3) % 97, fg, .95 if estrella or g.random() < .7 else 0, puerta=False)
                 if g.random() < .6:
                     f.halo(x + an * .28, y - an * .36, an * .6, "ffa850", .22)
                 if g.random() < .4:
@@ -362,6 +374,9 @@ def tejado():
     for x in range(6, W, 27):
         f.pon(caja(x, 267, 3, 11), "5f3c98", 1)
         f.sombra(caja(x, 268, 3, 9), 2, 1, 1, .4, cab)
+    if estrella:
+        _estrella(f, 322, 120)
+        return f.revela("5a4a80", "ffdc9a", (0, -.7, .5), vin=.4, abajo="4a3050")
     # Farolillo, manta y tazón: aquí se viene a mirar.
     f.sombra(elipse(320, 270, 17, 4), 0, 2, 2, .6)
     m = caja(306, 222, 28, 46)
@@ -391,6 +406,346 @@ def tejado():
         f.pon(q, ("c84a6a", "d8a040", "4a9a9c", "8a5cc4")[i % 4], 1, n=(sin(i), -.2, .8))
     f.halo(322, 300, 420, "4a5cc0", .10, 130)
     return f.revela("3c437e", "8494d8", (0, -.75, .5), vin=.45)
+
+
+def _estrella(f, x, y):
+    """La del Emporio: cinco puntas, facetada, en lo alto del tejado."""
+    g = np.random.default_rng(5)
+    madera(f, caja(x - 4, y + 30, 8, 146), "4a2f3c", "9a6a4c", 7, True, 3)
+    metal(f, caja(x - 9, y + 36, 18, 5) | caja(x - 12, 262, 24, 8), "d8a850", 2)
+    for a in np.arange(0, 2 * pi, pi / 8):
+        la = 700
+        b = a + .11
+        rayos(f, poli((x, y), (x + la * cos(b - .045), y + la * sin(b - .045)), (x + la * cos(b + .045), y + la * sin(b + .045))), "ffdc90", .12, 4)
+    P = [(x + (46 if i % 2 == 0 else 19) * sin(i * pi / 5), y - (46 if i % 2 == 0 else 19) * cos(i * pi / 5)) for i in range(10)]
+    f.pon(poli(*[(x + (a - x) * 1.1, y + (b - y) * 1.1) for a, b in P]), "c8783c", luz=.7)
+    for i in range(10):
+        c = ("fff0b0", "f4b840")[i % 2]
+        f.pon(poli((x, y), P[i], P[(i + 1) % 10]), c, 0, luz=.62)
+    f.foco(x, y + 90, 60, 260, "ffc870", 1.8)
+    f.halo(x, y, 300, "ffb050", .26)
+    f.halo(x, y, 100, "ffb850", .22)
+    for _ in range(90):
+        a, r = g.random() * 2 * pi, 50 + 190 * g.random()
+        px, py = int(x + r * cos(a)), int(y + r * .8 * sin(a))
+        if 1 < px < W - 2 and 1 < py < H - 2:
+            f.suma[py, px] += rgb("ffe9b0") * (.4 + .6 * g.random())
+            if g.random() < .25:
+                f.suma[py - 1:py + 2, px] += rgb("ffe9b0") * .4
+                f.suma[py, px - 1:px + 2] += rgb("ffe9b0") * .4
+
+
+def estrella():
+    return tejado(True)
+
+
+# --- La maga: el desván --------------------------------------------------------------
+def desvan():
+    """Lluvia en la ventana redonda. Ella se pone a la izquierda; lo demás, al centro y a la derecha."""
+    f = Escena("2c3050")
+    g = np.random.default_rng(11)
+    # Ventana redonda, con lluvia.
+    vx, vy, r = 344, 96, 50
+    cr = elipse(vx, vy, r, r)
+    mar = elipse(vx, vy, r + 10, r + 10) & ~cr
+    f.pon(cr, (0, 0, 0))
+    c = rampa(("7c94b8", "a4b8cc", "c8d4d8", "a8bcc0"), (Y - vy + r) / (2 * r))
+    c = c * (1 + .12 * ruido(50, 20, 4, 4))[..., None]
+    f.propia[cr] = c[cr] * .92
+    for i, (x, an, al) in enumerate(((296, 24, 15), (322, 22, 20), (346, 26, 16), (374, 22, 20))):
+        q = casa(f, x, 148, an, al, "98a0b0", ("70708c", "6a8290")[i % 2], "ffd088", i, .62, .8, puerta=False)
+    for _ in range(70):
+        x, y, l = vx - r + g.random() * 2 * r, vy - r + g.random() * 2 * r, int(4 + 7 * g.random())
+        m = Trazo().linea([(x, y), (x - l * .25, y + l)], 1).m & cr
+        f.suma[m] += .16
+    # La pared, por encima de lo que se salga del cristal.
+    f.propia[~cr] = 0
+    madera(f, ~cr, "54404c", "94746a", 2, rel=0)
+    for y in range(0, 250, 21):
+        f.col[caja(0, y, W, 1) & ~cr] *= .5
+        f.rincon(caja(0, y, W, 3) & ~mar & ~cr, 2, .35)
+    f.sombra(mar | cr, 0, 6, 5, .6)
+    madera(f, mar, "4a2f34", "a8745a", 5, rel=4)
+    for q, d in ((caja(vx - 2, vy - r, 5, 2 * r), True), (caja(vx - r, vy - 2, 2 * r, 5), False)):
+        madera(f, q & cr, "4a2f34", "a8745a", 6, d, 2)
+    f.pon(caja(vx - 48, vy + r + 8, 96, 7), "a8745a", 2)
+    # El tejado baja por los dos lados, con sus vigas.
+    for s in (-1, 1):
+        x0 = 320 + s * 330
+        te = poli((320 + s * 92, -4), (x0, 196), (x0, -4))
+        f.sombra(te, -4 * s, 6, 8, .6)
+        madera(f, te, "3c2c3c", "6c5058", 8 + s, rel=0, n=(-s * .4, .5, .7))
+        for k in range(4):
+            a = 92 + k * 74
+            v = poli((320 + s * a, -4), (320 + s * (a + 13), -4), (320 + s * (a + 130), 190 - k * 8), (320 + s * (a + 114), 190 - k * 8)) & te
+            f.sombra(v, -4 * s, 5, 3, .5)
+            madera(f, v, "54363a", "9a6c56", 12 + k, True, 3)
+        ca = poli((320 + s * 84, -4), (320 + s * 98, -4), (x0 + s * 8, 206), (x0 - s * 6, 206))
+        f.sombra(ca, -4 * s, 6, 4, .6)
+        madera(f, ca, "5f3d3c", "b27e5e", 16 + s, rel=3)
+    vig = caja(0, 0, W, 14)
+    f.sombra(vig, 0, 8, 5, .6)
+    madera(f, vig, "4a3034", "94644e", 20, rel=4)
+    # Suelo de tablas, en fuga.
+    su = Y > 246
+    u = (X - 330) / (Y - 190 + 1e-3)
+    t_ = np.floor(u * 3.2)
+    madera(f, su, "5c3c38", "a87456", 22, True, 0, n=(0, -.85, .5), pulido=.3)
+    f.col[su] *= (.84 + .3 * np.random.default_rng(3).random(64)[(t_.astype(int)) % 64])[su][:, None]
+    f.col[su & (np.abs(u * 3.2 - t_) < .05)] *= .45
+    f.rincon(caja(0, 240, W, 12), 6, .7)
+    madera(f, caja(0, 236, W, 11), "4a3034", "94644e", 21, rel=2)
+    # La viga de las alturas: rayitas a lápiz, y las tres últimas más claras.
+    p = caja(262, 10, 24, 250)
+    f.sombra(p, 5, 3, 5, .6)
+    madera(f, p, "7a5040", "cf9a6c", 31, True, 4)
+    for i, y in enumerate((222, 212, 203, 193, 184, 175, 165, 156, 148, 141)):
+        f.pon(caja(265, y, 12 + (i % 2) * 2, 2), "3a2230")
+        f.pon(caja(280, y - 1, 3, 2), "7a3050")
+    for i, y in enumerate((134, 128, 123)):
+        f.pon(caja(265, y, 11, 2), "a02b63", luz=.12)
+        f.pon(caja(279, y - 1, 2, 3) | caja(282, y - 1, 2, 1), "a02b63")
+    # La cama, hecha.
+    f.sombra(elipse(486, 300, 120, 16), 0, 4, 6, .7)
+    for x, al in ((392, 74), (578, 92)):
+        q = caja(x, 292 - al, 11, al + 8)
+        f.sombra(q, -3, 3, 3, .5)
+        madera(f, q, "54302c", "b0744e", x, True, 3)
+        metal(f, elipse(x + 5, 290 - al, 7, 7), "d8a850", 3)
+    for y, x0, x1 in ((222, 398, 400), (210, 520, 584)):
+        madera(f, caja(x0, y, x1 - x0 + 2, 9), "54302c", "9a6244", y)
+    cab = Trazo().curva([(524, 262, 1), (524, 214), (552, 202), (580, 214), (580, 262, 1)]).m
+    madera(f, cab, "60382f", "b0744e", 33, True, 3)
+    col = caja(398, 250, 184, 36)
+    f.sombra(col, 0, 4, 3, .6)
+    f.pon(col, "e8dcc8", 4)
+    al_ = Trazo().curva([(520, 252), (526, 236), (552, 232), (576, 238), (580, 252), (550, 258)]).m
+    f.sombra(al_, -3, 3, 3, .4)
+    f.pon(al_, "f4ecdc", 6)
+    man = Trazo().curva([(396, 250, 1), (400, 241), (450, 237), (516, 241), (524, 250, 1), (524, 290), (500, 299), (470, 292), (440, 300), (414, 293), (396, 296, 1)]).m
+    f.sombra(man, 0, 4, 3, .6)
+    i_, j_ = np.floor((X - 396) / 16).astype(int), np.floor((Y - 236) / 13).astype(int)
+    paleta = np.stack([rgb(c_) for c_ in ("a02b63", "6a4ab0", "3f8a94", "d89a44", "e4cfa8", "5f8a4a")])
+    f.pon(man, paleta[(i_ * 5 + j_ * 7 + (i_ * j_) % 3) % 6], 7, alto=ruido(18, 10, 5, 3) * 1.5)
+    cos_ = man & (((X - 396) % 16 < 1) | ((Y - 236) % 13 < 1))
+    f.col[cos_] = f.col[cos_] * .5 + .3
+    # Percha con el sombrerito, y un osito a los pies.
+    madera(f, caja(424, 148, 88, 7), "54302c", "b0744e", 35)
+    for x in (438, 468, 498):
+        metal(f, caja(x - 1, 153, 3, 9) | elipse(x, 162, 3, 3), "d8a850", 1)
+    so = Trazo().curva([(454, 186, 1), (460, 168), (466, 152), (478, 147, 1), (475, 154), (479, 160, 1), (481, 170), (488, 186, 1)]).m
+    al2 = Trazo().curva([(438, 192), (452, 185), (471, 183), (484, 184, 1), (486, 189), (491, 187, 1), (493, 192), (498, 190, 1), (494, 194), (486, 195, 1), (471, 196), (452, 195)]).m
+    for m, cc in ((so, "5a68b0"), (al2, "6674bc")):
+        f.sombra(m, 4, 5, 3, .5)
+        f.pon(m, cc, 4)
+    f.pon(caja(455, 180, 33, 5) & so, "e0b050", 1)
+    # Baúl, libros y telarañas.
+    ba = caja(300, 256, 62, 34)
+    f.sombra(ba, 5, 5, 4, .6)
+    madera(f, ba, "4a2c38", "8a5448", 40, rel=3)
+    ta = Trazo().curva([(298, 258, 1), (300, 244), (331, 238), (362, 244), (364, 258, 1)]).m
+    madera(f, ta, "54323c", "9a6050", 41, rel=5)
+    for x in (308, 348):
+        metal(f, caja(x, 242, 5, 47), "c89448", 1)
+    metal(f, caja(326, 255, 10, 11), "d8a850", 2)
+    for i, (c_, an, x) in enumerate((("a84848", 34, 312), ("3c93ac", 30, 316), ("d0a03c", 26, 314))):
+        q = caja(x, 234 - i * 6, an, 6)
+        f.sombra(q, 2, 2, 1, .4)
+        f.pon(q, c_, 1)
+        f.pon(caja(x + an - 2, 235 - i * 6, 2, 4), "f0e4c8")
+    for i in range(5):
+        f.suma[Trazo().linea([(640, 200 - i * 9), (612 - i * 7, 176 - i * 2)], 1).m] += .08
+    # La luz gris de la ventana, en el suelo.
+    rayos(f, poli((vx - 44, vy), (vx + 44, vy), (vx + 30, 330), (vx - 120, 330)), "a8c0e0", .13, 7)
+    f.foco(vx, vy + 20, 70, 190, "b4c8e8", 1.5)
+    f.foco(520, 150, 70, 120, "ffc890", .5)
+    for _ in range(60):
+        f.suma[int(g.integers(60, 290)), int(g.integers(250, 440))] += .14
+    return f.revela("5c5670", "9aa4c8", (-.1, -.5, .8), vin=.42, abajo="3c2c34")
+
+
+# --- La maga: la plaza, al anochecer ---------------------------------------------------
+def plaza():
+    f = Escena("8a6a9c")
+    sol = (320, 190)
+    c = cielo(f, ("2a2c62", "4a4484", "80609c", "c07c9c", "f0a890"), 218, sol, "ffc890", 240, .4)
+    estrellas(f, 90, 110, 8)
+    nubes(f, 70, 30, ("3c3c74", "6a5a94", "a8789c", "e0a0a0"), sol, 5, .14, 190, 24, .85, 170)
+    f.niebla = borroso(c, 12) * .7 + rgb("9a78a4") * .3
+    montes(f, [(110, 210, 60), (540, 220, 70)], 220, ("4c4480", "6a5c94"), ("4c4480", "6a5c94"), 3, .5, 0)
+    g = np.random.default_rng(9)
+    M, T = ("d8b49c", "e0c0a4", "ccaaa0"), ("7a50b4", "3f7c8c", "9a5470", "6a4ca0")
+    for fila, (y, a0, fg) in enumerate(((228, 30, .3), (246, 52, .08))):
+        x = -12 - fila * 14
+        while x < W + 8:
+            an = a0 * (.85 + .4 * g.random())
+            if not (fila and 196 < x + an / 2 < 444):
+                casa(f, x, y + g.integers(-2, 3), an, an * .64, M[int(g.integers(3))], T[int(g.integers(4))], "ffd070", int(x * 7) % 89, fg, .95)
+                if fila:
+                    f.halo(x + an * .3, y - an * .36, an * .55, "ffb060", .22)
+            x += an + 4 + g.integers(0, 10)
+    for x, k, s in ((206, .62, 2), (446, .58, 5)):
+        arbol(f, x, 250, k, ("2f4a4c", "4c7458", "86a05c", "d0b868"), ("4a3038", "7a5450"), s, .05)
+    # Empedrado en corro alrededor de la fuente.
+    su = Y > 244
+    cx, cy = 320, 282
+    rr = np.sqrt((X - cx) ** 2 + ((Y - cy) * 3.1) ** 2)
+    an_ = np.arctan2((Y - cy) * 3.1, X - cx)
+    an0 = np.floor(rr / 19)
+    n_ = np.maximum(6, np.floor(an0 * 5.2))
+    q = an_ / (2 * pi) * n_ + (an0 % 2) * .5
+    tono = np.random.default_rng(4).random((64, 128))[an0.astype(int) % 64, np.floor(q).astype(int) % 128]
+    junta = ((rr / 19) % 1 < .1) | (np.abs(q - np.round(q)) * 2 * pi * rr / n_ < .9)
+    f.pon(su, mezcla("7c6a8c", "b8a0a8", np.clip(.25 + .5 * tono + .25 * ruido(30, 9, 6, 4), 0, 1)) * np.where(junta, .6, 1)[..., None],
+          n=(0, -.85, .5), alto=np.where(junta, -1.2, tono * .8), pulido=.35)
+    # La fuente: pilón, dos platos y el chorro.
+    f.sombra(elipse(cx, 292, 128, 22), 0, 4, 6, .6)
+    pi_ = elipse(cx, 284, 112, 24) | caja(cx - 112, 262, 224, 22)
+    sillares(f, cx - 112, 258, 224, 52, "6f6484", "bcaab8", 5, 26, 13, "3c3250", mascara=pi_ | elipse(cx, 262, 112, 22))
+    f.n[pi_] = np.stack([(X - cx) / 112 * .9, np.full_like(X, .1), np.full_like(X, .7)], 2)[pi_]
+    bor = elipse(cx, 260, 116, 23)
+    f.sombra(bor, 0, 5, 3, .6)
+    piedra(f, bor, "9a8aa4", "dccac8", 7, n=(0, -.7, .7))
+    ag = elipse(cx, 260, 102, 18)
+    f.rincon(~ag & bor, 3, .4)
+    on = ruido(40, 4, 3, 3)
+    f.pon(ag, mezcla("3c5c9c", "8ad0e0", np.clip(.45 + .5 * on + .25 * (Y - 250) / 20, 0, 1)), n=(0, -.8, .5), luz=.35, pulido=.9)
+    for k in (1, .7, .42):      # ondas
+        o = elipse(cx, 260, 92 * k, 15 * k) & ~elipse(cx, 260, 92 * k - 2, 15 * k - 1)
+        f.suma[o] += rgb("c8ecf4") * .16
+    f.propia[ag] += (rgb("ffc080") * (np.exp(-((X - cx + 30) / 24) ** 2) * (on > .1) * .3)[..., None])[ag]
+    for y0, y1, an, r1 in ((262, 200, 15, 52), (196, 156, 9, 30)):
+        co = Trazo().curva([(cx - an, y0, 1), (cx - an * .6, (y0 + y1) / 2), (cx - an * .9, y1, 1), (cx + an * .9, y1, 1), (cx + an * .6, (y0 + y1) / 2), (cx + an, y0, 1)]).m
+        f.sombra(co, 3, 2, 2, .4)
+        piedra(f, co, "7c6e90", "ccbac0", y0, 5)
+        pl = Trazo().curva([(cx - r1, y1 - 8, 1), (cx - r1 * .7, y1 + 3), (cx, y1 + 8), (cx + r1 * .7, y1 + 3), (cx + r1, y1 - 8, 1)]).m
+        f.sombra(pl, 0, 6, 4, .5)
+        piedra(f, pl, "8a7a9a", "d8c6c8", y1, 5)
+        piedra(f, elipse(cx, y1 - 8, r1, r1 * .17), "a898b0", "e4d4d0", y1 + 1, 2)
+        f.pon(elipse(cx, y1 - 8, r1 - 5, r1 * .17 - 2), "7ac0dc", n=(0, -.8, .5), luz=.4, pulido=.8)
+        ca = 262 if y1 == 200 else 190
+        for s in (-1, 1):      # cortinas de agua
+            for d in range(7):
+                x = cx + s * (r1 - 2 - d * 1.2)
+                w_ = Trazo().curva([(x, y1 - 7), (x + s * (5 + d), (y1 + ca) / 2 - 10), (x + s * (7 + d * 1.6), ca)], "ffffff").linea([(x, y1 - 7), (x + s * (5 + d * .7), (y1 + ca) / 2 - 8), (x + s * (7 + d), ca)], 1).m
+                f.suma[w_] += rgb("bfe8f4") * (.16 + .1 * (d % 3))
+        for x in np.arange(cx - r1 + 8, cx + r1 - 7, 7):
+            w_ = caja(x + g.integers(-1, 2), y1 - 3, 1, ca - y1 + 2)
+            f.suma[w_] += rgb("bfe8f4") * (.1 + .16 * g.random())
+    lu = (cx, 130)      # la luna de piedra de arriba
+    m = elipse(*lu, 15, 15) & ~elipse(cx + 7, 126, 12, 12)
+    metal(f, m, "f0c868", 4, luz=.35)
+    f.pon(caja(cx - 3, 142, 6, 8), "ccbac0", 2)
+    f.halo(*lu, 60, "ffd890", .3)
+    for s in (-1, 1):
+        for d in range(5):
+            w_ = Trazo().linea([(cx + s * 2, 146), (cx + s * (10 + d * 3), 124 - d * 2), (cx + s * (17 + d * 4), 132), (cx + s * (21 + d * 2), 150)], 1).m
+            f.suma[w_] += rgb("d8f4fa") * .2
+    for _ in range(110):
+        a = g.normal()
+        px, py = int(cx + a * 46), int(250 - abs(g.normal()) * 46)
+        f.suma[py, px] += rgb("dff6ff") * (.2 + .4 * g.random())
+    f.velo(.3 * np.exp(-((Y - 252) / 10) ** 2) * np.exp(-((X - cx) / 130) ** 2))
+    # Dos faroles y banderines de lado a lado.
+    for x, s in ((186, 1), (454, 2)):
+        p_ = caja(x - 2, 168, 5, 96)
+        f.sombra(elipse(x, 264, 12, 4), 0, 1, 2, .5)
+        metal(f, p_ | elipse(x, 263, 9, 4) | caja(x - 5, 164, 11, 5), "5a4a6c", 2)
+        f.pon(poli((x - 6, 164), (x + 7, 164), (x + 9, 142), (x - 8, 142)), rampa(("fff4c8", "ffc860"), (Y - 142) / 22), luz=1.)
+        metal(f, poli((x - 11, 143), (x + 12, 143), (x + 1, 131)) | caja(x, 142, 1, 22), "5a4a6c", 2)
+        f.foco(x, 154, 34, 110, "ffb860", 1.5)
+        f.halo(x, 154, 74, "ffb050", .34)
+    hilo = [(0, 92), (90, 126), (186, 134), (320, 96), (454, 134), (560, 122), (640, 88)]
+    xs = np.arange(0, W + 1, 4)
+    ys = np.interp(xs, [a for a, _ in hilo], [b for _, b in hilo]) + 7 * np.abs(np.sin(xs / 64 * pi))
+    f.pon(Trazo().linea(list(zip(xs, ys)), 1).m, "c8b0a8")
+    for i, x in enumerate(range(10, W, 21)):
+        y = float(np.interp(x, xs, ys))
+        f.pon(poli((x - 5, y), (x + 5, y), (x, y + 11)), ("c84a6a", "d8a040", "4a9a9c", "8a5cc4")[i % 4], 1, n=(sin(i), -.2, .8))
+    f.halo(*sol, 300, "ff9a70", .2)
+    return f.revela("6c5c90", "ffb890", (0, -.6, .55), vin=.42, abajo="40304c")
+
+
+# --- La maga: la escalinata de la academia, con toda la villa encendida ------------------
+def academia():
+    f = Escena("4c4c90")
+    lu = (322, 52)
+    c = cielo(f, ("151a4a", "283070", "4c4c94", "8a68a8", "d890a0"), 176, (322, 176), "ffb090", 260, .35)
+    estrellas(f, 200, 130, 6)
+    f.halo(*lu, 60, "c8d0ff", .3)
+    me = (np.hypot(X - lu[0], Y - lu[1]) < 15)
+    f.propia[me] = rgb("fff6dc")
+    f.niebla = borroso(c, 12) * .6 + rgb("5c5498") * .4
+    montes(f, [(80, 200, 70), (330, 180, 42), (570, 210, 82)], 184, ("343a74", "4a4e8a"), ("343a74", "4a4e8a"), 3, .45, 0)
+    loma(f, 172, 20, ("2c3c64", "445880"), 4, .3)
+    g = np.random.default_rng(12)
+    M, T = ("b49aa0", "c0a8a4", "a894a4"), ("6a4cae", "3c7088", "8a4c6c", "5c429a")
+    luces = []
+    for fila in range(8):      # el valle entero: cada fila más cerca y más grande
+        y0, a0, fg = 184 + fila * 9 + fila * fila * .55, 11 + fila * 3.6, .42 - fila * .05
+        x = -10 - 5 * (fila % 3)
+        while x < W + 8:
+            an = a0 * (.8 + .45 * g.random())
+            m_ = x + an / 2
+            hueco = abs(m_ - 322) < 17 + fila * 4 or (fila == 3 and abs(m_ - 322) < 60)
+            if not hueco:
+                y = y0 + g.integers(-3, 4)
+                if g.random() < .22:
+                    arbol(f, m_, y, .16 + fila * .05, ("1c3450", "2c5460", "4a7868", "7c9c7c"), ("2c2440", "4a3c58"), int(x) % 60, fg)
+                else:
+                    casa(f, x, y, an, an * .6, M[int(g.integers(3))], T[int(g.integers(4))], "ffd060", int(x * 3 + fila) % 97, fg, 1., puerta=fila > 4, chimenea=fila > 2)
+                    luces.append((m_, y - an * .3, an))
+            x += an + 2 + g.integers(0, 6)
+    for x, y, an in luces:
+        f.halo(x, y, an * .8 + 5, "ffb050", .2)
+    # La calle mayor baja hasta la plaza; a los lados, farolillos.
+    for i in range(13):
+        k = i / 12
+        for s in (-1, 1):
+            x, y = 322 + s * (7 + 34 * k ** 1.4), 186 + 78 * k
+            f.pon(elipse(x, y, 1 + k * 1.3, 1 + k * 1.3), "fff0b0", luz=1.)
+            f.halo(x, y, 7 + 10 * k, "ffb850", .4)
+    f.pon(elipse(322, 214, 15, 4.5), "8ad8e8", luz=.7)
+    f.pon(caja(321, 200, 3, 13), "d8ccd8", 1, luz=.3)
+    f.halo(322, 210, 30, "a8e8f8", .3)
+    f.velo(.25 * np.exp(-((Y - 196) / 16) ** 2) * (.6 + .6 * ruido(130, 12, 31, 3)))
+    # Farolillos de papel que suben.
+    for x, y, k in ((232, 120, .8), (262, 84, .6), (392, 104, .9), (420, 66, .55), (290, 146, .5), (366, 142, .55), (208, 62, .5), (446, 128, .7)):
+        f.pon(Trazo().curva([(x - 6 * k, y - 8 * k), (x + 6 * k, y - 8 * k), (x + 7 * k, y), (x + 4 * k, y + 8 * k, 1), (x - 4 * k, y + 8 * k, 1), (x - 7 * k, y)]).m,
+              rampa(("ff9a50", "ffd080", "fff0b8"), (Y - y + 8 * k) / (16 * k)), luz=1.)
+        f.halo(x, y, 26 * k, "ffa850", .36)
+    # Baranda y escalones de la academia.
+    b0 = 262
+    f.sombra(caja(0, b0 - 4, W, 20), 0, -5, 5, .4)
+    for lado in (-1, 1):
+        x0 = 0 if lado < 0 else 412
+        an = 232 if lado < 0 else 228
+        for i in range(9):
+            x = x0 + 14 + i * 26
+            ba = Trazo().curva([(x - 5, 300, 1), (x - 4, 292), (x - 8, 282), (x - 3, 272), (x - 5, 266, 1), (x + 5, 266, 1), (x + 3, 272), (x + 8, 282), (x + 4, 292), (x + 5, 300, 1)]).m
+            piedra(f, ba, "5c5688", "a89ab8", x, 5)
+        pas = caja(x0, b0 - 6, an, 13)
+        f.sombra(pas, 0, 5, 3, .6)
+        piedra(f, pas, "6c6498", "b8a8c4", 3 + lado, 3)
+        piedra(f, caja(x0, 298, an, 10), "564f80", "9488ac", 8, 2)
+        xp = 226 if lado < 0 else 400
+        pi_ = caja(xp - 3, 240, 26, 72)
+        f.sombra(pi_, 4, 3, 4, .5)
+        sillares(f, xp - 3, 240, 26, 72, "645c90", "b4a4c0", 6, 26, 14, "3a3460")
+        piedra(f, caja(xp - 7, 234, 34, 8), "7a70a4", "c4b4cc", 9, 3)
+        xc = xp + 10
+        metal(f, caja(xc - 8, 228, 17, 7) | poli((xc - 12, 200), (xc + 13, 200), (xc + 1, 188)), "5a4a6c", 2)
+        f.pon(poli((xc - 7, 228), (xc + 8, 228), (xc + 10, 200), (xc - 9, 200)), rampa(("fff4c8", "ffc860"), (Y - 200) / 28), luz=1.)
+        metal(f, caja(xc, 200, 1, 28), "5a4a6c")
+        f.foco(xc, 214, 40, 120, "ffb860", 1.6)
+        f.halo(xc, 214, 80, "ffb050", .34)
+    for i in range(5):
+        y = 300 + i * 13
+        es = caja(0, y, W, 14) if i else caja(246, y - 2, 156, 14)
+        f.sombra(es, 0, 4, 2, .5)
+        piedra(f, es, "5c5484", "a294b4", 20 + i, 1, n=(0, -.3, .8))
+        f.pon(caja(0, y, W, 3) & es, mezcla("8a7eac", "c8bad0", np.clip(.5 + .5 * ruido(40, 4, i, 3), 0, 1)), 1, n=(0, -.9, .4))
+    return f.revela("4c4c8c", "a89ad8", (0, -.7, .6), vin=.4, abajo="302c50")
 
 
 def _pinar(f, lista, claro, fog0=0.):
@@ -1086,7 +1441,45 @@ def dibujo():
     return f.imagen()[:104, :176]
 
 
-ESCENAS = (camino, tienda, tejado, nieve, campamento, cienaga, fragua, trono, cima, cima_luz, dibujo)
+def plano():
+    """Lo que hay por detrás de las hojas: la villa desde arriba, con todo encendido. 176×104."""
+    f = Fondo("f6e4c0")
+    rng = np.random.default_rng(6)
+
+    def tinta(pts, col="4a2f3a", g=1.4):
+        f.linea([(x + rng.uniform(-.5, .5), y + rng.uniform(-.5, .5), 1) for x, y in pts], col, g)
+    for p in ([(0, 92), (38, 78), (70, 66), (88, 58), (112, 48), (134, 34), (150, 20)], [(88, 58), (80, 82), (84, 104)], [(88, 58), (60, 44), (30, 40), (0, 32)], [(88, 58), (122, 70), (176, 78)]):
+        for d in (-3, 3):
+            tinta([(x, y + d) for x, y in p], "a8876c")
+    casas = [(14, 18), (34, 24), (54, 20), (10, 52), (30, 58), (50, 54), (18, 84), (44, 88), (62, 78), (100, 82), (124, 88), (146, 90), (162, 64), (132, 56), (112, 30), (92, 22), (74, 32), (166, 44)]
+    for i, (x, y) in enumerate(casas):
+        f.poli([(x - 7, y), (x, y - 7), (x + 7, y)], ("b48ae0", "7ab4c4", "e0a0a0")[i % 3])
+        tinta([(x - 7, y), (x, y - 7), (x + 7, y), (x - 7, y)])
+        tinta([(x - 5, y), (x - 5, y + 7), (x + 5, y + 7), (x + 5, y)])
+        f.caja(x - 2, y + 2, 4, 4, "ffb020")
+    f.elipse(88, 58, 9, 6, "9ad4e0")
+    tinta([(88 + 9 * cos(a), 58 + 6 * sin(a)) for a in np.linspace(0, 2 * pi, 12)])
+    tinta([(88, 58), (88, 49)])
+    # La academia, con su marca.
+    f.caja(140, 14, 24, 12, "ffdc90")
+    tinta([(140, 26), (140, 14), (152, 5), (164, 14), (164, 26), (140, 26)])
+    for x in (145, 151, 157):
+        tinta([(x, 26), (x, 17)])
+    for r in (0, 1.6):
+        tinta([(152 + (20 - r) * cos(a), 17 + (15.5 - r) * sin(a)) for a in np.linspace(.3, 2 * pi + .7, 20)], "a02b63", 1.6)
+    # Los dos cortes: tres hojas que no se conocían.
+    for x0 in (58, 117):
+        x = x0
+        pts = []
+        for y in range(0, 105, 5):
+            x = x0 + rng.uniform(-2.5, 2.5)
+            pts.append((x, y))
+        for d, col in ((1.4, "c8a47c"), (0, "fffaf0")):
+            f.linea([(a + d, b, 1) for a, b in pts], col, 1.3)
+    return f.imagen()[:104, :176]
+
+
+ESCENAS = (desvan, plaza, tienda_antes, academia, estrella, plano, camino, tienda, tejado, nieve, campamento, cienaga, fragua, trono, cima, cima_luz, dibujo)
 
 
 def _hacer(escena):

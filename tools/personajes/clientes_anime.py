@@ -529,7 +529,168 @@ REY = dict(piel=REGIA, pelo=NEGRO, iris=("753027", "f0a030", "ffe9a0"), giro=-3,
            mechones=[((-32, -38), (-52, -16), (-44, 6), 10, -1), ((32, -38), (52, -16), (45, 4), 10, 1), ((-22, -44), (-38, -32), (-34, -16), 9, -1), ((22, -44), (38, -32), (35, -18), 9, 1)],
            poses=[CRUZA, lambda L, M: (objeto_taza(L), CRUZA(L, M)), lambda L, M: (objeto_bollo(L), CRUZA(L, M))])
 
-GENTE = {"npc_aldeano": TOMAS, "npc_bardo": LAUDEZ, "npc_elfo_oscuro": NYX, "ogro_migas": MIGAS, "ogro_tizon": TIZON, "ogro_rey": REY}
+# --- La abuela: la primera dueña ------------------------------------------------
+MORADA = ("3a2058", "5a3080", "7d4bb0", "b48ae0")
+CANA = ("7c7096", "b4accb", "e4dff0", "fbf6ff")
+CHAL = ("6b2058", "a02b63", "c9557a", "f0a0a0")
+for r in (MORADA, CANA, CHAL):
+    for a, b in zip(r, r[1:]):
+        A.BAJA.setdefault(b, a)
+
+
+def arrugas(P):
+    def pinta(c):
+        for s in (-1, 1):
+            f = lambda p: espejo(p, s)
+            c.linea(f([(36, 9), (39, 7)]), P[1], 1.1)
+            c.linea(f([(36, 12), (39, 13)]), P[1], 1.1)
+            c.linea(f([(14, 27), (16.5, 31), (16, 35)]), P[1], 1.1)
+    return pinta
+
+
+def abuela_detras(a, v):
+    a.elipse(-40, -30, 17, 15, CANA[2], [([(-44, -18), (-20, -40), (-20, -10), (-50, -8)], CANA[1])], CANA[0])   # el moño
+    a.forma([(-34, -44), (-48, -16), (-46, 12), (-38 + v, 28, 1), (-30, 20), (30, 20), (40 + v, 28, 1), (46, 12), (48, -16), (34, -44)], CANA[1], [([(-34, -10), (34, -10), (34, 34), (-34, 34)], CANA[0])])
+
+
+def abuela_cuerpo(L):
+    P = ROSADA
+    n = Capa(CX, TORSO)
+    n.forma([(-13, 30, 1), (13, 30, 1), (14, 62), (24, 74), (0, 96), (-24, 74), (-14, 62)], P[2], [([(-14, 34), (0, 52), (16, 46), (16, 30), (-16, 30)], P[1]), ([(7, 40), (20, 40), (24, 76), (3, 92)], P[1])])
+    L.pon(n)
+    t = Capa(CX, TORSO)
+    t.forma([(-24, 62), (-46, 72), (-55, 92), (-50, 124), (-50, 152), (-54, 194, 1), (54, 194, 1), (50, 152), (50, 124), (55, 92), (46, 72), (24, 62), (12, 84), (0, 92), (-12, 84)], MORADA[2],
+            [([(16, 68), (60, 70), (60, 196), (22, 196), (28, 120)], MORADA[1]), ([(-44, 82), (-34, 78), (-30, 100), (-38, 118), (-44, 104)], MORADA[3])])
+    t.forma([(-26, 112, 1), (0, 115), (26, 112, 1), (38, 150), (42, 196, 1), (-42, 196, 1), (-38, 150)], CREMA[3], [([(12, 108), (40, 108), (46, 198), (16, 198), (22, 150)], CREMA[2])], LINEA)   # delantal
+    t.linea([(-20, 142, 1), (20, 142, 1), (18, 164, 1), (0, 168), (-18, 164, 1), (-20, 142, 1)], CREMA[1], 1.4)
+    for x, y, col in ((-28, 180, "a02b63"), (30, 176, "4fa4b8"), (8, 184, "63ab3e")):   # manchas de poción
+        t.elipse(x, y, 3.6, 2.8, col)
+    L.pon(t)
+    c = Capa(CX, TORSO)   # chal cruzado, con su broche: la luna de la tienda
+    for s in (1, -1):
+        f = lambda p: espejo(p, s)
+        c.forma(f([(20, 58), (40, 62), (60, 76), (62, 98), (40, 102), (16, 112), (-4, 122, 1), (-10, 110), (6, 96), (16, 78)]), CHAL[2 if s < 0 else 1],
+                [(f([(18, 84), (44, 92), (66, 84), (64, 104), (30, 110), (-6, 124), (-8, 112)]), CHAL[1 if s < 0 else 0])], LINEA)
+        for k in range(5):
+            c.linea(f([(26 + k * 8, 103 - k * 1.2), (27 + k * 8, 110 - k * 1.2)]), CHAL[3 if s < 0 else 2], 1.4)
+    c.elipse(0, 108, 7.4, 7.4, ORO[2], [([(0, 100), (9, 100), (9, 117), (1, 117)], ORO[1])], LINEA)
+    c.elipse(-1, 108, 4, 4.4, MORADA[1])
+    c.elipse(1, 107, 3, 3.6, ORO[3])
+    L.pon(c, sombra=(1, 3))
+
+
+def abuela_trenza(L, v):
+    """La misma trenza que su nieta, al otro lado."""
+    m = Capa(CX, CY)
+    A.trenza(m, -44, 46, CANA, 5, v, dx=-1.6, lazo=MORADA[1:])
+    L.pon(m, sombra=(2, 2))
+
+
+def abuela_sombrero(s):
+    """El de siempre: torcido, remendado y con una ramita de lavanda."""
+    s.c.save()
+    s.c.translate(0, -1)
+    s.c.rotate(-.10)
+    A.sombrero(s, MORADA, CHAL)
+    A.ala(s, MORADA, CHAL)
+    s.forma([(-20, -74, 1), (-6, -77, 1), (-4, -64, 1), (-18, -61, 1)], CHAL[1], [([(-10, -78), (-2, -78), (-2, -60), (-10, -60)], CHAL[0])], LINEA)
+    for a, b in (((-22, -71), (-16, -72)), ((-21, -65), (-15, -66)), ((-8, -74), (-2, -75)), ((-7, -67), (-1, -68))):
+        s.linea([a, b], CREMA[2], 1.3)
+    s.c.restore()
+
+
+def objeto_cuchara(L):
+    b = Capa(CX, TORSO - 8)
+    b.c.rotate(-.62)
+    b.c.scale(-1, 1)
+    b.c.translate(50, 0)
+    b.forma([(-60, 150, 1), (44, 151, 1), (44, 157, 1), (-60, 158, 1)], MADERA[1], [([(-62, 154), (46, 154), (46, 160), (-62, 160)], MADERA[0])], LINEA)
+    b.forma([(-58, 144), (-70, 139), (-88, 142), (-95, 154), (-88, 166), (-70, 169), (-58, 164)], MADERA[2], [([(-98, 156), (-56, 156), (-56, 174), (-98, 174)], MADERA[1])], LINEA)
+    b.elipse(-77, 153, 11, 8, "6dc2ca", [([(-90, 155), (-64, 155), (-64, 164), (-90, 164)], "4fa4b8")], MADERA[0])
+    L.pon(b, sombra=(2, 3))
+
+
+def objeto_librote(L):
+    """El libro grande, apretado contra el pecho."""
+    b = Capa(CX, TORSO - 10)
+    b.c.rotate(.05)
+    b.forma([(-36, 104, 1), (34, 104, 1), (34, 174, 1), (-36, 174, 1)], VINO[1], [([(14, 100), (40, 100), (40, 178), (20, 178)], VINO[0])], LINEA)
+    b.forma([(30, 107, 1), (37, 107, 1), (37, 177, 1), (-30, 177, 1), (-30, 172, 1), (30, 172, 1)], CREMA[2], (), LINEA, 1)
+    for x, y in ((-31, 109), (24, 109), (-31, 164), (24, 164)):
+        b.forma([(x, y, 1), (x + 6, y, 1), (x + 6, y + 6, 1), (x, y + 6, 1)], ORO[2], (), LINEA, 1)
+    b.forma([(0, 118, 1), (4, 131), (15, 132, 1), (6, 139), (9, 151, 1), (-1, 144), (-11, 151, 1), (-8, 139), (-17, 132, 1), (-5, 131)], ORO[2], [([(0, 116), (18, 130), (12, 154), (0, 144)], ORO[1])], LINEA)
+    L.pon(b, sombra=(2, 3))
+
+
+ABUELA = dict(piel=ROSADA, pelo=CANA, iris=("ab5130", "ff8933", "f8e0a0"), giro=5, menton=42, quijada=2, ojo=(.9, .84), rubor="f8a692", guino=1, boca=33,
+              detras=abuela_detras, sueltos=abuela_trenza, bajo=arrugas(ROSADA), cuerpo=abuela_cuerpo, tocado=abuela_sombrero, manga=MORADA,
+              mechones=[((-34, -40), (-56, -8), (-44, 20), 11, -1), ((34, -40), (56, -8), (45, 20), 11, 1), ((-20, -48), (-44, -30), (-34, -6), 12, -1), ((20, -48), (44, -30), (35, -8), 12, 1),
+                        ((-2, -52), (-26, -40), (-27, -16), 11, -1), ((2, -52), (24, -40), (24, -18), 11, 1)],
+              poses=[lambda L, M: (brazo_cadera(L, 1, M), brazo_cadera(L, -1, M)),
+                     lambda L, M: (objeto_cuchara(L), CRUZA(L, M)),
+                     lambda L, M: (objeto_librote(L), CRUZA(L, M))])
+
+
+# --- Don Anselmo, el maestro ------------------------------------------------------
+def anselmo_cuerpo(L):
+    t = Capa(CX, TORSO)
+    t.forma([(-24, 60), (-46, 70), (-56, 92), (-52, 124), (-52, 154), (-56, 194, 1), (56, 194, 1), (52, 154), (52, 124), (56, 92), (46, 70), (24, 60), (0, 80)], NOCHE[2],
+            [([(16, 66), (62, 70), (62, 196), (24, 196), (30, 120)], NOCHE[1]), ([(-46, 82), (-36, 78), (-32, 102), (-40, 120), (-46, 104)], NOCHE[3])])
+    t.forma([(-12, 76, 1), (12, 76, 1), (16, 194, 1), (-16, 194, 1)], CREMA[2], [([(3, 74), (18, 74), (20, 196), (6, 196)], CREMA[1])], LINEA)
+    for s in (-1, 1):
+        t.forma(espejo([(12, 70, 1), (20, 68, 1), (24, 194, 1), (16, 194, 1)], s), ORO[2], [(espejo([(16, 70), (22, 68), (26, 196), (20, 196)], s), ORO[1])], LINEA)
+    for x, y in ((-40, 132), (40, 126), (-34, 182), (42, 176)):   # tiza
+        t.linea([(x - 4, y), (x + 4, y - 3)], BLANCO[2], 1.6)
+    L.pon(t)
+
+
+def anselmo_gafas(c):
+    """De media luna, y bajas: mira siempre por encima."""
+    arrugas(ROSADA)(c)
+    for s in (-1, 1):
+        f = lambda p: espejo(p, s)
+        c.linea(f([(8, 20, 1), (31, 20, 1), (29, 27), (20, 30), (11, 27), (8, 20, 1)]), ORO[0], 1.5)
+        c.linea(f([(31, 20), (40, 12)]), ORO[0], 1.2)
+    c.linea([(-8, 20.5), (0, 18.6), (8, 20.5)], ORO[0], 1.4)
+
+
+def anselmo_sombrero(s):
+    s.c.save()
+    s.c.rotate(.05)
+    A.sombrero(s, NOCHE, ORO)
+    A.ala(s, NOCHE, ORO)
+    s.c.restore()
+
+
+def objeto_sobre(L):
+    b = Capa(CX, TORSO - 6)
+    b.c.rotate(-.07)
+    b.forma([(-36, 122, 1), (34, 122, 1), (34, 168, 1), (-36, 168, 1)], CREMA[2], [([(-38, 148), (36, 148), (36, 172), (-38, 172)], CREMA[1])], LINEA)
+    b.linea([(-36, 122, 1), (-1, 149, 1), (34, 122, 1)], CREMA[0], 1.5)
+    b.elipse(-1, 147, 7, 7, "a02b63", [([(-1, 138), (8, 138), (8, 156), (0, 156)], VINO[1])], LINEA)
+    b.elipse(-1.6, 146, 2.6, 3, ORO[2])
+    L.pon(b, sombra=(2, 3))
+
+
+def objeto_tarro(L):
+    """Mil noventa y cinco monedas."""
+    b = Capa(CX, TORSO - 10)
+    b.forma([(-20, 112, 1), (20, 112, 1), (26, 124), (26, 168), (20, 176), (-20, 176), (-26, 168), (-26, 124)], "a3d3dc", [([(10, 110), (30, 110), (30, 180), (14, 180)], "7ab4c4")], LINEA)
+    b.forma([(-23, 128), (-8, 124), (8, 128), (23, 125), (23, 168), (18, 173), (-18, 173), (-23, 168)], "d27d2c", [([(8, 122), (26, 122), (26, 176), (12, 176)], "ab5130")])
+    for i, (x, y) in enumerate(((-15, 133), (-3, 130), (10, 133), (-9, 142), (4, 141), (17, 143), (-16, 152), (-3, 152), (10, 153), (-9, 162), (4, 163), (16, 163))):
+        b.elipse(x, y, 5.6, 3.6, "ff8933" if i % 3 else "feae70", (), "753027")
+    b.linea([(-20, 128), (-20, 160)], "f5ffe8", 2)
+    b.forma([(-22, 104, 1), (22, 104, 1), (22, 114, 1), (-22, 114, 1)], CUERO[2], [([(4, 102), (24, 102), (24, 116), (8, 116)], CUERO[1])], LINEA)
+    L.pon(b, sombra=(2, 3))
+
+
+ANSELMO = dict(piel=ROSADA, pelo=NIEVE, iris=("2f5753", "4fa4b8", "92e8c0"), giro=-4, menton=42, quijada=3, ojo=(.82, .74), rubor="f8a692", boca=35,
+               detras=lambda a, v: a.forma([(-34, -44), (-50, -14), (-50, 20), (-42 + v, 48, 1), (-30, 34), (30, 34), (42 + v, 48, 1), (50, 20), (50, -14), (34, -44)], NIEVE[1], [([(-34, 0), (34, 0), (34, 50), (-34, 50)], NIEVE[0])]),
+               sueltos=lambda L, v: barba(L, NIEVE, 104 + v), bajo=anselmo_gafas, cuerpo=anselmo_cuerpo, tocado=anselmo_sombrero, manga=NOCHE,
+               mechones=[((-32, -40), (-54, -10), (-47, 24), 10, -1), ((32, -40), (54, -10), (48, 22), 10, 1), ((-22, -46), (-40, -34), (-36, -12), 9, -1), ((22, -46), (40, -34), (37, -14), 9, 1)],
+               poses=[CRUZA, lambda L, M: (objeto_sobre(L), CRUZA(L, M)), lambda L, M: (objeto_tarro(L), CRUZA(L, M))])
+
+GENTE = {"npc_aldeano": TOMAS, "npc_bardo": LAUDEZ, "npc_elfo_oscuro": NYX, "ogro_migas": MIGAS, "ogro_tizon": TIZON, "ogro_rey": REY, "maga_abuela": ABUELA, "npc_anciano_sabio": ANSELMO}
 
 
 def pinta(D, gesto="normal", pose=0, v=0):
