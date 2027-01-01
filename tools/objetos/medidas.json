@@ -170,6 +170,9 @@
  "decoration_nabo_tallado": [20, 28, 26, 16, 25],
  "decoration_dibujo_migas": [28, 28, 26, 25, 25],
  "decoration_tambor": [28, 28, 25, 24, 22],
+ "decoration_yunque_ogro": [28, 28, 25, 24, 22],
+ "decoration_taza_rey": [28, 28, 25, 22, 24],
+ "decoration_farol_migas": [24, 28, 25, 18, 24],
  "decoration_partitura": [24, 26, 24, 20, 23],
  "decoration_farol_tejado": [20, 28, 26, 15, 25]
 }

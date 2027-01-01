@@ -80,7 +80,7 @@ const H: Dictionary = {
 		["Teje a escondidas. Tiene cuarenta bufandas y ningún cuello a quien darlas.", "Las repartió el primer día de frío. Alguna da tres vueltas."],
 		["Sus antiguos compañeros vienen a buscarle.", "Se fueron con bufanda. Uno se ha quedado a aprender el punto de arroz."]],
 	&"npc_halfling": [
-		["Migas desayuna tres veces y se ha saltado una. Está fuera de sí.", "Recuperó el desayuno perdido a media tarde. Lo llama «el cuarto»."],
+		["Bizcocho desayuna tres veces y se ha saltado una. Está fuera de sí.", "Recuperó el desayuno perdido a media tarde. Lo llama «el cuarto»."],
 		["Va a caminar hasta el horizonte, si hay sitio donde merendar.", "Volvió a la hora de cenar. El horizonte, dice, no tiene mesas."],
 		["Quiere juntar a toda su familia, que son ciento doce.", "Cupieron. Nadie sabe cómo, y faltan dos cucharas."]],
 	&"npc_hada_visitante": [

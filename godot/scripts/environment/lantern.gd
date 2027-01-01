@@ -8,6 +8,8 @@ const GLOW_TEX: String = "res://art/sprites/fx/lantern_glow.png"
 const UPDATE_INTERVAL: float = 0.1
 
 var apagado: bool = false   ## en el comienzo de la partida aún no hay luz
+@export var dibujo: String = LAMP_TEX
+var _soplado: bool = false  ## lo apagó el Rey: un clic lo enciende
 var _glow: Sprite2D = null
 var _accum: float = 0.0
 var _phase: float = 0.0
@@ -20,7 +22,7 @@ func _ready() -> void:
 	_phase = randf() * TAU
 	_flick_seed = randf() * 100.0
 	var lamp := Sprite2D.new()
-	lamp.texture = load(LAMP_TEX)
+	lamp.texture = load(dibujo)
 	lamp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	lamp.scale = Vector2(2, 2)
 	lamp.offset = Vector2(0, -16)  # pivote en la base (media altura de 32)
@@ -40,6 +42,31 @@ func _ready() -> void:
 
 	SolidBase.attach(self, Vector2(10.0, 8.0), Vector2(0, -2))
 	_apply(_darkness())
+	set_process_unhandled_input(false)
+
+
+func soplar() -> void:
+	apagado = true
+	_soplado = true
+	set_process_unhandled_input(true)
+
+
+## Solo el que apagó el soplido: los de antes de abrir la tienda tienen su momento.
+func encender() -> void:
+	if not _soplado:
+		return
+	apagado = false
+	_soplado = false
+	set_process_unhandled_input(false)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and is_visible_in_tree() \
+			and get_global_mouse_position().distance_to(global_position + Vector2(0, -24)) < 44.0:
+		get_viewport().set_input_as_handled()
+		encender()
+		AudioManager.play_positional(&"ascua", global_position)
+		FaenaFx.saltar(self, Ascua.CHISPAS)
 
 
 func _process(delta: float) -> void:

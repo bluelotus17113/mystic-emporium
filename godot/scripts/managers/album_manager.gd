@@ -15,7 +15,7 @@ const NOMBRES: Dictionary = {
 	&"npc_mago_iniciado": "Merlín Jr.", &"npc_druida": "Salvia", &"npc_bardo": "Laúdez",
 	&"npc_sacerdote": "Prudencio", &"npc_ladron": "Dedos", &"npc_pirata": "Malamar",
 	&"npc_elfo_bosque": "Faelar", &"npc_elfo_oscuro": "Nyx", &"npc_enano_forjador": "Yunque",
-	&"npc_orco_mercenario": "Grumo", &"npc_halfling": "Migas", &"npc_hada_visitante": "Pizca",
+	&"npc_orco_mercenario": "Grumo", &"npc_halfling": "Bizcocho", &"npc_hada_visitante": "Pizca",
 	&"npc_vampiro": "Vladimiro", &"npc_hombre_lobo": "Aullón", &"npc_fantasma": "Bú",
 	&"npc_angel": "Serafina", &"npc_esqueleto": "Huesitos", &"npc_genio": "Frasquito",
 	&"npc_bandido": "Pañuelo", &"npc_periodista": "Tinta", &"npc_misterioso": "Quién Sabe",
@@ -24,6 +24,7 @@ const NOMBRES: Dictionary = {
 	&"npc_principe": "Florián", &"npc_rey": "Rey Baldo", &"npc_reina": "Reina Isaura",
 	&"npc_emperador": "Emperador Máximo", &"npc_inspector": "Lupa", &"npc_inspector_calidad": "Sello",
 	&"npc_critico_gastronomico": "Paladar", &"npc_celebrities": "Estrella",
+	&"ogro_migas": "Migas",
 }
 ## Visitas para que te conozca, para ser habitual y para ser amigo.
 const TRATO: Array[int] = [3, 8, 15]

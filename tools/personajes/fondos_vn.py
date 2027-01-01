@@ -452,6 +452,197 @@ def cienaga():
     return f.imagen()
 
 
+# --- Los ogros: la fragua que no se apaga, por dentro ------------------------------
+def fragua():
+    f = Fondo("3a2b45")
+    rng = np.random.default_rng(3)
+    for j in range(13):   # roca a sillares grandes
+        for i in range(-1, 11):
+            x, y = i * 64 + (j % 2) * 32, j * 20
+            f.caja(x + 1, y + 1, 62, 18, ("42304c", "3f2e49", "46334f", "3c2c46")[(i * 3 + j * 5) % 4])
+            f.caja(x + 1, y + 1, 62, 2, "4d3a57")
+    # La boca del fuego y su resplandor, en anillos.
+    for r, col in ((210, "4a3350"), (176, "5a3a52"), (146, "704452"), (120, "8c5250")):
+        f.elipse(322, 190, r, r * .78, col)
+    f.forma([(214, 236, 1), (208, 150), (246, 92), (322, 74), (398, 92), (436, 150), (430, 236, 1)], "2c2238")
+    for a in range(11):
+        t = pi * (1.04 - a * .108)
+        x, y = 322 + 122 * cos(t), 186 - 116 * sin(t)
+        f.forma([(x - 15, y - 13, 1), (x + 15, y - 13, 1), (x + 15, y + 13, 1), (x - 15, y + 13, 1)], ("7d6a84", "6e5c78")[a % 2], [([(x - 16, y + 5), (x + 16, y + 5), (x + 16, y + 15), (x - 16, y + 15)], "574863")])
+    f.forma([(232, 236, 1), (230, 158), (262, 112), (322, 96), (382, 112), (414, 158), (412, 236, 1)], "b8402f")
+    for x, h, an, col in ((258, 74, 20, "e2614f"), (300, 112, 26, "e2614f"), (344, 104, 26, "e2614f"), (388, 78, 20, "e2614f"), (276, 62, 16, "ff8933"), (322, 90, 24, "ff8933"), (368, 64, 16, "ff8933"), (300, 48, 13, "ffcf70"), (328, 62, 15, "ffcf70"), (354, 42, 11, "ffcf70"), (326, 32, 8, "fff6d6")):
+        f.forma([(x - an, 236), (x - an * .7, 236 - h * .55), (x + an * .1, 236 - h, 1), (x + an * .75, 236 - h * .5), (x + an, 236)], col)
+    f.caja(206, 230, 232, 18, "7d6a84")
+    f.caja(206, 230, 232, 4, "a08aa0")
+    for i in range(12):
+        f.elipse(224 + i * 18, 230, 9, 6, ("3a2b45", "52384a")[i % 2])
+        f.elipse(226 + i * 18, 227, 3, 2, ("ff8933", "ffcf70")[i % 2])
+    # Herramientas colgadas, del tamaño de remos.
+    for x0 in (20, 470):
+        f.caja(x0, 66, 150, 8, "7a4f42")
+        f.caja(x0, 66, 150, 3, "9c6a52")
+        for i in range(4):
+            x, l = x0 + 20 + i * 36, (88, 108, 74, 96)[i]
+            f.caja(x - 3, 74, 6, l, "8c5f4c")
+            f.caja(x + 1, 74, 2, l, "6a4540")
+            if i % 2:
+                f.caja(x - 15, 74 + l - 6, 30, 18, "6b75a0")
+                f.caja(x - 15, 74 + l - 6, 30, 5, "a9b0d0")
+            else:
+                for d in (-1, 1):
+                    f.linea([(x, 74 + l - 4), (x + d * 9, 74 + l + 8), (x + d * 3, 74 + l + 22)], "6b75a0", 4)
+    f.poli([(0, 262), (W, 262), (W, H), (0, H)], "4d3a50")
+    for rx, ry, col in ((250, 62, "5e4354"), (180, 44, "754f54"), (110, 26, "966250")):
+        f.elipse(322, 276, rx, ry, col)
+    for i in range(30):
+        x, y = rng.integers(0, W), 270 + rng.integers(0, 86)
+        f.caja(x, y, 18, 2, "3f2f45")
+    # El yunque grande y el barril de templar.
+    f.poli([(116, 352), (132, 314), (206, 314), (222, 352)], "454e74")
+    f.forma([(70, 270, 1), (92, 262), (236, 262, 1), (244, 286), (214, 296), (206, 316, 1), (132, 316, 1), (124, 298), (96, 290)], "6b75a0", [([(60, 280), (250, 282), (250, 320), (60, 320)], "545d88")])
+    f.linea([(92, 264), (236, 264)], "a9b0d0", 4)
+    f.caja(196, 250, 30, 12, "ff8933")
+    f.caja(196, 250, 30, 4, "ffe07a")
+    f.forma([(486, 268, 1), (594, 268, 1), (602, 310), (590, 360, 1), (490, 360, 1), (478, 310)], "8c5f4c", [([(556, 262), (610, 262), (610, 364), (560, 364)], "6a4540")])
+    for y in (284, 334):
+        f.linea([(481, y), (540, y + 6), (599, y)], "454e74", 7)
+    f.elipse(540, 268, 54, 10, "6a4540")
+    f.elipse(540, 268, 47, 7.5, "4fa4b8")
+    f.elipse(526, 266, 15, 2, "92e8c0")
+    for i in range(26):   # chispas
+        a = rng.random() * pi
+        r = 80 + rng.random() * 190
+        f.caja(322 + r * cos(a), 210 - r * .8 * sin(a), 2, 2, ("ffcf70", "ff8933", "fff6d6")[i % 3])
+    return f.imagen()
+
+
+# --- Los ogros: el trono de nieve, de noche ----------------------------------------
+def trono():
+    f = Fondo("242a55")
+    cielo(f, ("1c2149", "232a58", "2d3669", "3b467c", "4d5a8f", "6470a2"), 226)
+    rng = np.random.default_rng(8)
+    for i in range(120):
+        f.caja(rng.integers(0, W), int(rng.random() ** 1.5 * 170), 1 + (i % 8 == 0), 1 + (i % 8 == 0), ("dfe0e8", "a3a7c2", "f8e6b8")[i % 3])
+    for k, col in ((0, "3f6f8c"), (1, "4f8f9a")):   # aurora
+        p = [(x, 62 + k * 15 + 20 * sin(x * .012 + k) + 7 * sin(x * .037)) for x in range(-10, W + 20, 8)]
+        for (x, y), h in zip(p, [16 + 10 * sin(i * .9 + k) for i in range(len(p))]):
+            f.caja(x, y, 8, h, col)
+    for x, an, al in ((80, 190, 168), (566, 200, 176), (210, 120, 104), (440, 130, 112)):
+        pico(f, x, 236, an, al, ("454f88", "383f72"), ("a3aedb", "7f8ac2"))
+    loma(f, 246, 24, 1.1, "6671a8", "8f9bd0")
+    f.forma([(-10, 252), (200, 244), (440, 248), (650, 242), (650, 370, 1), (-10, 370, 1)], "8c97cc", [([(-10, 330), (220, 312), (430, 318), (660, 322), (660, 380), (-10, 380)], "727db5")])
+    # Columnas de hielo a los lados.
+    for x, h, k in ((34, 190, 1.2), (116, 150, .9), (524, 150, .9), (606, 190, 1.2)):
+        y = 284 + 20 * k
+        f.poli([(x - 20 * k, y), (x - 13 * k, y - h), (x, y - h - 20 * k), (x + 14 * k, y - h + 6), (x + 21 * k, y)], "8fb4dc")
+        f.poli([(x + 4 * k, y), (x, y - h - 20 * k), (x + 14 * k, y - h + 6), (x + 21 * k, y)], "6487bf")
+        f.linea([(x - 10 * k, y - 10), (x - 7 * k, y - h + 12)], "d6ecfa", 3)
+    # El trono: un sillón para alguien enorme.
+    f.elipse(320, 296, 128, 20, "626ca5")
+    f.poli([(232, 292), (222, 120), (252, 74), (278, 96), (320, 44), (362, 96), (388, 74), (418, 120), (408, 292)], "9cc0e6")
+    f.poli([(362, 96), (388, 74), (418, 120), (408, 292), (352, 292)], "7398cf")
+    f.poli([(258, 270), (254, 132), (320, 92), (386, 132), (382, 270)], "52618f")
+    f.poli([(270, 270), (267, 140), (320, 108), (373, 140), (370, 270)], "a02b63")
+    f.poli([(336, 270), (336, 118), (373, 140), (370, 270)], "7c2257")
+    for x, y in ((296, 158), (344, 158), (320, 186), (296, 214), (344, 214)):
+        f.elipse(x, y, 4, 4, "f0c060")
+    f.caja(228, 232, 184, 50, "9cc0e6")
+    f.caja(228, 232, 184, 8, "e6f2fa")
+    f.caja(344, 240, 68, 42, "7398cf")
+    for s in (-1, 1):
+        f.caja(320 + s * 96 - 17, 200, 34, 92, "9cc0e6" if s < 0 else "7398cf")
+        f.elipse(320 + s * 96, 200, 21, 9, "e6f2fa")
+    f.forma([(266, 226), (320, 216), (374, 226), (370, 238), (320, 242), (270, 238)], "dfe0e8", [([(330, 214), (380, 222), (376, 244), (330, 246)], "b3b8da")])
+    for x in (196, 444):   # braseros apagados
+        f.caja(x - 3, 288, 6, 34, "39406f")
+        f.elipse(x, 288, 17, 7, "39406f")
+        f.elipse(x, 286, 12, 4, "2a3058")
+    for x, y, k in ((196, 344, 1.3), (448, 350, 1.4), (322, 340, 1.1)):
+        pisada(f, x, y, k, "626ca5", "7d88c0", "a8b3e0")
+    return f.imagen()
+
+
+# --- Los ogros: la cima, con el farol vacío y con el farol encendido ---------------
+def _cima(luz):
+    f = Fondo("2c3560")
+    if luz:
+        cielo(f, ("28305f", "3a3f74", "584f88", "82648f", "b3808e", "e0a48a"), 240)
+    else:
+        cielo(f, ("5f6f9e", "7483b0", "8b99bf", "a3afcc", "bcc4d6", "d3d3da"), 240)
+    rng = np.random.default_rng(6)
+    if luz:
+        for i in range(80):
+            f.caja(rng.integers(0, W), int(rng.random() ** 1.6 * 140), 2, 2, ("dfe0e8", "a3a7c2", "f8e6b8")[i % 3])
+    R, V = ((("5a5f92", "494e80"), ("b9b6d8", "9492c0")) if luz else (("8792b8", "7480a8"), ("e6ebf2", "c6d0e2")))
+    for x, an, al in ((60, 150, 76), (586, 160, 88), (180, 120, 48), (470, 120, 52)):
+        pico(f, x, 236, an, al, R, V)
+    f.caja(0, 226, W, 60, "6a6a9a" if luz else "a9b6c4")
+    loma(f, 250, 22, 3.1, "4f6178" if luz else "90a79c", "6f7f92" if luz else "a9bda9")
+    # Muy abajo, la villa, y el emporio en medio.
+    M = ("a58a94", "866f84", "5a4a66") if luz else ("dccbbd", "b7a5a5", "7d6a7a")
+    for i, (x, an) in enumerate(((206, 11), (222, 9), (238, 12), (392, 10), (408, 12), (426, 9), (184, 9), (446, 11))):
+        casa(f, x, 250 + 3 * (i % 2), an, 7, M, ("7a6292", "665282"), "ffe07a" if luz else "efe0b8", False)
+    for x, r, col in (((313, 30, "7d6f8c"), (313, 20, "a98a88")) if luz else ()):
+        f.elipse(x, 246, r, r * .6, col)
+    casa(f, 300, 253, 24, 14, ("e8cfb0", "c4a08e", "6a4a5a"), ("8a63bd", "6f4fa0"), "ffe07a")
+    N_, S_ = ("b9b0d4", "948cbc") if luz else ("eef2f6", "d3deea")
+    f.forma([(-10, 296), (90, 280), (220, 290), (320, 276), (440, 290), (560, 278), (650, 294), (650, 370, 1), (-10, 370, 1)], N_, [([(-10, 340), (200, 326), (440, 336), (660, 320), (660, 380), (-10, 380)], S_)])
+    if luz:
+        for r, col in ((124, "a8848c"), (92, "dfb088")):
+            for a in np.linspace(0, 2 * pi, 90):   # resplandor a puntitos, para no tapar el cielo
+                for q in (0, 6, 12):
+                    x, y = 320 + (r - q) * cos(a + q), 118 + (r - q) * .9 * sin(a + q)
+                    f.caja(int(x / 2) * 2, int(y / 2) * 2, 3, 3, col)
+    # El farol: cuatro patas de hierro y una jaula donde cabría una casa.
+    H_, D_, L_ = "454e74", "2f354f", "6b75a0"
+    f.elipse(320, 306, 74, 11, S_)
+    for s in (-1, 1):
+        f.linea([(320 + s * 20, 196), (320 + s * 30, 250), (320 + s * 56, 304)], D_ if s > 0 else H_, 12)
+        f.linea([(320 + s * 20, 196), (320 + s * 28, 250), (320 + s * 52, 302)], H_ if s > 0 else L_, 4)
+        f.linea([(320 + s * 30, 258), (320 - s * 12, 226)], D_, 5)
+    f.caja(290, 186, 60, 14, H_)
+    f.caja(290, 186, 60, 4, L_)
+    f.forma([(262, 78, 1), (378, 78, 1), (364, 186, 1), (276, 186, 1)], "ffcf70" if luz else "7f8db0", [([(330, 74), (384, 74), (370, 190), (330, 190)], "ffb050" if luz else "6f7da2")])
+    if luz:
+        f.elipse(320, 136, 38, 44, "ffe9a0")
+        f.elipse(320, 138, 24, 30, "fffbe0")
+    else:   # por los cristales se ve el cielo
+        f.forma([(278, 86, 1), (316, 86, 1), (314, 180, 1), (286, 180, 1)], "9aa8c6")
+        f.forma([(325, 86, 1), (364, 86, 1), (354, 180, 1), (326, 180, 1)], "93a1c0")
+        f.linea([(286, 100), (298, 90)], "dfe6ef", 3)
+    for x0, x1 in ((262, 276), (320, 320), (378, 364)):
+        f.linea([(x0, 78), (x1, 188)], D_, 7)
+        f.linea([(x0 - 2, 78), (x1 - 2, 188)], L_, 2)
+    f.caja(266, 128, 108, 5, D_)
+    f.forma([(250, 82, 1), (390, 82, 1), (352, 46), (330, 34, 1), (310, 34, 1), (288, 46)], H_, [([(334, 30), (396, 30), (396, 90), (346, 90)], D_), ([(262, 78), (292, 50), (304, 44), (284, 78)], L_)])
+    f.elipse(320, 78, 72, 7, D_)
+    f.elipse(320, 30, 8, 8, L_)
+    f.elipse(320, 30, 4, 4, H_)
+    f.forma([(244, 72), (300, 44), (344, 44), (396, 72), (372, 70), (346, 58), (318, 62), (290, 58), (268, 70)], "f8fafb" if not luz else "ffe9c9")
+    for x, y, k in ((30, 306, 1.4), (92, 296, .9), (560, 298, 1.), (614, 310, 1.5)):
+        pino(f, x, y, k, ("4c5f82", "3d4d70") if luz else ("6f95a0", "587c8d"), N_)
+    if luz:
+        for i, (x, k) in enumerate(((150, 1.), (196, .7), (236, .5), (404, .5), (448, .8), (498, 1.))):   # los ogros, sentados de espaldas
+            y = 338 + 8 * (i % 2)
+            f.elipse(x, y - 14 * k, 22 * k, 20 * k, "4b4468")
+            f.elipse(x, y - 40 * k, 15 * k, 13 * k, "4b4468")
+            for s in (-1, 1):
+                f.forma([(x + s * 8 * k, y - 48 * k, 1), (x + s * 14 * k, y - 62 * k, 1), (x + s * 14 * k, y - 46 * k, 1)], "c9b69a")
+            f.linea([(x - 12 * k, y - 50 * k), (x, y - 54 * k), (x + 12 * k, y - 50 * k)], "ffcf8a", 2)
+    else:
+        for i in range(8):
+            pisada(f, 214 + i * 17, 352 - i * 7, .8 - i * .06, "b7c7da", "c9d6e4", "f8fafb")
+    return f.imagen()
+
+
+def cima():
+    return _cima(False)
+
+
+def cima_luz():
+    return _cima(True)
+
+
 def dibujo():
     """La tienda vista por un ogro pequeño: carboncillo y cuatro ceras. 176×104."""
     f = Fondo("f6e4c0")
@@ -489,7 +680,7 @@ def dibujo():
 def main():
     sale = pathlib.Path(__file__).resolve().parents[2] / "godot/art/sprites/ui/episodios"
     sale.mkdir(exist_ok=True)
-    for hace in (camino, tienda, tejado, nieve, campamento, cienaga, dibujo):
+    for hace in (camino, tienda, tejado, nieve, campamento, cienaga, fragua, trono, cima, cima_luz, dibujo):
         Image.fromarray(hace()).save(sale / f"{hace.__name__}.png", optimize=True)
 
 

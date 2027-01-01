@@ -222,8 +222,8 @@ func _refresh_siege_button() -> void:
 	if active:
 		siege_button.tooltip_text = "Asedio en curso…"
 	elif in_natural:
-		siege_button.tooltip_text = "Retar a los ogros: defiende el huerto" if SiegeManager.pendiente().is_empty() \
-				else "Los ogros esperan: %s" % SiegeManager.pendiente().titulo
+		siege_button.tooltip_text = "Los ogros esperan: %s" % SiegeManager.reto().titulo if not SiegeManager.reto().is_empty() \
+				else ("Jugar con los ogros: que no lleguen al huerto" if SiegeManager.en_paz() else "Retar a los ogros: defiende el huerto")
 	else:
 		siege_button.tooltip_text = "Ve al Patio Natural para iniciar el Asedio"
 

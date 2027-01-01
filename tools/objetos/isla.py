@@ -134,7 +134,16 @@ def lacre_ascua():
     return o.C(6, 0, 3, 6.4, 2.2, "rojo", red=1).D(6, 3, 4, [".o.", "ooo", ".o."], o="ffb040")
 
 
-lote(**{f.__name__: f for f in (hoja_dorada, ascua_dormida, te_dorado, calientamanos, corona_otono, lacre_ascua, bellota_vieja, flor_hielo, farolillo_cienaga, rosa_desierto, infusion_escarcha,
+def farol_cordillera():
+    """Una jaula para ascuas con algo de cada rincón de la isla."""
+    o = O(10).C(0, 0, 0, 8.4, 2.6, "hierro").C(0, 2.6, 0, 6.4, 12, "fuego", r2=7.4, red=1).C(0, 14.6, 0, 9.4, 5, "hierro", r2=2.4)
+    for x in (-6.4, 6.4):
+        o.L((x, 2, 3), (x * 1.1, 15, 3), 1, "hierro")
+    o.T(0, 22, 0, 2.8, .9, "oro", eje="z").E(-7.4, 17, 4, 3.4, 1.4, 2, "naranja", rz=30).E(7.2, 17, 4, 2.6, 1.8, 2, "cristal").E(0, 1, 8, 2.2, 1.8, 1.6, "turquesa")
+    return o.D(0, 8.6, 8, ["..w..", ".www.", "wwwww", ".www."], w="fffbe0")
+
+
+lote(**{f.__name__: f for f in (farol_cordillera, hoja_dorada, ascua_dormida, te_dorado, calientamanos, corona_otono, lacre_ascua, bellota_vieja, flor_hielo, farolillo_cienaga, rosa_desierto, infusion_escarcha,
                                pan_bellota, farol_cienaga, reloj_sol, amuleto_bellota, tinta_cienaga, carta_isla, esfera_vientos)})
 
 # ── hallazgos ────────────────────────────────────────────────────────────
@@ -413,6 +422,62 @@ def tiendas():
     o.C(0, 1.4, 17, 8, 6, "fuego", r2=5).C(0, 6, 17, 8, 9, "caldero", r2=10.4, red=1).T(0, 15, 17, 9.6, 1.2, "hierro").C(0, 14.4, 17, 8.4, 1.2, "naranja")
     o.L((3, 15, 17), (12, 27, 17), 1.2, "clara")
     return o.D(-2, 24, 17, [".ww.", "ww..", ".w..", "..w."], w="efeef4").E(-34, 2, 20, 8, 2.4, 3, "oscura").E(-34, 4, 20, 7.4, 1.2, 2.6, "blanco")
+
+
+@pieza("lugar_trono", 96, 88, 78, 82, 78)
+def trono():
+    """Un sillón de hielo para alguien enorme, con su cojín."""
+    o = Obj()
+    o.B(0, 0, -2, 34, 16, 22, "cristal", r=1.5).B(0, 14, -12, 34, 40, 6, "cristal", r=1)
+    for x, h in ((-15, 12), (0, 22), (15, 12)):
+        o.C(x, 52, -12, 6, h, "cristal", r2=.6)
+    o.B(0, 20, -8.6, 22, 28, 2, "rojo", r=1).B(0, 15, 0, 22, 4, 16, "blanco", r=2)
+    for x in (-16, 16):
+        o.B(x, 12, 0, 6, 15, 18, "cristal", r=1.5).E(x, 27.4, 0, 4, 1.8, 9.6, "blanco")
+    for x, h in ((-36, 34), (36, 30)):
+        o.C(x, 0, 2, 5, h, "cristal", r2=1)
+    for x, y in ((-5, 40), (5, 40), (0, 34)):
+        o.E(x, y, -7, 1.1, mat="oro")
+    return o.E(-27, 2, 6, 9, 3, 6, "blanco").E(27, 2, 6, 9, 3, 6, "blanco")
+
+
+def _farolon(luz):
+    """El encargo: cuatro patas y una jaula donde cabría una casa."""
+    o = Obj()
+    for x in (-1, 1):
+        for z in (-1, 1):
+            o.L((x * 20, 0, z * 9), (x * 9, 42, z * 4), 2, "hierro")
+        o.L((x * 16, 16, 9), (-x * 11, 34, 6), 1, "hierro")
+    o.B(0, 41, 0, 26, 4, 18, "hierro").C(0, 45, 0, 11, 36, "fuego" if luz else "cristal", r2=15, red=1)
+    for a in range(6):
+        t = a * pi / 3 + pi / 6
+        o.L((11.6 * cos(t), 45, 11.6 * sin(t)), (15.6 * cos(t), 81, 15.6 * sin(t)), 1.1, "hierro")
+    o.T(0, 62, 0, 13.6, 1, "hierro").C(0, 81, 0, 19, 11, "hierro", r2=5).E(0, 88, 0, 13, 3.6, 10, "blanco").T(0, 96, 0, 3.4, 1.1, "hierro", eje="z")
+    o.E(-22, 1.6, 8, 9, 2.6, 6, "blanco").E(23, 1.6, 7, 8, 2.4, 6, "blanco")
+    return o.D(0, 62, 16, ["..ww..", ".wwww.", "wwwwww", "wwwwww", ".wwww.", "..ww.."], w="fffbe0") if luz else o
+
+
+@pieza("lugar_cima", 88, 112, 104, 72, 102)
+def cima():
+    return _farolon(False)
+
+
+@pieza("lugar_cima_luz", 88, 112, 104, 72, 102)
+def cima_luz():
+    return _farolon(True)
+
+
+@pieza("villa_puesto_ogro", 64, 48, 42, 52, 42)
+def puesto_ogro():
+    """El de Migas: bollos del tamaño de una almohada y un toldo de retales."""
+    o = Obj().B(0, 0, 4, 42, 12, 12, "madera", tex="tv").B(0, 12, 4, 46, 2, 15, "clara")
+    for x in (-20, 20):
+        o.L((x, 0, -6), (x, 34, -6), 1.3, "oscura")
+    for i, m in enumerate(("rojo", "crema", "violeta", "crema", "turquesa")):
+        o.B(-19 + i * 9.5, 33, 0, 9.5, 2, 20, m, rx=16)
+    for x, k in ((-13, 1.), (0, 1.2), (13, .9)):
+        o.E(x, 16, 4, 6 * k, 3.6 * k, 5 * k, "naranja").E(x - 1, 18 + k, 5, 2.6, 1, 2, "crema")
+    return o
 
 
 @pieza("lugar_tambor", 104, 72, 60, 96, 60)

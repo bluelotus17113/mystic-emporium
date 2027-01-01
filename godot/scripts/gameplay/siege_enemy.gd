@@ -13,6 +13,7 @@ var attack_interval: float = 1.1
 var coin_reward: int = 12
 
 const DIVERT_RADIUS: float = 130.0  ## se desvía a atacar defensores dentro de este radio
+const DURA: float = 0.2            ## lo que le llega de cada golpe con la coraza puesta
 const AVOID_COMMIT: float = 0.5     ## rodea obstáculos siguiendo la pared un instante
 
 var _target_pos: Vector2 = Vector2.ZERO
@@ -27,6 +28,7 @@ var _slow_factor: float = 1.0
 var _slow_time: float = 0.0
 var _baila: float = 0.0
 var is_boss: bool = false
+var coraza: bool = false   ## de hierro: los golpes apenas le hacen nada hasta que un ascua la abre
 var _walk_tex: String = WALK_TEX
 
 
@@ -72,6 +74,26 @@ func apply_slow(factor: float, dur: float) -> void:
 func bailar(dur: float) -> void:
 	_baila = dur
 	Tambor.bote(_spr, int(dur / Tambor.COMPAS))
+
+
+func quitar_coraza() -> void:
+	coraza = false
+	_walk_tex = WALK_TEX
+	_spr.sprite_frames = _make_frames()
+	_spr.play(&"walk")
+	FaenaFx.saltar(self, FaenaFx.PIEDRA)
+	AudioManager.play_positional(&"forge_clang", global_position, 0.1)
+	apply_slow(0.25, 1.6)
+
+
+## El Rey se hincha antes de soplar.
+func coger_aire() -> void:
+	apply_slow(0.0, 1.2)
+	var k: Vector2 = _spr.scale
+	var tw := create_tween()
+	tw.tween_property(_spr, "scale", k * Vector2(1.15, 0.92), 0.25)
+	tw.tween_property(_spr, "scale", k * Vector2(0.92, 1.06), 0.2)
+	tw.tween_property(_spr, "scale", k, 0.3)
 
 
 func _ready() -> void:
@@ -121,7 +143,10 @@ func _add_anim(sf: SpriteFrames, anim: StringName, path: String, count: int, fps
 ## Recibe daño (lo llama el proyectil / aliados).
 func hit(damage: float) -> void:
 	if _hb != null:
-		_hb.take_damage(damage)
+		_hb.take_damage(damage * (DURA if coraza else 1.0))
+		if coraza:
+			AudioManager.play_positional(&"coraza", global_position, 0.1)
+			return
 		modulate = Color(1.6, 1.2, 1.2)
 		create_tween().tween_property(self, "modulate", Color.WHITE, 0.18)
 		AudioManager.play_positional(&"ogre_hit", global_position, 0.18)
@@ -230,6 +255,14 @@ func _die() -> void:
 	collision_layer = 0
 	collision_mask = 0
 	_hb.hide()
+	if is_boss:   # el Rey no corre: se sienta, sin aire
+		_spr.stop()
+		var s := create_tween()
+		s.tween_property(_spr, "scale:y", _spr.scale.y * 0.82, 0.25).set_trans(Tween.TRANS_BOUNCE)
+		s.tween_interval(3.0)
+		s.tween_property(self, "modulate:a", 0.0, 0.6)
+		s.tween_callback(queue_free)
+		return
 	_spr.flip_h = true
 	_spr.speed_scale = 2.4
 	var tw := create_tween().set_parallel()

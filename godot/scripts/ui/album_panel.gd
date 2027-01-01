@@ -36,6 +36,8 @@ func _all_skins() -> Array:
 	var out: Array = []
 	for path in CustomerAI.NPC_POOL + CustomerAI.VIP_POOL:
 		out.append(path.get_file().get_basename())
+	if SiegeManager.en_paz():
+		out.append("ogro_migas")
 	return out
 
 

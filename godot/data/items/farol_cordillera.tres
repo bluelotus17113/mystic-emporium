@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/sprites/items/farol_cordillera.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+icon = ExtResource("2")
+id = &"farol_cordillera"
+display_name = "Farol de la Cordillera"
+description = "El último pedido. Lleva algo de cada rincón de la isla, para que a nadie le suene a lejos."
+max_stack = 99
+category = 2
+base_value = 1797
+tier = 5

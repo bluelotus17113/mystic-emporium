@@ -134,6 +134,8 @@ func setup(p_order: OrderData, p_counter: Node2D, p_exit: Node2D) -> void:
 	state = GameEnums.WorkerState.ARRIVING
 	_assign_personality()
 	patience_seconds *= 1.0 + VillaManager.efecto(&"paciencia") + RecepcionManager.paciencia()
+	if order != null:   # lo de Migas son diez unidades: sabe que tarda
+		patience_seconds *= maxf(1.0, order.requested_quantity / 4.0)
 	_patience_remaining = patience_seconds * personality.patience_mult
 	move_speed *= personality.speed_mult
 	_apply_skin()

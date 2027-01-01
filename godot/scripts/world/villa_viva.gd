@@ -398,7 +398,26 @@ func _nuevo_vecino(i: int) -> void:
 	vecinos.append(v)
 
 
+const PUESTO_MIGAS := Vector2(1215, 262)
+
+## El puesto de bollos de Migas, cuando los ogros ya son vecinos.
+func _puesto_de_migas() -> void:
+	if not SiegeManager.en_paz() or has_meta(&"migas"):
+		return
+	set_meta(&"migas", true)
+	var m := _persona("ogro_migas")
+	m.position = a_mundo(PUESTO_MIGAS + Vector2(-40, 2))
+	_tiras.append([m, 2.5, 0.6])
+	_vendedores.append(m)
+	var p := _sprite(load(ENV % "villa_puesto_ogro"), 1, 1, -16, _calle)
+	p.scale = Vector2(2, 2)
+	p.position = a_mundo(PUESTO_MIGAS)
+	p.offset = Vector2(0, -18)
+
+
 func _puestos_y_adornos() -> void:
+	SiegeManager.paz.connect(_puesto_de_migas)
+	_puesto_de_migas()
 	for i in VillaDatos.PUESTOS.size():
 		var s := _persona(VENDEDORES[i % VENDEDORES.size()])
 		s.position = a_mundo(VillaDatos.PUESTOS[i] + Vector2(0, -13))

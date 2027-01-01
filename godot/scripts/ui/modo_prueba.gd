@@ -34,7 +34,7 @@ func _ready() -> void:
 	v.add_child(arriba)
 	for i in Ogros.CAPITULOS.size():
 		v.add_child(_fila("Ogros %d" % (i + 1), [["Lugar", ir_al_lugar.bind(i)], ["Escena", escena.bind(i, false)],
-			["Batalla", batalla.bind(i)], ["Final", escena.bind(i, true)]]))
+			["Entregar", entrega.bind(i)] if Ogros.CAPITULOS[i].has("entrega") else ["Batalla", batalla.bind(i)], ["Final", escena.bind(i, true)]]))
 	v.add_child(_fila("Clientes", Episodios.E.keys().map(func(k): return [AlbumManager.nombre(k), cliente.bind(k)])))
 	v.add_child(_fila("La maga", MAGA.map(func(m): return [m[0], maga.bind(m[1])])))
 	v.add_child(_fila("Ayudas", [["Pasar oleada", pasar_oleada], ["Ganar batalla", func(): SiegeManager._end(true)],
@@ -89,8 +89,8 @@ func _recoger() -> void:
 	await get_tree().process_frame
 
 
-func ir_al_lugar(i: int) -> void:
-	await _hasta(i, false, false)
+func ir_al_lugar(i: int, leido: bool = false) -> void:
+	await _hasta(i, leido, false)
 	var l: Dictionary = IslaManager.lugar(Ogros.CAPITULOS[i].lugar)
 	Niebla.revelar(Hallazgos.sitio(l), 14.0)
 	IslaManager.apuntar_lugares()
@@ -113,6 +113,12 @@ func batalla(i: int) -> void:
 		cam.goto_zone(&"natural")
 		await get_tree().create_timer(3.0).timeout   # las nubes
 	SiegeManager.request_start()
+
+
+## La que no se pelea: el objeto hecho y la maga delante del sitio.
+func entrega(i: int) -> void:
+	await ir_al_lugar(i, true)
+	InventoryManager.add_item(load("res://data/items/%s.tres" % Ogros.CAPITULOS[i].entrega))
 
 
 func cliente(k: StringName) -> void:

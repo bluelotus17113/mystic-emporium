@@ -97,7 +97,8 @@ const LUGARES: Array = [
 	{"id": &"glorieta", "nombre": "La glorieta del último baile", "bioma": &"autumn", "celda": Vector2(72, 203), "monedas": 500, "trae": 5, "receta": &"craft_corona_otono",
 		"texto": "La música paró hace mucho, pero las hojas del suelo aún dan vueltas de dos en dos. En la barandilla quedó una corona a medio trenzar."},
 	{"id": &"fragua", "nombre": "La fragua que no se apaga", "bioma": &"ash", "celda": Vector2(-296, 115), "monedas": 600, "trae": 5, "receta": &"craft_calientamanos",
-		"texto": "Nadie la alimenta y nadie la apaga. Junto al yunque, unos guantes pequeños y el dibujo de una jaula para ascuas."},
+		"texto": "Nadie la alimenta y nadie la apaga. Junto al yunque, unos guantes pequeños y el dibujo de una jaula para ascuas.",
+		"luego": "Tizón dice que pases sin llamar, que con el martillo no oye. Ha puesto una silla de tu tamaño al lado del fuego."},
 	{"id": &"faro", "nombre": "El faro de la otra orilla", "bioma": &"meadow", "celda": Vector2(128, 143), "monedas": 600, "trae": 0, "receta": &"craft_lacre_ascua",
 		"texto": "Su luz no avisa de las rocas: contesta a otra, muy lejos, que parpadea cada noche. En el escritorio hay cartas lacradas, listas para salir."},
 	# La historia de los ogros (ver Ogros): `tras`, los capítulos que hacen falta para que esté.
@@ -107,6 +108,10 @@ const LUGARES: Array = [
 		"texto": "La olla siempre está al fuego y siempre sobra un plato. Le han puesto un cartel: «Para la de la tienda». Lleva canela."},
 	{"id": &"tambor", "nombre": "El tambor hundido", "bioma": &"swamp", "celda": Vector2(26, 128), "monedas": 400, "trae": 5, "receta": &"", "tras": 2,
 		"texto": "Las ranas han decidido que es suyo. Ensayan cada tarde y, cuando aciertan, a lo lejos alguien contesta."},
+	{"id": &"trono", "nombre": "El trono de nieve", "bioma": &"snow", "celda": Vector2(-154, -50), "monedas": 500, "trae": 6, "receta": &"", "tras": 4,
+		"texto": "Los braseros están encendidos. En el brazo del trono hay una taza nueva, todavía con sopa, y un cartel: «Vuelvo enseguida. He bajado»."},
+	{"id": &"cima", "nombre": "La cima", "bioma": &"snow", "celda": Vector2(-178, -62), "monedas": 500, "trae": 6, "receta": &"", "tras": 5,
+		"texto": "El farol se ve desde cualquier sitio de la isla. Debajo siempre hay alguien sentado, y siempre queda hueco para otro."},
 ]
 
 var hallados: Array[StringName] = []

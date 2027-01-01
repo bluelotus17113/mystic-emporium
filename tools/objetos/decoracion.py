@@ -1355,6 +1355,32 @@ def tambor():
 
 
 @deco
+def yunque_ogro():
+    """El de bolsillo, para un bolsillo de ogro."""
+    o = Obj().C(0, 0, 0, 9, 7, "oscura", r2=8, tex="tv").B(0, 7, 0, 9, 4, 7, "hierro").B(0, 11, 0, 18, 6, 9, "hierro", r=1)
+    o.C(12, 14, 0, 3, 8, "hierro", r2=.6, eje="x").B(-4, 17, 0, 6, 1.6, 4, "fuego", r=.6)
+    return o.L((1, 18, 3), (11, 21, 6), .9, "clara").B(1, 17, 3, 5, 4, 4, "piedra", r=.6)
+
+
+@deco
+def taza_rey():
+    """La de la sopa: sesenta años prestada."""
+    o = Obj().B(0, 0, 0, 20, 5, 13, "violeta", r=2).C(0, 5, 0, 7, 11, "crema", r2=7.6, red=.8).C(0, 15.4, 0, 6.2, .8, "naranja")
+    o.T(8.8, 10.5, 0, 3.2, 1.1, "crema", eje="z").D(-1, 9.6, 8, ["..v..", ".vvv.", "vvvvv", ".nnn.", ".nnn."], v="9d6dff", n="dba561")
+    return o.D(0, 22, 0, ["w..", ".w.", "w..", ".w."], w="efeef4")
+
+
+@deco
+def farol_migas():
+    """Hecho con lo que sobró del grande. Está un poco torcido."""
+    o = Obj().C(0, 0, 0, 6.6, 2.4, "hierro", red=.7).C(0, 2.4, 0, 5, 11, "fuego", r2=6, red=.8, rz=5)
+    for x in (-5.4, 5.4):
+        o.L((x, 2, 3), (x * 1.1 - 1, 14, 3), .9, "oscura")
+    o.C(-1, 13.4, 0, 7.6, 5, "hierro", r2=2, rz=7).T(-1.6, 20.6, 0, 2.4, .8, "oro", eje="z")
+    return o.B(0, 2, 6, 6, 3, 1.6, "rojo", rz=-8).D(0, 8, 7, ["..w..", ".www.", "..w.."], w="ffffff")
+
+
+@deco
 def dibujo_migas():
     """La tienda, dibujada por Migas, en un marco de palos."""
     o = Obj()

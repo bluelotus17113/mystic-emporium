@@ -614,10 +614,87 @@ func _ogros() -> void:
 	await get_tree().create_timer(3.0).timeout
 	largas += await _leer(0)
 	_ok("queda el resguardo y el tambor de ensayar", SiegeManager.escenas.size() == 6 and tambor in BuildManager.get_unlocked_buildables() and SiegeManager.pendiente().is_empty())
+	# Capítulo 4: corazas y las ascuas que las abren.
+	IslaManager.lugares.append(&"fragua")
+	_ok("la fragua llama aunque ya se conozca", SiegeManager.pista() == &"fragua")
+	nodo.tocar(&"fragua")
+	_ok("y la escena es de Tizón", get_tree().get_first_node_in_group("escena").nombre == "Tizón")
+	largas += await _leer(0)
+	_ok("bajan con coraza", SiegeManager.is_active() and SiegeManager._noche == null)
+	SiegeManager._next_wave()
+	while SiegeManager._to_spawn > 0:
+		SiegeManager._spawn_ogre()
+	var hierro: Array = get_tree().get_nodes_in_group("siege_enemies").filter(func(o): return o.coraza)
+	_ok("los grandes van de hierro; los exploradores, no", hierro.size() == 3, hierro.size())
+	var duro: SiegeEnemy = hierro[0]
+	var vida: float = duro._hb.hp
+	duro.hit(10.0)
+	_ok("los golpes apenas le hacen nada", is_equal_approx(vida - duro._hb.hp, 10.0 * SiegeEnemy.DURA), vida - duro._hb.hp)
+	SiegeManager._otra = 0.0
+	SiegeManager._estorbar(0.1)
+	var brasa: Ascua = get_tree().get_first_node_in_group("ascuas")
+	_ok("cae un ascua junto al huerto", brasa != null and brasa.global_position.distance_to(SiegeManager.base_position) < 520.0)
+	brasa.global_position = duro.global_position + Vector2(60, 0)
+	brasa.lanzar()
+	await get_tree().create_timer(1.0).timeout
+	_ok("el ascua abre la coraza más cercana", get_tree().get_nodes_in_group("siege_enemies").filter(func(o): return o.coraza).size() == 2)
+	SiegeManager._end(true)
+	await get_tree().create_timer(3.0).timeout
+	_ok("no quedan ascuas", get_tree().get_nodes_in_group("ascuas").is_empty())
+	largas += await _leer(0)
+	# Capítulo 5: el Rey sopla y los faroles se encienden a mano.
+	var receta: RecipeData = RecipeManager.find_recipe_by_id(&"craft_farol_cordillera")
+	_ok("el trono sale ahora, y la receta aún no", IslaManager.lugares_abiertos().size() == 14 and not RecipeManager.is_unlocked(receta)
+			and receta not in RecipeManager.por_descubrir(receta.required_station_type))
+	await get_tree().create_timer(0.7).timeout
+	nodo.tocar(&"trono")
+	largas += await _leer(0)
+	_ok("viene con sus faroles", SiegeManager._faroles.size() == 6 and SiegeManager._noche != null)
+	var tenia: int = get_tree().get_nodes_in_group("lanterns").size()
+	SiegeManager._wave = 2
+	SiegeManager._next_wave()
+	_ok("el Rey, en la última", is_instance_valid(SiegeManager._rey) and SiegeManager._rey.is_boss)
+	SiegeManager._rey.global_position = SiegeManager._faroles[2].global_position + Vector2(-80, 0)
+	SiegeManager.soplar()
+	var sin_luz: Array = get_tree().get_nodes_in_group("lanterns").filter(func(f): return f.apagado)
+	await get_tree().process_frame
+	_ok("sopla y apaga tres", sin_luz.size() == 3 and SiegeManager._faroles[2].apagado, sin_luz.size())
+	SiegeManager._faroles[2].encender()
+	_ok("y se vuelven a encender", not SiegeManager._faroles[2].apagado)
+	var rey: SiegeEnemy = SiegeManager._rey
+	rey.hit(99999.0)
+	_ok("el Rey se sienta, no desaparece", is_instance_valid(rey) and not rey.is_queued_for_deletion() and not rey.is_in_group("siege_enemies"))
+	SiegeManager._end(true)
+	await get_tree().create_timer(3.0).timeout
+	_ok("sus faroles se van y los demás quedan encendidos", get_tree().get_nodes_in_group("lanterns").size() == tenia - 6
+			and get_tree().get_nodes_in_group("lanterns").all(func(f): return not f._soplado))
+	largas += await _leer(1)
+	_ok("enseña a hacer el farol, que nadie más encarga", RecipeManager.is_unlocked(receta) and not OrderManager._is_orderable(receta.output_item))
+	# Capítulo 6: sin batalla. Se hace, se lleva y se enciende.
+	await get_tree().create_timer(0.7).timeout
+	nodo.tocar(&"cima")
+	largas += await _leer(0)
+	_ok("la entrega no es un asedio", not SiegeManager.pendiente().is_empty() and SiegeManager.reto().is_empty() and not SiegeManager.puede_entregar() and not SiegeManager.en_paz())
+	SiegeManager.entregar()
+	_ok("sin farol no hay entrega", SiegeManager.capitulo == 5)
+	var cabia: int = InventoryManager.max_capacity
+	InventoryManager.max_capacity = 999999
+	InventoryManager.add_item(receta.output_item, 1)
+	InventoryManager.max_capacity = cabia
+	SiegeManager.entregar()
+	_ok("con él, se enciende la cima", SiegeManager.en_paz() and InventoryManager.get_item_count(receta.output_item) == 0 and nodo._sitios[&"cima"].has_node("Halo"))
+	largas += await _leer(1)
+	_ok("y Migas pone su puesto", get_tree().get_first_node_in_group("villa_viva").has_meta(&"migas"))
+	var grande: OrderData = OrderManager._pedido_de_ogros()
+	_ok("los pedidos de la cordillera son enormes", grande == null or (grande.requested_quantity >= 8 and OrderManager._is_orderable(grande.requested_item)))
+	_ok("leídas las doce y nada pendiente", SiegeManager.escenas.size() == 12 and SiegeManager.pendiente().is_empty() and SiegeManager.pista() == &"" and SiegeManager.can_start())
+	SiegeManager.request_start()
+	_ok("y se puede seguir jugando con ellos", SiegeManager.is_active() and SiegeManager._cap.is_empty())
+	SiegeManager._end(false)
 	_ok("ninguna frase de los ogros se sale", largas.is_empty(), largas)
 	var foto: String = JSON.stringify(SiegeManager.get_save_state())
 	SiegeManager.load_save_state(JSON.parse_string(foto))
-	_ok("los ogros se guardan", JSON.stringify(SiegeManager.get_save_state()) == foto and SiegeManager.capitulo == 3, foto)
+	_ok("los ogros se guardan", JSON.stringify(SiegeManager.get_save_state()) == foto and SiegeManager.capitulo == 6, foto)
 	SiegeManager.load_save_state(antes)
 	IslaManager.load_save_state(isla)
 	var habia: Array[BuildableData] = BuildManager.get_unlocked_buildables()
@@ -648,7 +725,7 @@ func _lugares() -> void:
 				or Cofres.sitios.any(func(c): return c.distance_to(p) < 160.0) \
 				or (l.receta != &"" and RecipeManager.find_recipe_by_id(l.receta) == null):
 			mal.append([l.id, Isla.bioma(p), pasos])
-	_ok("trece lugares, en su bioma y se llega andando", IslaManager.LUGARES.size() == 13 and mal.is_empty(), mal)
+	_ok("quince lugares, en su bioma y se llega andando", IslaManager.LUGARES.size() == 15 and mal.is_empty(), mal)
 	IslaManager.load_save_state({})   # partida de antes: sin nada de esto apuntado
 	var cam: Node = get_tree().get_first_node_in_group("zone_camera")
 	var zona: StringName = cam.get_current_zone().name
@@ -1013,7 +1090,7 @@ func _alcanzable() -> void:
 		for r in RecipeManager.get_all_recipes():
 			if hay.has(r.output_item.id) or not obras.has(int(r.required_station_type)):
 				continue
-			if (sabe.has(r.id) or RecipeManager.se_descubre(r)) and r.get_ingredient_pairs().all(func(p): return hay.has(p.item.id)):
+			if (sabe.has(r.id) or RecipeManager.se_descubre(r) or r.id in RecipeManager.DE_HISTORIA) and r.get_ingredient_pairs().all(func(p): return hay.has(p.item.id)):
 				hay[r.output_item.id] = true
 				cambia = true
 		for e in ResearchManager._all_research:

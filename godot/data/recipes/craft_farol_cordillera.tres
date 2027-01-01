@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="RecipeData" load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_data.gd" id="1"]
+[ext_resource type="Resource" path="res://data/items/calientamanos.tres" id="2"]
+[ext_resource type="Resource" path="res://data/items/bellota_vieja.tres" id="3"]
+[ext_resource type="Resource" path="res://data/items/flor_hielo.tres" id="4"]
+[ext_resource type="Resource" path="res://data/items/farolillo_cienaga.tres" id="5"]
+[ext_resource type="Resource" path="res://data/items/rosa_desierto.tres" id="6"]
+[ext_resource type="Resource" path="res://data/items/hoja_dorada.tres" id="7"]
+[ext_resource type="Resource" path="res://data/items/farol_cordillera.tres" id="8"]
+
+[resource]
+script = ExtResource("1")
+id = &"craft_farol_cordillera"
+display_name = "Farol de la Cordillera"
+description = "Ascuas en una jaula y algo de cada rincón."
+ingredients = Array[ItemData]([ExtResource("2"), ExtResource("3"), ExtResource("4"), ExtResource("5"), ExtResource("6"), ExtResource("7")])
+ingredient_quantities = Array[int]([3, 4, 4, 4, 4, 4])
+output_item = ExtResource("8")
+output_quantity = 1
+crafting_time = 90.0
+required_station_type = 2
+unlocked_by_default = false
+tier = 5

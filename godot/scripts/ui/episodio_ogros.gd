@@ -13,9 +13,10 @@ static func poner_en(arbol: SceneTree, que: StringName) -> EpisodioOgros:
 		return null
 	var e := EpisodioOgros.new()
 	e.cual = que
-	e.skin = &"ogro_migas"
 	e.ep = Ogros.E[que]
-	e.nombre = "Migas"
+	var quien: Array = e.ep.get("quien", [&"ogro_migas", "Migas"])
+	e.skin = quien[0]
+	e.nombre = quien[1]
 	e._guion = e.ep.guion.duplicate()
 	arbol.current_scene.add_child(e)
 	return e
@@ -25,7 +26,7 @@ func _vestir() -> void:
 	super()
 	if ep.get("solo", false):
 		_cliente.hide()
-		_x_maga = X_SOLA
+		_x_maga = ep.get("x", X_SOLA)
 	if ep.has("dibujo"):
 		var t := TextureRect.new()
 		t.texture = load("res://art/sprites/ui/episodios/dibujo.png")

@@ -128,6 +128,9 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	for f in get_tree().get_nodes_in_group("lanterns"):   # en el que se ha apagado queda un punto rojo
+		if f.apagado and fmod(_reloj, 1.0) < 0.7:
+			draw_rect(Rect2((to_local(f.global_position) / 2.0).round() * 2.0 + Vector2(-4, -32), Vector2(8, 8)), Color("ff7a30", _negro))
 	for e in get_tree().get_nodes_in_group("siege_enemies"):
 		if se_ve(e.global_position) or fmod(_reloj + e.get_instance_id() % 7, 3.4) < 0.15:   # parpadean
 			continue

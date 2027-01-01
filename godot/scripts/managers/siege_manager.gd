@@ -8,6 +8,7 @@ extends Node
 
 signal siege_started
 signal siege_ended(won: bool)
+signal paz                       ## el farol de la cordillera está encendido (o se carga así)
 signal base_hp_changed(hp: float, max_hp: float)
 
 enum State { IDLE, ACTIVE }
@@ -17,6 +18,12 @@ signal prep_tick(seconds_left: int)
 
 const PREP_SECONDS: float = 8.0  ## aviso previo para colocar defensas de última hora
 const BASE_MAX_HP: float = 260.0
+const CORAZA_WALK := "res://art/sprites/characters/ogre_walk_coraza.png"
+const FAROL := preload("res://scenes/environment/decorations/decoration_lantern.tscn")
+## Los faroles que se ponen la noche del Rey, respecto al huerto.
+const FAROLES: Array[Vector2] = [Vector2(-190, -130), Vector2(-190, 130), Vector2(-400, 0), Vector2(-560, -170), Vector2(-560, 170), Vector2(-760, 0)]
+const CADA_ASCUA: float = 5.0
+const CADA_SOPLO: float = 9.0
 const BOSS_WALK := "res://art/sprites/characters/ogre_boss_walk.png"
 
 ## Tipos de ogro. hp/dmg/reward son multiplicadores sobre el valor de la oleada.
@@ -59,6 +66,9 @@ var _cap: Dictionary = {}              ## el de Ogros.CAPITULOS que se está lib
 var _cola: Array = []                  ## en la historia, los que faltan por salir, ya elegidos
 var _noche: NocheOgros = null
 var _mirar: float = 0.0
+var _otra: float = 0.0                 ## lo que falta para la siguiente ascua o el siguiente soplido
+var _faroles: Array[Node2D] = []
+var _rey: SiegeEnemy = null
 
 
 func get_save_state() -> Dictionary:
@@ -71,6 +81,8 @@ func load_save_state(data: Dictionary) -> void:
 	capitulo = clampi(int(data.get("capitulo", 0)), 0, Ogros.CAPITULOS.size())
 	rumor = bool(data.get("rumor", false))
 	escenas.assign(data.get("escenas", []).map(func(e): return StringName(e)).filter(func(e): return Ogros.E.has(e)))
+	if en_paz():
+		paz.emit()
 
 
 ## ── La historia ─────────────────────────────────────────────────────────
@@ -80,6 +92,43 @@ func pendiente() -> Dictionary:
 	if capitulo >= Ogros.CAPITULOS.size() or Ogros.CAPITULOS[capitulo].lugar not in escenas:
 		return {}
 	return Ogros.CAPITULOS[capitulo]
+
+
+## Lo mismo, si es de pelear: la entrega no lo es.
+func reto() -> Dictionary:
+	var c: Dictionary = pendiente()
+	return {} if c.has("entrega") else c
+
+
+## Con el farol entregado, los ogros son vecinos y el asedio, un juego.
+func en_paz() -> bool:
+	return capitulo >= Ogros.CAPITULOS.size()
+
+
+func _encargo() -> Array:
+	return [{"item": RecipeManager.find_recipe_by_id(&"craft_farol_cordillera").output_item, "qty": 1}]
+
+
+func puede_entregar() -> bool:
+	return pendiente().has("entrega") and InventoryManager.has_items(_encargo())
+
+
+func entregar() -> void:
+	if not puede_entregar() or not Episodio.se_puede(get_tree()):
+		return
+	InventoryManager.consume_items(_encargo())
+	_cap = pendiente()
+	_ganar_capitulo()
+	EpisodioOgros.poner_en(get_tree(), _cap.despues)
+	paz.emit()
+
+
+func _ganar_capitulo() -> void:
+	capitulo += 1
+	rumor = true
+	InventoryManager.add_coins(_cap.monedas)
+	InventoryManager.add_reputation(_cap.fama)
+	AudioManager.play_named(&"siege_victory")
 
 
 ## La escena sin leer que espera en ese lugar, o &"".
@@ -93,12 +142,12 @@ func escena_en(lugar: StringName) -> StringName:
 	return d if capitulo > i and d not in escenas else &""
 
 
-## El lugar que toca buscar y aún no está en el mapa, o &"".
+## El lugar donde espera el siguiente capítulo, esté ya en el mapa o no; &"" si ninguno.
 func pista() -> StringName:
 	if capitulo >= Ogros.CAPITULOS.size() or not rumor:
 		return &""
 	var l: StringName = Ogros.CAPITULOS[capitulo].lugar
-	return &"" if l in IslaManager.lugares else l
+	return &"" if l in escenas else l
 
 
 func ver_escena(id: StringName) -> void:
@@ -115,6 +164,8 @@ func ver_escena(id: StringName) -> void:
 		for c in Ogros.CAPITULOS:
 			if c.despues == id:
 				_regalar(c.recuerdo, "Para la tienda: %s. Está en Construir.")
+				if c.has("receta"):
+					RecipeManager.unlock_recipe(RecipeManager.find_recipe_by_id(c.receta))
 
 
 func _regalar(id: StringName, texto: String) -> void:
@@ -188,7 +239,7 @@ func request_start() -> bool:
 	if not can_start():
 		NotificationManager.post("No se puede iniciar el asedio ahora.", NotificationManager.Kind.INFO)
 		return false
-	_start(pendiente())
+	_start(reto())
 	return true
 
 
@@ -211,6 +262,7 @@ func _start(cap: Dictionary = {}) -> void:
 		_noche = NocheOgros.new()
 		_noche.niebla = cap.get("niebla", false)
 		_noche.visible = _in_natural()
+		_otra = CADA_SOPLO
 		get_tree().get_first_node_in_group("world_container").add_child(_noche)
 	var cam: Node = get_tree().get_first_node_in_group("zone_camera")
 	if _in_natural():
@@ -218,7 +270,7 @@ func _start(cap: Dictionary = {}) -> void:
 	siege_started.emit()
 	base_hp_changed.emit(_base_hp_max, _base_hp_max)
 	AudioManager.play_named(&"siege_horn")
-	NotificationManager.post("Los ogros se acercan. Prepara tus defensas.", NotificationManager.Kind.ALERT)
+	NotificationManager.post("Los ogros bajan a jugar. Prepara tus defensas." if en_paz() else "Los ogros se acercan. Prepara tus defensas.", NotificationManager.Kind.ALERT)
 
 
 ## Prepara la siguiente oleada: más grande y más dura que la anterior.
@@ -239,7 +291,7 @@ func _next_wave() -> void:
 	wave_changed.emit(_wave, _total_waves)
 	AudioManager.play_named(&"wave_alarm")
 	NotificationManager.post("Oleada %d de %d: %d ogros%s." % [_wave, _total_waves, _to_spawn, por_donde()], NotificationManager.Kind.ALERT)
-	if _wave >= _total_waves and _cap.is_empty():
+	if _wave >= _total_waves and (_cap.is_empty() or _cap.has("rey")):
 		_spawn_boss()
 
 
@@ -256,6 +308,7 @@ func _process(delta: float) -> void:
 		if _prep_cd <= 0.0:
 			_next_wave()
 		return
+	_estorbar(delta)
 	if _in_break:
 		_break_cd -= delta
 		if _break_cd <= 0.0:
@@ -275,6 +328,37 @@ func _process(delta: float) -> void:
 			_in_break = true
 			_break_cd = BREAK_SECONDS
 			NotificationManager.post("Se han vuelto por donde vinieron. Pero vienen más.", NotificationManager.Kind.INFO)
+
+
+## Lo propio de cada batalla: las ascuas de Tizón y los soplidos del Rey.
+func _estorbar(delta: float) -> void:
+	if _cap.get("coraza", false):
+		_otra -= delta
+		if _otra <= 0.0 and get_tree().get_nodes_in_group("ascuas").size() < 4:
+			_otra = CADA_ASCUA
+			var a := Ascua.new()
+			a.visible = _in_natural()
+			get_tree().get_first_node_in_group("world_container").add_child(a)
+			a.caer(Isla.a_tierra(base_position + Vector2(randf_range(-420.0, -120.0), randf_range(-170.0, 170.0))))
+	elif is_instance_valid(_rey) and _rey.is_in_group("siege_enemies"):
+		_otra -= delta
+		if _otra <= 0.0:
+			_otra = CADA_SOPLO
+			soplar()
+
+
+## El Rey sopla y se apagan los tres faroles que tenga más cerca.
+func soplar() -> void:
+	var cerca: Array = get_tree().get_nodes_in_group("lanterns").filter(func(f):
+		return not f.apagado and f.global_position.distance_to(_rey.global_position) < 900.0)
+	if cerca.is_empty():
+		return
+	cerca.sort_custom(func(a, b): return a.global_position.distance_squared_to(_rey.global_position) < b.global_position.distance_squared_to(_rey.global_position))
+	_rey.coger_aire()
+	AudioManager.play_positional(&"soplido", _rey.global_position)
+	for f in cerca.slice(0, 3):
+		SoploFx.de(_rey, f)
+		f.soplar()
 
 
 func _spawn_ogre() -> void:
@@ -301,7 +385,9 @@ func _spawn_ogre() -> void:
 		randf_range(float(v["smin"]), float(v["smax"])),
 		_wave_dmg * float(v["dmg"]),
 		int(float(_wave_reward) * float(v["reward"])))
-	e.set_variant(float(v["scale"]), v["tint"], false, String(v["name"]))
+	var hierro: bool = _cap.get("coraza", false) and v != VARIANTS[0]
+	e.set_variant(float(v["scale"]), v["tint"], false, String(v["name"]), CORAZA_WALK if hierro else "")
+	e.coraza = hierro
 	e.visible = _in_natural()
 	_alive += 1
 	_to_spawn -= 1
@@ -356,6 +442,7 @@ func _spawn_boss() -> void:
 	e.setup(base_position, boss_hp, 21.0, _wave_dmg * 2.2, _wave_reward * 8)
 	var walk: String = BOSS_WALK if ResourceLoader.exists(BOSS_WALK) else ""
 	e.set_variant(1.85, Color(1.0, 0.55, 0.5), true, "Ogro Rey", walk)
+	_rey = e
 	e.visible = _in_natural()
 	_alive += 1
 	AudioManager.play_named(&"siege_horn")
@@ -395,6 +482,14 @@ func _spawn_base() -> void:
 		t.batalla = true
 		_base_node.add_child(t)
 		t.position = Vector2(80, 22)
+	if _cap.has("rey"):
+		for d in FAROLES:
+			var f: Node2D = FAROL.instantiate()
+			f.add_to_group("natural_visual")
+			f.visible = _in_natural()
+			world.add_child(f)
+			f.global_position = Isla.a_tierra(base_position + d)
+			_faroles.append(f)
 	_base_bar = HealthBar.new()
 	_base_node.add_child(_base_bar)
 	_base_bar.setup(_base_hp_max, -84.0, true)
@@ -413,16 +508,19 @@ func _end(won: bool) -> void:
 	_base_node = null
 	_base_bar = null
 	_cola.clear()
+	_rey = null
+	for f in _faroles:
+		f.queue_free()
+	_faroles.clear()
+	for f in get_tree().get_nodes_in_group("lanterns"):
+		f.encender()
+	get_tree().call_group("ascuas", "queue_free")
 	if _noche != null:
 		_noche.acabar()
 		_noche = null
 	if won and not _cap.is_empty():
-		capitulo += 1
-		rumor = true
-		InventoryManager.add_coins(_cap.monedas)
-		InventoryManager.add_reputation(_cap.fama)
+		_ganar_capitulo()
 		NotificationManager.post("El huerto sigue en pie: +%d monedas." % _cap.monedas, NotificationManager.Kind.REWARD)
-		AudioManager.play_named(&"siege_victory")
 		_maybe_unlock_trophy()
 		var luego: StringName = _cap.despues   # si ahora no se puede, espera en su lugar
 		get_tree().create_timer(2.6).timeout.connect(func(): EpisodioOgros.poner_en(get_tree(), luego))
@@ -432,7 +530,7 @@ func _end(won: bool) -> void:
 		var reward: int = int(float(200 + _total_waves * 60) * _diff * veterania)
 		InventoryManager.add_coins(reward)
 		InventoryManager.add_reputation(8 + mini(_ganados, 10))
-		var msg: String = "Asedio repelido: +%d monedas." % reward
+		var msg: String = ("Has ganado la partida: +%d monedas." if en_paz() else "Asedio repelido: +%d monedas.") % reward
 		if _ganados >= 2:
 			msg += " Ya van %d." % _ganados
 		NotificationManager.post(msg, NotificationManager.Kind.INFO)

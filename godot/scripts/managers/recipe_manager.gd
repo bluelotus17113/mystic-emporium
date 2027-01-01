@@ -57,9 +57,11 @@ func get_unlocked_for_station(station_type: GameEnums.StationType) -> Array[Reci
 	return result
 
 
+const DE_HISTORIA: Array[StringName] = [&"craft_farol_cordillera"]   ## la enseña el Ogro Rey, y nadie más
+
 ## Las que no enseña ninguna investigación: solo salen mezclando.
 func se_descubre(r: RecipeData) -> bool:
-	return not r.unlocked_by_default and ResearchManager.que_ensena(r) == null
+	return not r.unlocked_by_default and r.id not in DE_HISTORIA and ResearchManager.que_ensena(r) == null
 
 
 func por_descubrir(station_type: GameEnums.StationType) -> Array[RecipeData]:
@@ -159,7 +161,7 @@ func load_save_state(data: Dictionary) -> void:
 
 func reset_for_prestige() -> void:
 	# Lo descubierto a mano se queda: ya sabes hacerlo.
-	var sabidas: Array = _unlocked.filter(func(r): return se_descubre(r))
+	var sabidas: Array = _unlocked.filter(func(r): return se_descubre(r) or r.id in DE_HISTORIA)
 	_unlocked.clear()
 	for r in _catalog:
 		if r != null and (r.unlocked_by_default or r in sabidas):

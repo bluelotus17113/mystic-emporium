@@ -30,6 +30,8 @@ static func plan(item: ItemData, qty: int = 1, prof: int = 0) -> Dictionary:
 				if InventoryManager.get_item_count(x.item) == 0 and not hay_fuente(x.item) and receta_de(x.item) != null:
 					return plan(x.item, 1, prof + 1)
 		p.texto = "Investiga «%s»" % r.display_name if r != null else "Se descubre mezclando (%s)" % lugar
+		if receta.id in RecipeManager.DE_HISTORIA:
+			p.texto = "Te la enseñará el Ogro Rey"
 		return p
 	var estaciones: Array = WorkstationManager.get_by_type(receta.required_station_type)
 	if estaciones.is_empty():

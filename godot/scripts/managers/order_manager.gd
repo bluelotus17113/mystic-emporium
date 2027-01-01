@@ -92,6 +92,11 @@ func generate_new_order() -> OrderData:
 	elif skin != &"":
 		order_data = _pedido_de(_find_item_by_id(AlbumManager.favorito(skin)))
 		order_data.display_name = "Lo de siempre, para %s" % AlbumManager.nombre(skin)
+	if randf() < OGROS_CHANCE and SiegeManager.en_paz() and not esta_dentro(MIGAS):
+		var grande: OrderData = _pedido_de_ogros()
+		if grande != null:
+			skin = MIGAS
+			order_data = grande
 	# ponytail: 40% procedurales si hay recetas unlocked, 60% catálogo fijo.
 	# Si no hay catálogo Y no hay recetas, no spawnea nada.
 	if order_data == null and randf() < PROCEDURAL_CHANCE:
@@ -409,8 +414,8 @@ func expire_order(entry: ActiveOrder) -> void:
 
 
 func _is_orderable(item: ItemData) -> bool:
-	# La Estrella es el final del juego: no es un encargo de nadie.
-	return item != null and item.id != EndingManager.LEGENDARY_ITEM_ID and _can_craft_now(item)
+	# La Estrella es el final del juego y el farol ya tiene dueño: no los encarga nadie.
+	return item != null and item.id not in [EndingManager.LEGENDARY_ITEM_ID, &"farol_cordillera"] and _can_craft_now(item)
 
 
 ## ¿El jugador puede PRODUCIR este item AHORA con lo que tiene? No basta con que
@@ -533,6 +538,24 @@ func _make_procedural_order() -> OrderData:
 	if pool.is_empty():
 		return null
 	return _pedido_de(pool.pick_random())
+
+
+const MIGAS := &"ogro_migas"
+const OGROS_CHANCE: float = 0.08
+
+
+## Migas baja con la lista de toda la cordillera: mucho de algo sencillo, y paga un cuarto más.
+func _pedido_de_ogros() -> OrderData:
+	var pool: Array = RecipeManager.get_unlocked_recipes().filter(func(r):
+		return r.output_item != null and r.output_item.tier <= 2 and _is_orderable(r.output_item)).map(func(r): return r.output_item)
+	if pool.is_empty():
+		return null
+	var d: OrderData = _pedido_de(pool.pick_random())
+	d.display_name = "Para toda la cordillera: %s" % d.requested_item.display_name
+	d.requested_quantity = randi_range(8, 12)
+	d.coin_reward = int(d.requested_item.base_value * d.requested_quantity * (1.0 + d.tier * 0.3) * 1.25)
+	d.reputation_reward += 4
+	return d
 
 
 func _pedido_de(item: ItemData) -> OrderData:

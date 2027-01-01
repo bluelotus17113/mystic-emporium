@@ -388,7 +388,148 @@ MIGAS = dict(piel=OGRO, pelo=MORENO, iris=("753027", "d27d2c", "f8e0a0"), giro=4
                     lambda L, M: (objeto_dibujo(L), brazo_cruz(L, 1, M), brazo_cruz(L, -1, M)),
                     lambda L, M: (objeto_bollo(L), brazo_cruz(L, 1, M), brazo_cruz(L, -1, M))])
 
-GENTE = {"npc_aldeano": TOMAS, "npc_bardo": LAUDEZ, "npc_elfo_oscuro": NYX, "ogro_migas": MIGAS}
+# --- Tizón, el herrero ogro ---------------------------------------------------
+CENIZO = ("3b3f52", "5b6a66", "86977a", "b2c08f")
+REGIA = ("52264a", "8a3350", "c04a50", "e4785c")
+DELANTAL = ("35222a", "5c3b3a", "82574a", "ab7a5e")
+for r in (CENIZO, REGIA, DELANTAL):
+    for a, b in zip(r, r[1:]):
+        A.BAJA.setdefault(b, a)
+
+
+def ogro_orejas(P):
+    """Como las de Migas, con más años: más anchas y con un aro."""
+    def pinta(c):
+        for s in (-1, 1):
+            f = lambda p: espejo(p, s)
+            c.forma(f([(34, -6), (54, -14), (76, -6), (86, 12, 1), (68, 18), (50, 20), (36, 16)]), P[2], [(f([(40, 2), (56, -6), (72, 2), (79, 11), (62, 13), (44, 11)]), P[1])], P[0])
+            c.forma(f([(66, 17), (71, 20), (70, 27), (64, 28), (61, 22)]), ORO[2], [(f([(64, 20), (68, 21), (67, 25), (64, 25)]), P[1])], LINEA, 1.1)
+    return pinta
+
+
+def ogro_bajo(P, grande=1.):
+    def pinta(c):
+        c.forma([(-11, 24), (-7, 17), (0, 15), (7, 17), (11, 24), (6, 28), (0, 26), (-6, 28)], P[2], [([(-11, 23), (11, 23), (7, 30), (-7, 30)], P[1])], P[0], 1.1)
+        for s in (-1, 1):
+            c.forma(espejo([(11, 37, 1), (15, 37 - 13 * grande, 1), (20, 36, 1), (16, 40)], s), CUERNO[2], [(espejo([(15, 25), (21, 34), (17, 41)], s), CUERNO[0])], LINEA, 1.1)
+    return pinta
+
+
+def barba(L, B, largo):
+    """Cae sobre el pecho, por detrás de la cara: los gestos no la tocan."""
+    c = Capa(CX, CY, giro=-3, eje=(0, 60))
+    c.forma([(-42, -4, 1), (-35, 20), (-22, 37), (-9, 41), (0, 40), (9, 41), (22, 37), (35, 20), (42, -4, 1), (46, 24), (34, 50), (20, 64), (9, 60), (0, largo, 1), (-9, 60), (-20, 64), (-34, 50), (-46, 24)], B[2],
+            [([(10, 40), (48, 0), (50, 40), (20, 70), (4, largo)], B[1]), ([(-40, 14), (-30, 32), (-22, 50), (-32, 46), (-42, 26)], B[3])], B[0])
+    for x, y in ((-24, 46), (-10, 50), (8, 52), (24, 46)):
+        c.linea([(x, y - 6), (x * .9, y + 9)], B[0], 1.3)
+    L.pon(c, sombra=(0, 3))
+
+
+def tizon_cuerpo(L):
+    P = CENIZO
+    n = Capa(CX, TORSO)
+    n.forma([(-26, 28, 1), (26, 28, 1), (30, 60), (48, 74), (0, 98), (-48, 74), (-30, 60)], P[2], [([(12, 40), (34, 40), (48, 78), (8, 92)], P[1])])
+    L.pon(n)
+    t = Capa(CX, TORSO)   # el pecho, ancho como una puerta
+    t.forma([(-28, 62), (-54, 68), (-68, 92), (-64, 126), (-64, 156), (-62, 194, 1), (62, 194, 1), (64, 156), (64, 126), (68, 92), (54, 68), (28, 62), (0, 80)], P[2], [([(24, 66), (74, 70), (70, 196), (34, 196), (40, 120)], P[1])])
+    t.forma([(-30, 88, 1), (30, 88, 1), (38, 116), (48, 130), (52, 194, 1), (-52, 194, 1), (-48, 130), (-38, 116)], DELANTAL[2], [([(16, 84), (50, 84), (56, 196), (24, 196), (28, 130)], DELANTAL[1]), ([(-28, 92), (-20, 92), (-26, 124), (-34, 130)], DELANTAL[3])], LINEA)
+    for s in (-1, 1):
+        t.forma(espejo([(20, 90, 1), (30, 90, 1), (44, 68, 1), (35, 64, 1)], s), DELANTAL[1], (), LINEA)
+        t.elipse(s * 25, 95, 3, 3, ORO[2], (), LINEA)
+    for x, y in ((-18, 120), (12, 138), (-6, 158), (26, 112)):   # quemaduras de toda una vida
+        t.elipse(x, y, 3.4, 2.6, DELANTAL[0])
+        t.elipse(x + 1, y, 1.4, 1, "d27d2c")
+    L.pon(t)
+
+
+def tizon_cabeza(s):
+    """Un cuerno entero, otro roto, y las gafas de forjar en la frente."""
+    s.forma([(-20, -50, 1), (-26, -68), (-42, -82, 1), (-42, -62), (-34, -44, 1)], CUERNO[2], [([(-30, -50), (-42, -82), (-48, -62), (-38, -42)], CUERNO[0])], LINEA)
+    s.forma([(20, -50, 1), (24, -62, 1), (29, -58, 1), (32, -64, 1), (38, -58, 1), (34, -44, 1)], CUERNO[2], [([(29, -48), (34, -64), (44, -58), (38, -42)], CUERNO[0])], LINEA)
+    s.forma([(-39, -38), (0, -44), (39, -38), (39, -30), (0, -36), (-39, -30)], DELANTAL[1], (), LINEA)
+    for x in (-15, 15):
+        s.elipse(x, -38, 12, 10, ORO[1], (), LINEA)
+        s.elipse(x, -38, 8.4, 6.8, "4fa4b8", [([(x - 9, -46), (x + 2, -46), (x - 5, -32), (x - 12, -32)], "92e8c0")], LINEA)
+
+
+def objeto_resguardo(L):
+    """La mitad de un papel, con el canto roto."""
+    b = Capa(CX, TORSO - 12)
+    b.c.rotate(.06)
+    b.forma([(-34, 116, 1), (28, 114, 1), (23, 123, 1), (30, 131, 1), (24, 140, 1), (31, 149, 1), (25, 158, 1), (29, 170, 1), (-34, 172, 1)], CREMA[2], [([(14, 110), (34, 110), (34, 174), (18, 174)], CREMA[1])], LINEA)
+    for i, x in enumerate((16, 8, 14, -4)):
+        b.linea([(-26, 126 + i * 7), (x, 125.6 + i * 7)], "bd6a62", 1.2)
+    b.elipse(-22, 161, 6, 6, "a02b63", [([(-22, 154), (-14, 154), (-14, 168), (-20, 168)], VINO[1])], LINEA)
+    L.pon(b, sombra=(2, 3))
+
+
+def objeto_martillo(L):
+    b = Capa(CX, TORSO - 10)
+    b.c.rotate(-.5)
+    b.forma([(-58, 150, 1), (40, 150, 1), (40, 159, 1), (-58, 159, 1)], MADERA[1], [([(-60, 155), (44, 155), (44, 162), (-60, 162)], MADERA[0])], LINEA)
+    b.forma([(-82, 132, 1), (-54, 132, 1), (-50, 140, 1), (-50, 170, 1), (-54, 177, 1), (-82, 177, 1)], GRIS[1], [([(-64, 130), (-48, 130), (-48, 180), (-64, 180)], GRIS[0]), ([(-80, 136), (-74, 136), (-74, 170), (-80, 170)], GRIS[2])], LINEA)
+    L.pon(b, sombra=(2, 3))
+
+
+CRUZA = lambda L, M: (brazo_cruz(L, 1, M), brazo_cruz(L, -1, M))
+TIZON = dict(piel=CENIZO, pelo=NIEVE, iris=("753027", "df5235", "ffcf70"), giro=-3, menton=42, quijada=12, ojo=(.84, .78), rubor="a98a5a", boca=33,
+             detras=lambda a, v: ogro_orejas(CENIZO)(a), sueltos=lambda L, v: barba(L, NIEVE, 84 + v), bajo=ogro_bajo(CENIZO), cuerpo=tizon_cuerpo, tocado=tizon_cabeza, manga=CENIZO,
+             tinta={"bd6a62": "3b3f52"},
+             mechones=[((-32, -40), (-52, -18), (-44, 4), 9, -1), ((32, -40), (52, -18), (45, 2), 9, 1), ((-22, -46), (-38, -34), (-33, -18), 9, -1), ((22, -46), (38, -34), (34, -20), 9, 1)],
+             poses=[CRUZA, lambda L, M: (objeto_resguardo(L), CRUZA(L, M)), lambda L, M: (objeto_martillo(L), CRUZA(L, M))])
+
+
+# --- El Ogro Rey --------------------------------------------------------------
+def rey_cuerpo(L):
+    P = REGIA
+    t = Capa(CX, TORSO)
+    t.forma([(-28, 62), (-58, 66), (-76, 92), (-72, 126), (-70, 156), (-68, 194, 1), (68, 194, 1), (70, 156), (72, 126), (76, 92), (58, 66), (28, 62), (0, 84)], VINO[1],
+            [([(22, 66), (80, 70), (76, 196), (36, 196), (42, 120)], VINO[0]), ([(-60, 82), (-50, 78), (-46, 104), (-54, 120), (-62, 104)], VINO[2])])
+    t.forma([(-16, 88, 1), (16, 88, 1), (20, 194, 1), (-20, 194, 1)], P[2], [([(2, 86), (22, 86), (24, 196), (8, 196)], P[1])])
+    for s in (-1, 1):   # galón de oro
+        t.forma(espejo([(14, 88, 1), (20, 88, 1), (26, 194, 1), (19, 194, 1)], s), ORO[2], (), LINEA)
+    t.forma([(-70, 166, 1), (0, 172), (70, 166, 1), (70, 180, 1), (0, 186), (-70, 180, 1)], ORO[1], [([(-72, 164), (0, 170), (0, 176), (-72, 172)], ORO[2])], LINEA)
+    L.pon(t)
+    c = Capa(CX, TORSO)   # cuello de piel blanca
+    c.forma([(-36, 58), (-62, 60), (-78, 76), (-72, 92), (-54, 92), (-46, 100), (-30, 96), (-18, 106), (0, 102), (18, 106), (30, 96), (46, 100), (54, 92), (72, 92), (78, 76), (62, 60), (36, 58), (18, 78), (0, 82), (-18, 78)], BLANCO[2],
+            [([(8, 84), (40, 66), (84, 64), (84, 96), (20, 112)], BLANCO[1])], LINEA)
+    for x, y in ((-60, 76), (-40, 84), (-16, 93), (18, 94), (42, 85), (62, 77)):
+        c.linea([(x, y - 3), (x + 1, y + 4)], LINEA, 2.2)
+    L.pon(c, sombra=(0, 4))
+
+
+def rey_corona(s):
+    for k in (-1, 1):
+        f = lambda p: espejo(p, k)
+        s.forma(f([(30, -40, 1), (42, -60), (60, -70, 1), (56, -48), (38, -30, 1)]), CUERNO[2], [(f([(40, -36), (62, -72), (66, -50), (44, -26)]), CUERNO[0])], LINEA)
+    s.forma([(-35, -36), (0, -43), (35, -36), (40, -66, 1), (26, -55, 1), (20, -76, 1), (9, -59, 1), (0, -84, 1), (-9, -59, 1), (-20, -76, 1), (-26, -55, 1), (-40, -66, 1)], ORO[2],
+            [([(8, -30), (8, -62), (0, -86), (26, -80), (46, -68), (40, -30)], ORO[1]), ([(-32, -42), (-30, -56), (-26, -50), (-27, -42)], ORO[3])], LINEA)
+    s.forma([(-36, -36), (0, -44), (36, -36), (36, -29), (0, -36), (-36, -29)], ORO[1], [([(-38, -38), (0, -46), (0, -40), (-38, -33)], ORO[3])], LINEA)
+    s.elipse(0, -52, 5, 6, "df5235", [([(-4, -57), (0, -57), (-1, -50), (-5, -50)], "f8a692")], LINEA)
+    for x in (-20, 20):
+        s.elipse(x, -48, 3, 3.6, "4fa4b8", (), LINEA)
+
+
+def objeto_taza(L):
+    """La de la sopa: en su mano parece un dedal."""
+    b = Capa(CX, TORSO - 12)
+    b.forma([(12, 136), (25, 134), (28, 146), (20, 157), (10, 156), (10, 151), (18, 150), (22, 144), (20, 140), (12, 141)], CREMA[1], (), LINEA)
+    b.forma([(-18, 128, 1), (14, 128, 1), (13, 150), (8, 162), (-12, 162), (-17, 150)], CREMA[2], [([(4, 126), (18, 126), (16, 166), (0, 166)], CREMA[1])], LINEA)
+    b.elipse(-2, 128, 16, 4, CREMA[1], (), LINEA)
+    b.elipse(-2, 128.5, 12, 2.6, "d27d2c")
+    b.forma([(-9, 152, 1), (-9, 144, 1), (-2, 138, 1), (5, 144, 1), (5, 152, 1)], "9d6dff", [([(-11, 145), (7, 145), (7, 154), (-11, 154)], "ee9e57")], LINEA, 1)
+    for x, y in ((-8, 118), (0, 110), (-6, 102)):
+        b.linea([(x, y), (x + 3, y - 3), (x, y - 7)], "dfe0e8", 2)
+    L.pon(b, sombra=(2, 3))
+
+
+REY = dict(piel=REGIA, pelo=NEGRO, iris=("753027", "f0a030", "ffe9a0"), giro=-3, menton=43, quijada=14, ojo=(.86, .8), rubor="ff8933", boca=33,
+           detras=lambda a, v: ogro_orejas(REGIA)(a), sueltos=lambda L, v: barba(L, NEGRO, 76 + v), bajo=ogro_bajo(REGIA, 1.25), cuerpo=rey_cuerpo, tocado=rey_corona, manga=VINO,
+           tinta={"bd6a62": "52264a"},
+           mechones=[((-32, -38), (-52, -16), (-44, 6), 10, -1), ((32, -38), (52, -16), (45, 4), 10, 1), ((-22, -44), (-38, -32), (-34, -16), 9, -1), ((22, -44), (38, -32), (35, -18), 9, 1)],
+           poses=[CRUZA, lambda L, M: (objeto_taza(L), CRUZA(L, M)), lambda L, M: (objeto_bollo(L), CRUZA(L, M))])
+
+GENTE = {"npc_aldeano": TOMAS, "npc_bardo": LAUDEZ, "npc_elfo_oscuro": NYX, "ogro_migas": MIGAS, "ogro_tizon": TIZON, "ogro_rey": REY}
 
 
 def pinta(D, gesto="normal", pose=0, v=0):
