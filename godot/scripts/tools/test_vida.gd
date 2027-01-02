@@ -744,6 +744,9 @@ func _mismo_punto() -> void:
 		if not (is_equal_approx(e, 1.0) or is_equal_approx(e, 2.0)):
 			raros.append("%s x%.2f" % [t.resource_path.get_file(), e])
 	_ok("ningún dibujo del mundo se estira a medias", raros.is_empty(), raros)
+	var cosa: ItemData = InventoryManager.item_lookup[&"polvo_lunar"]
+	var suelto: WeakRef = weakref(cosa.en_mundo())
+	_ok("el icono pequeño no se suelta entre fotogramas", suelto.get_ref() != null and cosa.en_mundo().resource_path.contains("/mini/"))
 	var tallas: Array = []
 	for d in [[0.8, false], [1.0, false], [1.35, false], [1.85, true]]:
 		var o := SiegeEnemy.new()

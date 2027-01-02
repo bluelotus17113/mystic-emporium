@@ -15,7 +15,10 @@ extends Resource
 ## El icono para verse en el mundo, a escala 2: dibujado aparte a la mitad de puntos, que
 ## así son del mismo grueso que los de todo lo demás (tools/objetos/generar.py).
 func en_mundo() -> Texture2D:
-	if icon == null:
-		return null
-	var mini: String = icon.resource_path.get_base_dir() + "/mini/" + icon.resource_path.get_file()
-	return load(mini) if ResourceLoader.exists(mini) else icon
+	if _mini == null and icon != null:
+		var ruta: String = icon.resource_path.get_base_dir() + "/mini/" + icon.resource_path.get_file()
+		_mini = load(ruta) if ResourceLoader.exists(ruta) else icon
+	return _mini
+
+
+var _mini: Texture2D = null   ## guardado: si nadie lo sujeta, lo pintado en _draw sale en blanco

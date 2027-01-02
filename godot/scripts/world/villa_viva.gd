@@ -323,6 +323,7 @@ func _cohete() -> void:
 	s.z_index = 50
 	s.position = alto + Vector2(randf_range(-30, 30), 260)
 	s.draw.connect(func(): s.draw_rect(Rect2(-2, -2, 4, 10), color))
+	s.modulate = Color(1.6, 1.6, 1.6)
 	add_child(s)
 	AudioManager.play_tono(&"villa_cohete", randf_range(0.85, 1.15), -4.0)
 	var tw := s.create_tween()
@@ -347,7 +348,9 @@ func _cohete() -> void:
 			var g := Gradient.new()
 			g.set_color(0, Color.WHITE if doble == 0 else color)
 			g.set_color(1, Color(color, 0.0))
+			g.add_point(0.65, color)   # entero casi todo el vuelo
 			p.color_ramp = g
+			p.modulate = Color(1.6, 1.6, 1.6)   # es luz: la noche no lo apaga
 			add_child(p)
 			p.emitting = true
 			p.finished.connect(p.queue_free)
